@@ -1,0 +1,85 @@
+@page{size:A4;margin:0}
+:root{--ink:#19332e;--green:#115e4b;--gold:#a2722f;--mint:#eaf5ef;--soft:#f4f7f6;--rule:#d6e4dc;--gray:#526962;--warm:#fff3e7}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{background:#dae4df}
+body{font:11.5pt/1.6 "Malgun Gothic","Segoe UI",sans-serif;letter-spacing:-.025em;color:var(--ink);word-break:keep-all;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;background:white;margin:8mm auto;width:210mm;height:296.8mm;padding:14mm 16mm 18mm;break-after:page;box-shadow:0 2mm 6mm #153b3020}
+.page:last-child{break-after:auto}
+header,footer,.brand,.topic,.path,.tags{display:flex;align-items:center}
+header,footer{justify-content:space-between;color:var(--gray);font-size:9.3pt;font-weight:600}
+header{border-bottom:.3mm solid var(--rule);padding-bottom:3mm;margin-bottom:7mm}
+.brand{font-size:12pt;font-weight:bold;color:var(--green);gap:2.5mm}
+.brand img{width:8mm;height:8mm}
+header span:last-child{color:var(--gray)}
+footer{position:absolute;left:16mm;right:16mm;bottom:9mm;padding-top:3mm;border-top:.3mm solid var(--rule);font-weight:400;letter-spacing:0}
+footer b{font-size:10pt;color:var(--green)}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0}
+p+p{margin-top:2.4mm}
+h1{font-size:25pt;line-height:1.35;letter-spacing:-.054em}
+h2{font-size:15pt;color:var(--green);line-height:1.42;margin:5mm 0 1.6mm}
+h3{font-size:12.1pt;line-height:1.52;margin-bottom:1.2mm;color:var(--ink)}
+strong,b{font-weight:700}
+.lead{font-size:12pt;line-height:1.58;color:var(--gray);margin-top:2mm;margin-bottom:5.5mm}
+.eyebrow{color:var(--green);font-size:10pt;letter-spacing:.04em;font-weight:bold;margin-bottom:1.7mm}
+.cover h1{font-size:31pt}
+.cover .lead{font-size:13pt}
+.inset{padding:4.4mm 5mm;border-radius:3mm;background:var(--mint);color:#144e40;margin-top:4mm}
+.inset>h3{color:inherit}
+.inset.warn{background:var(--warm);color:#763e14}
+.inset.soft{background:var(--soft);color:var(--ink)}
+.muted,.tiny,figcaption{color:var(--gray)}
+.tiny,figcaption{font-size:9.6pt;line-height:1.56}
+.screen{display:block;width:100%;height:auto;border:.28mm solid #d8e4de;border-radius:3mm;background:#f4f7f6}
+figure{break-inside:avoid}
+figure figcaption{margin-top:1.6mm}
+figure.center{margin-inline:auto}
+.two,.three,.split,.deskRow{display:grid;gap:5mm;align-items:start}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:repeat(3,1fr)}
+.split{grid-template-columns:1.13fr 1fr}
+.two h2:first-child,.split h2:first-child,.two h3:first-child{margin-top:0}
+.two>*,.split>*,.deskRow>*{min-width:0}
+.stack{display:grid;gap:4.8mm}
+.mt{margin-top:6mm}.mt2{margin-top:3mm}.mb{margin-bottom:5mm}
+.steps{list-style:none;counter-reset:step;padding:0;display:grid;gap:4mm}
+.steps li{position:relative;min-height:9mm;padding-left:12mm;counter-increment:step}
+.steps li:before{position:absolute;left:0;top:.1mm;content:counter(step);display:grid;place-items:center;width:8.6mm;height:8.6mm;border-radius:50%;background:var(--green);color:white;font:700 11.5pt/1 "Segoe UI",sans-serif}
+.steps.tight{gap:2.8mm}
+.steps h3{margin-bottom:.7mm}
+ul{padding-left:5.8mm}
+li+li{margin-top:1.8mm}
+.steps li+li{margin:0}
+table{table-layout:fixed;border-collapse:collapse;width:100%;font-size:10.8pt;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:2.6mm 3.2mm;border-bottom:.25mm solid var(--rule)}
+thead th{background:var(--green);color:white;font-weight:600}
+tbody th{color:var(--green);background:#f3f8f5}
+.rowhead{width:29%}
+code,kbd{font:600 .94em/1.4 Consolas,"Malgun Gothic",monospace;letter-spacing:0}
+kbd{padding:.3mm 1.6mm;border:.25mm solid var(--rule);border-bottom-width:.65mm;border-radius:1mm;background:white}
+.mark{display:inline-block;background:var(--mint);border-radius:1.3mm;padding:.25mm 1.5mm;color:var(--green);font-weight:700}
+.tags{gap:2.5mm;flex-wrap:wrap;margin:3mm 0}
+.tags span{padding:1mm 2.6mm;background:var(--mint);font-weight:bold;font-size:10pt;color:var(--green);border-radius:8mm}
+.choice{border-top:.7mm solid var(--green);padding-top:3mm}
+.choice p{font-size:10.6pt}
+.choice h3{color:var(--green)}
+.paperRule{border-top:.26mm solid var(--rule);margin-top:5mm;padding-top:4.2mm}
+.deskRow{grid-template-columns:1fr 76mm;gap:5mm;align-items:center;margin-top:3.8mm;padding-top:3.8mm;border-top:.3mm solid var(--rule)}
+.deskRow h2{font-size:14.8pt;margin:0 0 1.6mm}
+.deskRow p{font-size:11.5pt}
+.deskRow img{max-height:55mm;max-width:100%;object-fit:contain;justify-self:center}
+.card .lead{margin-bottom:3mm}
+.card .inset{font-size:11.3pt;line-height:1.6}
+.card header{margin-bottom:5mm}
+.checklist{list-style:none;padding:0}
+.checklist li{padding-left:7.4mm;position:relative}
+.checklist li:before{content:"";position:absolute;left:0;top:1.3mm;border:.4mm solid #568879;border-radius:.6mm;width:3.6mm;height:3.6mm}
+[lang=en]{font-family:"Segoe UI","Malgun Gothic",sans-serif;font-size:11.3pt;letter-spacing:0;word-break:normal}
+[lang=en] h1{letter-spacing:-.03em}
+[lang=en] .lead{font-size:12.3pt}
+[lang=en] .steps li{padding-left:11mm}
+[lang=en] table{font-size:10.7pt}
+@media print{
+ html{background:white}
+ .page{margin:0;box-shadow:none}
+}
