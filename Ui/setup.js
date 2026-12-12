@@ -42,8 +42,8 @@ function setupView(){
  return pageHeading('처음 설정','한 장부를 쓰는 창구끼리만 연결하세요. 다른 사찰의 자료는 따로 보관합니다.',homeButton('오늘의 종무','home','home')+btn('종이 접수','paperMenu','book')+btn('창구 점검표','printDesks','print'))+
  `<div class="panel launchLine setupGuide"><span class="chip green">${ico('db',24)}</span><div class="grow">
  <h2>${esc(client?S.status.operatorName+' · 연결 창구':hosting?'주 PC · 공유 중':'이 PC의 해주 장부')}</h2>
- <p>신도 ${fmt(s)}명 · 접수 ${fmt(r)}건 · ${b?'금강 최종 확인 '+esc(b.at):'금강 자료를 아직 연결하지 않았습니다.'}</p></div>
- ${btn('바탕화면 바로가기','shortcut','screen','soft',client?'counter':'home')}${!S.status.sandbox?btn('연습 장부 열기','practice','book'):''}</div>
+ <p>해주 ${esc(S.status.release)} · ${esc(bookNumber())}　신도 ${fmt(s)}명 · 접수 ${fmt(r)}건 · ${b?'금강 최종 확인 '+esc(b.at):'금강 자료를 아직 연결하지 않았습니다.'}</p></div>
+ ${!client?btn('업무 전 점검','checkOffice','check','primary'):''}${btn('바탕화면 바로가기','shortcut','screen','soft',client?'counter':'home')}${!S.status.sandbox?btn('연습 장부 열기','practice','book'):''}</div>
  <div class="guideColumns">${client?'':`<section class="panel setupBody"><span class="eyebrow">자료를 보관할 한 대</span><h2>주 PC</h2>
  ${setupStep(1,'사찰과 원본을 확인하세요','기존 프로그램과 백업 원본은 그대로 두세요. 금강이 실행되는 PC에서 가장 최근 거래일과 낯익은 가구를 먼저 적어 두면 좋습니다.',btn('사찰 정보','office','settings')+homeButton('전환 모드','bridge','bridge','soft'),!!office().name)}
  ${setupStep(2,'금강 자료를 한 번만 불러오세요','외장 드라이브의 금강 SQL 백업 사본을 선택하거나 읽기 전용 연결을 사용하세요. 미리 보기에서 가구와 금액을 확인한 뒤 반영하세요.',btn('SQL 백업 열기','bridgeFile','upload','primary')+btn('외장 백업 찾기','externalFolder','search')+btn('금강 DB 연결','bridgeConnect','db'),!!b)}

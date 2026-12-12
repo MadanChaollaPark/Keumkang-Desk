@@ -340,6 +340,15 @@ internal sealed class DeskServer
                 return Results.Bytes(store.ExportCheckpoint(copy.Name,copy.Password),"application/octet-stream","Haeju-recovery.kdb");
             }
             if(p=="/api/history" && HttpMethods.IsGet(r.Method))return Json(store.History());
+            if(p=="/api/office-check"&&HttpMethods.IsPost(r.Method)){
+                if(demo||net.IsClient)throw new DeskError("실제 장부를 보관한 주 PC에서만 점검합니다.",403);
+                if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient)throw new DeskError("주 PC에서만 점검하세요.",403);
+                    return Json(store.CheckOffice());
+                }finally{manage.Release();}
+            }
             if(p=="/api/backup-local"){
                 if(demo||net.IsClient)throw new DeskError("주 PC의 실제 장부에서만 별도 보관합니다.",403);
                 if(HttpMethods.IsGet(r.Method))return Json(store.CopyProof());

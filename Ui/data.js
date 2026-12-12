@@ -52,7 +52,7 @@ function dataView(){
 }
 function networkView(){
  const net=S.status.network;
- let s=pageHeading('PC 연결','이 PC의 해주 '+S.status.release+' · '+S.status.architecture+'　모든 PC의 버전을 맞춰 주세요.',btn('새로 고침','refresh','refresh'));
+ let s=pageHeading('PC 연결','이 PC의 해주 '+S.status.release+' · '+S.status.architecture+'　'+bookNumber()+'　모든 PC의 버전을 맞춰 주세요.',btn('새로 고침','refresh','refresh'));
  if(S.status.demo)return s+empty('연습 모드에서는 다른 PC에 연결하지 않습니다.','screen');
  s+=deskProgress(net);
  const older=(net.peers||[]).filter(p=>p.versionMismatch).map(p=>p.name);
