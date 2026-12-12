@@ -95,11 +95,18 @@ internal static class MySqlSource
             Pooling=false,AllowPublicKeyRetrieval=false,AllowLoadLocalInfile=false,AllowUserVariables=false,
             ServerRedirectionMode=MySqlServerRedirectionMode.Disabled,
             ConnectionTimeout=10,DefaultCommandTimeout=55,CancellationTimeout=-1,ConnectionProtocol=MySqlConnectionProtocol.Sockets,
-            PersistSecurityInfo=false, SslMode=input.LocalPlain?MySqlSslMode.Disabled:pinned?MySqlSslMode.Required:MySqlSslMode.VerifyFull
+            PersistSecurityInfo=false, SslMode=input.LocalPlain?MySqlSslMode.Disabled:MySqlSslMode.Required
         };
         await using var db=new MySqlConnection(config.ConnectionString);
-        if(pinned)db.RemoteCertificateValidationCallback=(_,cert,_,_)=>cert!=null&&Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),input.Pin!);
+        // Require either a matching operator-verified certificate fingerprint
+        // or a clean OS chain AND host name. Do not delegate an exception for
+        // self-signed certificates to the server's authentication protocol.
+        bool verified=false;
+        if(!input.LocalPlain)db.RemoteCertificateValidationCallback=(_,cert,_,errors)=>
+            verified=cert!=null&&(pinned?Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),input.Pin!):
+                errors==System.Net.Security.SslPolicyErrors.None);
         await db.OpenAsync(ct);
+        if(!input.LocalPlain&&!verified)throw new System.Security.Authentication.AuthenticationException("Certificate not verified.");
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
         var tables=Import.NewTables();

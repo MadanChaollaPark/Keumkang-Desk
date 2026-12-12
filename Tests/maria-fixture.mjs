@@ -32,15 +32,24 @@ async function loopbackPort(){
  const port=s.address().port;
  await new Promise(resolve=>s.close(resolve));return port;
 }
-export async function withMaria(fn){
+export async function withMaria(fn,{tls=false}={}){
  assert(process.env.MARIADB_BIN,'MARIADB_BIN must point at the MariaDB bin directory');
  const base=path.resolve(process.env.MARIADB_BIN),run=temp('maria-'),data=path.join(run,'data');
  const bin=name=>path.join(base,name+'.exe');
  const password=newPassword(),readPass=newPassword(),port=await loopbackPort();
  const init=spawnSync(bin('mariadb-install-db'),['--datadir='+data,'--password='+password,'--port='+port,'--silent'],{windowsHide:true,encoding:'utf8',timeout:60000});
  if(init.status!==0)throw Error('Temporary database initialization failed ('+init.status+')');
+ const tlsArgs=[];
+ let pin;
+ if(tls){
+  const cert=spawnSync('pwsh',['-NoLogo','-NoProfile','-NonInteractive','-File',path.resolve('Tests/tls-fixture.ps1')],{cwd:run,windowsHide:true,encoding:'utf8',timeout:30000});
+  if(cert.status!==0)throw Error('Test-only certificate unavailable '+String(cert.stderr||cert.error).slice(0,200));
+  pin=cert.stdout.trim();
+  assert.match(pin,/^[0-9A-F]{64}$/);
+  tlsArgs.push('--ssl-cert='+path.join(run,'db.pem'),'--ssl-key='+path.join(run,'db.key'));
+ }
  const log=fs.openSync(path.join(run,'server.log'),'w');
- const srv=spawn(bin('mariadbd'),['--no-defaults','--datadir='+data,'--bind-address=127.0.0.1','--port='+port,'--skip-name-resolve','--local-infile=0','--innodb-buffer-pool-size=32M','--innodb-log-file-size=16M','--max-connections=32','--console'],{windowsHide:true,stdio:['ignore',log,log]});
+ const srv=spawn(bin('mariadbd'),['--no-defaults','--datadir='+data,'--bind-address=127.0.0.1','--port='+port,'--skip-name-resolve','--local-infile=0','--innodb-buffer-pool-size=32M','--innodb-log-file-size=16M','--max-connections=32',...tlsArgs,'--console'],{windowsHide:true,stdio:['ignore',log,log]});
  fs.closeSync(log);
  const sql=(stmt,reader=false)=>{
   if(srv.exitCode!==null)throw Error('Local database exited');
@@ -62,11 +71,20 @@ export async function withMaria(fn){
   console.log('PASS loopback MariaDB fixture, UTF-8 sample data and SELECT-only reader');
   const client={server:'127.0.0.1',port,database:'kg_test',user:'kg_reader',password:readPass};
   const seed=folder=>fs.writeFileSync(path.join(folder,'fixture.ini'),`[local]\nSERVER=127.0.0.1\nPORT=${port}\nDB=kg_test\nUID=kg_reader\nPWD=${readPass}\n`);
-  await fn({query,client,seed});
+  const dump=(complete=false)=>{
+   assert.equal(srv.exitCode,null);
+   const result=spawnSync(bin('mariadb-dump'),['--no-defaults','--protocol=tcp','--host=127.0.0.1','--port='+port,'--user=kg_reader','--default-character-set=utf8mb4','--skip-lock-tables','--skip-triggers','--single-transaction',...(complete?['--complete-insert']:[]),'kg_test'],{
+    windowsHide:true,env:{...process.env,MYSQL_PWD:readPass},timeout:30000,maxBuffer:4*1024*1024
+   });
+   if(result.status!==0)throw Error('Synthetic MariaDB dump failed '+String(result.stderr).replaceAll(readPass,'<test>').slice(0,180));
+   return result.stdout;
+  };
+  await fn({query,client,seed,pin,dump});
  }finally{
   try{sql('SHUTDOWN;')}catch{}
   for(let n=0;n<60&&srv.exitCode==null;n++)await wait(100);
   if(srv.exitCode===null)srv.kill();
+  if(tls&&path.basename(run).startsWith('maria-'))for(const f of ['db.key','db.pem'])fs.rmSync(path.join(run,f),{force:true});
   const p=path.resolve(data);
   if(p===path.resolve(run,'data') && path.dirname(p)===run && path.basename(run).startsWith('maria-')&&fs.existsSync(p)&&!fs.lstatSync(p).isSymbolicLink())
    fs.rmSync(p,{recursive:true,force:true,maxRetries:5,retryDelay:300});
