@@ -10,8 +10,8 @@ function counterPerson(){
 }
 function counterCaption(r){
  if(r.guest===true)return '이름 직접 입력';
- const digits=(r.phone||r.land||'').replace(/\D/g,'');
- return [r.code,r.dharma,r.link?'대주 '+person(r):'대주',digits.length>=4?'전화 끝번호 '+digits.slice(-4):''].filter(Boolean).join(' · ')
+ const mobile=phoneEnd(r.phone),land=phoneEnd(r.land);
+ return [r.code,r.dharma,r.link?'대주 '+person(r):'대주',mobile?'전화 끝번호 '+mobile:'',land&&land!==mobile?'집전화 끝번호 '+land:''].filter(Boolean).join(' · ')
 }
 function counterPage(){
  if(!S.counter||S.counter.instance!==S.instance)resetCounter();
@@ -20,7 +20,7 @@ function counterPage(){
  const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1>${S.status.network.counterOnly?'<p class="hint">신규 신도와 접수·수납을 등록합니다. 수정과 취소는 담당자에게 문의하세요.</p>':''}</div>
  <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${S.status.counterWatch&&!S.status.counterWatch.pending&&stage===1?btn('마지막 저장 확인','lastCounter','book'):''}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
- const wrap=body=>`<div class="counterPage">${top}${paperWork()}${body}</div>`;
+ const wrap=body=>`<div class="counterPage">${top}${paperWork()}${lessonGuide(r,c.done)}${body}</div>`;
  if(!S.connected)return wrap(`<section class="panel counterBox">${empty('주 PC에 연결할 수 없습니다.','screen','저장 여부를 확인할 때까지 다시 입력하지 마세요.')}${btn('다시 연결','refresh','refresh','primary')}</section>`);
  if(c.done){
   const saved=find(c.done.id);
@@ -40,6 +40,7 @@ function counterPage(){
  <div class="counterSearch">${ico('search',25)}<input type="search" id="counterFind" role="combobox" aria-label="간편 창구 신청자 찾기" aria-controls="counterMatches" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="이름 또는 1234"></div>
  <div id="counterMatches" role="listbox" aria-label="신청자 후보" hidden></div>
  <div class="counterHelp"><p>${read?'조회만 가능한 창구입니다.':'아직 장부에 없는 분인가요?'}</p><div class="actions">${read?'':btn('신도 등록',S.status.network.counterOnly?'counterSignup':'new','addUser','','member')+btn('이름만 입력','counterGuest','plus','soft')}</div></div>
+ ${!lesson()&&!c.paper&&(S.status.demo||!S.status.sandbox)?`<div class="lessonStart">${lessonButton()}</div>`:''}
  </section>`);
  const pending=r.guest?[]:rows('request').filter(t=>t.link===r.id&&balance(t)>0&&!scheduled(t));
  return wrap(`<section class="panel counterBox">
@@ -57,10 +58,11 @@ function counterPage(){
 function findCounterPerson(input){
  const q=input.value.trim(),out=$('#counterMatches');
  out.hidden=!q;if(!q){out.replaceChildren();updateSuggestions(input);return}
- const matches=matchPeople('member',q,10);
- out.innerHTML=matches.map(r=>`<button type="button" data-fn="counterChoose" data-arg="${r.id}"><b>${esc(r.name)}</b>
+ const matches=matchPeople('member',q,11,undefined,true);
+ out.innerHTML=matches.slice(0,10).map(r=>`<button type="button" data-fn="counterChoose" data-arg="${r.id}"><b>${esc(r.name)}</b>
   <span>${esc(counterCaption(r))}</span>${ico('right',18)}</button>`).join('')||
   '<p class="note">일치하는 신도가 없습니다. 다른 이름이나 번호로 찾아보세요.</p>';
+ if(matches.length>10)out.insertAdjacentHTML('afterbegin','<p class="note">10명까지만 표시합니다. 이름과 끝번호를 함께 입력해 보세요. 예) 김서윤 1000</p>');
  updateSuggestions(input)
 }
 actions.counterReset=()=>{go('counter');$('#counterFind')?.focus()};
@@ -80,16 +82,18 @@ actions.counterPay=id=>counterEntry('pay',find(id));
 function counterEntry(mode,target=null,prev=null){
  const member=counterPerson(),join=mode==='join',gift=mode==='gift';
  if(S.status.network.viewOnly||!member||!join&&!gift&&!target)return;
+ const coaching=lessonEntry(member,mode,target);
+ if(coaching)$('#message').className='';
  const heading=join?'기도 · 행사 접수':gift?'시주 받기':'미납금 입금';
  const slip=S.counter?.paper,workingDay=slip?.day||S.today;
  const available=rows('event').filter(e=>(e.end||e.day)>=workingDay).sort((a,b)=>a.day.localeCompare(b.day));
  const amount=prev?.amount??(target?balance(target):'');
  const choices=gift?['시주','불전','기타 수입']:['기도','축원','연등','인등','천도재','기타'];
- const html=`<div class="counterIdentity"><h3>${esc(member.name)}</h3><span>${esc(counterCaption(member))}</span></div>
+ const html=`${coaching}<div class="counterIdentity"><h3>${esc(member.name)}</h3><span>${esc(counterCaption(member))}</span></div>
  <div class="formgrid">
  ${join?select('행사 선택','quickEvent',prev?.eventId||'',[['','직접 입력 · 개별 기도'],...available.map(r=>[r.id,r.name+' · '+r.day+' · '+won(r.amount)])],true):''}
  ${target?`<p class="note wide"><b>${esc(target.name)}　${esc(target.code)}</b><br>남은 미납금　${won(balance(target))}</p>`:
-  select('구분','category',prev?.category||choices[0],choices)+field(gift?'시주 내용':'접수 내용','name',prev?.name||choices[0],'text',{required:true})}
+  select('구분','category',prev?.category||choices[0],choices)+field(gift?'시주 내용':'접수 내용','name',prev?.name||lesson()?.title||choices[0],'text',{required:true})}
  ${field(join?'동참금':'지금 받은 금액','amount',amount,'money',{required:true,min:join?0:1,max:target?balance(target):undefined})}
  ${join?field('지금 받은 금액','paid',prev?.paid??'','money',{required:true,placeholder:'미납이면 0'}):select('결제 수단','method',prev?.method||'현금',paymentWays)}
  <div class="wide counterKeys">${(join||target?[[join?'동참금 전액':'미납금 전액','all']]:[]).concat([['1만 원','10000'],['3만 원','30000'],['5만 원','50000'],['10만 원','100000']],join?[['전액 미납','0']]:[])
@@ -123,7 +127,7 @@ function counterEntry(mode,target=null,prev=null){
    if(e){
     if(![...f.category.options].some(o=>o.value===e.category))f.category.add(new Option(e.category||'행사',e.category||'행사'));
     f.category.value=e.category||'행사';f.name.value=e.name;f.amount.value=e.amount;
-   }else if(reset){f.category.value=choices[0];f.name.value=choices[0];f.amount.value=''}
+   }else if(reset){f.category.value=choices[0];f.name.value=lesson()?.title||choices[0];f.amount.value=''}
    if(reset){f.place.value='';f.paid.value=''}
    f.place.placeholder=e?.numberFrom?'비우면 자동으로 빈 번호 배정':'선택 사항';refresh()
   }
@@ -150,7 +154,8 @@ function reviewCounter(heading,member,cmd){
  const duplicate=related.length?`<p class="note warn">이 날짜에 같은 내용과 금액으로 저장된 내역이 ${fmt(related.length)}건 있습니다. ${esc(related.slice(0,4).map(x=>x.code).join(', '))}</p>
   <label class="agree"><input type="checkbox" name="additional" required>이미 저장한 내역과 다른 건임을 확인했습니다.</label>`:'';
  cmd.picks=related.map(x=>({id:x.id,rev:x.rev}));
- formLayer(heading+' 확인',`<div class="counterCheck">${summary.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>${duplicate}
+ const coaching=lessonReview(cmd);
+ formLayer(heading+' 확인',`${coaching}<div class="counterCheck">${summary.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>${duplicate}
  <label class="agree"><input name="confirmed" type="checkbox" required>신청자와 실제로 받은 금액이 맞습니다.</label>
  <button id="counterEdit" class="btn" type="button">${ico('edit')}다시 입력</button>`,'확인하고 저장',async(d,form)=>{
   const back=form.querySelector('#counterEdit');back.disabled=true;
@@ -172,6 +177,7 @@ function reviewCounter(heading,member,cmd){
   }
   try{await updateCounterWatch('confirmed',cmd.nonce)}catch{}
   if(form.isConnected)closeLayer(true);
+  lessonSaved(cmd,result);
   S.counter={instance:S.instance,paper:S.counter?.paper,done:{id:result.id,code:result.code,person:member.name,label:name,received}};
   try{await sync(true)}catch{}
   if(S.page==='counter')draw();else toast('저장되었습니다. 거래 목록을 확인하세요.')

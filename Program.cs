@@ -232,8 +232,9 @@ internal sealed class DeskServer
                 File.WriteAllText(pref,view=="classic"?"classic":"modern");
                 return Json(new {ok=true});
             }
-            if(p=="/api/practice" && HttpMethods.IsPost(r.Method) && !demo && !quiet){
-                Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--demo"){UseShellExecute=false,CreateNoWindow=true});
+            if((p=="/api/practice"||p=="/api/practice-counter") && HttpMethods.IsPost(r.Method) && !demo && !quiet){
+                var mode=p=="/api/practice-counter"?"--demo --counter":"--demo";
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath!,mode){UseShellExecute=false,CreateNoWindow=true});
                 return Json(new {ok=true});
             }
             if(p=="/api/network" && HttpMethods.IsPost(r.Method)){

@@ -11,8 +11,10 @@ function firstLetters(value){
 }
 function searchQuery(value){
  if(lastQuery?.raw===value)return lastQuery;
- const q=folded(value.normalize('NFC'));
- return lastQuery={raw:value,q,initial:/^[ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ]{2,}$/.test(q)}
+ const plain=value.normalize('NFC').trim(),q=folded(plain);
+ const split=/^([가-힣ㄱ-ㅎ]{1,40})\s+(\d{4})$/.exec(plain);
+ const suffix=split?.[2]||(/^\d{4}$/.test(q)?q:'');
+ return lastQuery={raw:value,q,suffix,person:split?.[1]||'',initial:/^[ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ]{2,}$/.test(q)}
 }
 function resetRelations(){
  relationIndex=new WeakMap();lastQuery=null;
@@ -58,7 +60,17 @@ function linkedMatch(r,term){
  const key=term.initial?'initial':'name';
  return people.some(x=>x[key].includes(term.q))
 }
+function phoneEnd(value){
+ const digits=value?.replace(/\D/g,'')||'';
+ return digits.length>=4?digits.slice(-4):''
+}
+function byPhone(r,term){
+ if(!term.suffix||r.kind!=='member'||phoneEnd(r.phone)!==term.suffix&&phoneEnd(r.land)!==term.suffix)return false;
+ if(!term.person)return true;
+ return [r.name,r.dharma].some(v=>v&&(v.includes(term.person)||firstLetters(v).includes(term.person)))
+}
 function directMatch(r,term){
+ if(term.person&&byPhone(r,term))return true;
  return term.initial?identityText(r).initial.includes(term.q):recordText(r).includes(term.q)
 }
 function includes(row,needle,direct=false){
@@ -66,19 +78,25 @@ function includes(row,needle,direct=false){
  const term=searchQuery(needle);
  return term.q!==''&&(directMatch(row,term)||!direct&&linkedMatch(row,term))
 }
-function matchPeople(kind,q,limit,ok=()=>true){
+function matchPeople(kind,q,limit,ok=()=>true,suffixOnly=false){
  if(!q)return [];
  const term=searchQuery(q);if(!term.q)return [];
- const exact=[],primary=[],others=[];
+ const exact=[],phone=[],primary=[],others=[];
  for(const r of rows(kind)){
   if(!ok(r))continue;
+  if(term.suffix&&byPhone(r,term)){
+   if(phone.length<limit)phone.push(r);
+   if(suffixOnly&&phone.length>=limit)break;
+   continue
+  }
+  if(suffixOnly&&term.suffix)continue;
   if(directMatch(r,term)){
    if(!term.initial&&[r.name,r.code,r.dharma,r.phone,r.land,r.external?.replace(/^sindo:/,'')].some(v=>v&&folded(v)===term.q)){
     exact.push(r);if(exact.length>=limit)break
    }else if(primary.length<limit)primary.push(r)
   }else if(exact.length+primary.length+others.length<limit&&linkedMatch(r,term))others.push(r)
  }
- return [...exact,...primary,...others].slice(0,limit)
+ return [...exact,...phone,...primary,...others].slice(0,limit)
 }
 function suggestions(input){
  return input.id==='counterFind'?$('#counterMatches'):input.id==='lookup'?$('#hits'):input.closest('.lookup')?.querySelector('.matches')

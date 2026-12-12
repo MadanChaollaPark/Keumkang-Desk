@@ -76,3 +76,13 @@
 .counterWatch p{margin:4px 0 0;font-size:14px}
 .counterWatch strong{font-size:17px}
 #lastCounterProof b{overflow-wrap:anywhere}
+.lessonStart:not(:empty){display:flex;justify-content:flex-end;margin-top:16px}
+.lesson{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;background:#fff5db;border:1px solid #e8cf90;color:#593f0f;border-radius:14px;margin-bottom:16px;padding:16px 22px;line-height:1.5;overflow-wrap:anywhere;word-break:keep-all}
+.lesson>div:first-child{flex:1 1 300px}
+.lesson h3{font-size:19px;color:inherit;margin:3px 0}
+.lesson p{font-size:16px;color:inherit}
+.lesson span{font-size:15px;font-weight:750;color:#7d500b}
+.counterPage:has(.lesson) :is(.counterSteps,.counterHelp,[data-fn=paperMenu]){display:none}
+.counterPage>.lesson{margin-top:18px}
+html[data-layout=classic] .lesson{border-radius:2px}
+@media(max-width:640px){.lesson{padding:12px 14px}.lesson>div:first-child{flex-basis:100%}}

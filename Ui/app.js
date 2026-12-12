@@ -162,6 +162,7 @@ function go(p,opt={}){
  if(!sections.some(v=>v[0]===p)&&!Object.hasOwn(subPages,p))return;
  if(!closeLayer())return;
  document.body.classList.remove('menu-open');
+ if(p!=='counter')S.lesson=null;
  resetCounter();Object.assign(S,{page:p,pageIndex:0,event:'',group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
  draw();window.scrollTo(0,0);$('#page').focus({preventScroll:true})
 }
@@ -231,7 +232,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
   S.status=await api('status');S.large=!!S.status.large;S.layout=S.status.layout||'modern';watchScreen();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
   if(initialRoute==='counter'||!initialRoute&&S.status.network.counterOnly)S.page='counter';
-  await sync();draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
+  await sync();if(S.status.demo&&initialRoute==='counter')prepareLesson();
+  draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
   if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   frame();

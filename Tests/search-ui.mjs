@@ -10,7 +10,7 @@ await launch(async(page,errors,root,url)=>{
   assert.equal(response.status,200);return response.json()
  };
  const one=await save({kind:'member',name:'한겨울',dharma:'청연',phone:'000-000-4312'});
- await save({kind:'member',name:'한겨울빛',phone:'000-000-4300'});
+ await save({kind:'member',name:'한겨울빛',phone:'000-000-4300',land:'02-1111-2020'});
  await save({kind:'member',name:'테스트 가족',link:one.id,relation:'자녀'});
  const click=s=>page.locator(s).first().click(),lookup=page.locator('#lookup');
  await click('#bar [data-fn=refresh]');await page.waitForFunction(()=>db.size===3);
@@ -25,10 +25,11 @@ await launch(async(page,errors,root,url)=>{
  const old=(await state()).rows.find(x=>x.id===one.id);
  await save({...old,phone:'000-000-2020'});await click('#bar [data-fn=refresh]');await page.waitForFunction(()=>S.version===4);
  assert.equal(await page.locator('#results tbody tr').count(),0);
- await click('#nav [data-go=request]');await click('#page [data-fn=new][data-arg=request]');
+ await lookup.fill('한겨울빛 2020');assert.equal(await page.locator('#hits button b').innerText(),'한겨울빛');
+ await lookup.fill('');await click('#nav [data-go=request]');await click('#page [data-fn=new][data-arg=request]');
  const pick=page.locator('#pick-link');await pick.fill('ㅊㅇ');
  await pick.press('Escape');assert(await page.locator('#record').isVisible());
- await pick.fill('2020');await pick.press('ArrowDown');await pick.press('Enter');
+ await pick.fill('청연 2020');await pick.press('ArrowDown');await pick.press('Enter');
  assert.equal(await page.locator('#record [name=link]').inputValue(),one.id);
  assert.equal(await pick.getAttribute('aria-expanded'),'false');
  assert.equal((await state()).rows.filter(x=>x.kind==='request').length,0);
