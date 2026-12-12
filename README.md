@@ -67,13 +67,13 @@ Before pairing, use **전환 모드 → 여러 PC 대조** if you are unsure whi
 
 Use the latest verified export. The original application may offer **자료백업 → 외부백업** on a designated computer. An example filename is `backup_2026년12월12일.sql`. A PC image or copy of the application folder may lack the remote database. Work from a copy, preserve the original export and avoid running its SQL. The external finder looks for `backup_*` SQL, SQL.GZ and ZIP candidates under one selected local directory, skipping links and hidden/system locations. It returns up to 30 recent files and reports when coverage is incomplete. Use the ordinary file picker for renamed files.
 
-The transition reader extracts selected fields from these 14 source tables. It never executes uploaded SQL.
+The transition reader extracts selected fields from these 15 source tables. It never executes uploaded SQL.
 
 | Data | Source tables |
 | --- | --- |
 | Households, family members, memorials and groups | `sindo1`, `sindo2`, `youngga`, `modum` |
 | Events, registrations, numbered places and memorial participation | `hmaster`, `haengsa`, `hsjeobsu`, `yghs` |
-| Prior finances, account codes, collections and subscriptions | `suib`, `sujicd`, `sunab`, `jeonggi_hs` |
+| Prior finances, account codes, annual budgets, collections and subscriptions | `suib`, `sujicd`, `ysgs`, `sunab`, `jeonggi_hs` |
 | Calendar and prayer notes | `keumcld`, `chuck_memo` |
 
 - **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If connection checks fail, use a verified export. A successful schema check alone says nothing about record accuracy.

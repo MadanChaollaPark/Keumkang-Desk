@@ -1,5 +1,5 @@
 'use strict';
-const sourceNames={sindo1:'가구',sindo2:'신도',youngga:'영가',modum:'모듬',hmaster:'행사 설정',hsjeobsu:'행사 접수표',yghs:'영가 동참',sujicd:'계정과목',haengsa:'행사 접수',suib:'이전 회계',sunab:'수납',jeonggi_hs:'정기납부',keumcld:'일정',chuck_memo:'축원'};
+const sourceNames={sindo1:'가구',sindo2:'신도',youngga:'영가',modum:'모듬',hmaster:'행사 설정',hsjeobsu:'행사 접수표',yghs:'영가 동참',sujicd:'계정과목',ysgs:'연간 예산',haengsa:'행사 접수',suib:'이전 회계',sunab:'수납',jeonggi_hs:'정기납부',keumcld:'일정',chuck_memo:'축원'};
 async function refreshBridge(){
  S.status=await api('status');await sync(true);draw()
 }

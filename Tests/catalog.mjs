@@ -8,6 +8,8 @@ INSERT INTO hmaster(hnum,h_title,keum,h_class,yy,gubun_na) VALUES ('012','연습
 INSERT INTO haengsa(mcode,rcode,hnum,hsjsno,hcode,s_date,keum,misu,ibkeum,gido) VALUES ('001','01','012',31,'07','2026-01-02',10000,2000,8000,'건강 기원');`;
 const extra=`CREATE TABLE sujicd(ghm varchar(24),suji int,mcd varchar(60),gcd_1 varchar(40),hcd_1 varchar(40),ignored varchar(40));
 INSERT INTO sujicd VALUES ('100-01',1,'연등 후원','관','항','NOT-PROJECTED'),('100-00',1,'','관','항','OMIT');
+CREATE TABLE ysgs(ghm varchar(24),yyyy varchar(4),keum_ys decimal(14,2),private_field varchar(50));
+INSERT INTO ysgs VALUES ('100-01','2026',60000.00,'NOT-PROJECTED');
 CREATE TABLE hsjeobsu(hsjsno int,hnum varchar(20),mcode varchar(20),sname varchar(60),sny varchar(12),keum int,misu int);
 INSERT INTO hsjeobsu VALUES (31,'012','001','연습구름','2026',10000,2000);
 CREATE TABLE yghs(hnum varchar(20),mcode varchar(20),hcode varchar(20),rcode varchar(20),num int,yirum varchar(60),birum varchar(60),s_date date);
@@ -19,6 +21,7 @@ async function verify(api,state,p,live=false){
  const cat=name=>rows.find(r=>r.category===name);
  const item=cat('금강 행사 설정');assert.equal(item.legacyEventNo,'012');assert.equal(item.name,'연습등');
  if(!live){assert.equal(item.legacyEventType,'연등');assert.equal(item.legacyEventYear,'2026');assert.equal(cat('이전 행사').intention,'건강 기원')}
+ assert.equal(p.counts.ysgs,1);const budget=cat('금강 예산');assert.equal(budget.amount,60000);assert.equal(budget.flow,'in');assert.equal(budget.budgetYear,'2026');
  const acct=cat('금강 계정과목');assert.equal(acct.flow,'in');assert.equal(acct.legacyAccount,'100-01');
  assert.equal(rows.filter(r=>r.category==='금강 계정과목').length,1);
  assert(!JSON.stringify(rows).includes('NOT-PROJECTED'));
@@ -28,7 +31,7 @@ async function verify(api,state,p,live=false){
 }
 await deskTest(async({api,state})=>{
  const preview=()=>api('bridge/file',upload(data+'\n'+extra,'additional.sql'));
- await verify(api,state,await preview());const again=await preview();assert.equal(again.same,6);assert.equal(again.held,0);
+ await verify(api,state,await preview());const again=await preview();assert.equal(again.same,7);assert.equal(again.held,0);
  console.log('PASS catalog, event enrollment header, linked spirits and leaf accounts without duplicated prior income or dues');
 });
 await launch(async page=>{

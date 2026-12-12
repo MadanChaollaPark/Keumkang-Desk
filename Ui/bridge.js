@@ -1,5 +1,5 @@
 'use strict';
-const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|kg):/.test(r.external||'');
+const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|ysgs|sujicd|hsjeobsu|yghs|hmaster|kg):/.test(r.external||'');
 let sourceCode='',sourceCaution=false;
 actions.compareSource=async()=>{
  const response=await api('source-id',{});

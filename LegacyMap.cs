@@ -27,6 +27,7 @@ internal static partial class Import
     }
     static long? LegacyMoney(string s)
     {
+        if(s.Contains(',')&&!System.Text.RegularExpressions.Regex.IsMatch(s,@"\A[+-]?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?\z"))return null;
         return decimal.TryParse(s.Replace(",",""),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,
             CultureInfo.InvariantCulture,out var n)&&decimal.Truncate(n)==n&&n>=0&&n<1000000000000?(long)n:null;
     }

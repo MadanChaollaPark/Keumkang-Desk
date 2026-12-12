@@ -46,6 +46,7 @@ internal static partial class Import
                 LegacyAccount=V(d,"ghm"),External=unique("sujicd",Id(d,"suji","ghm"),d),
                 Flow=flow,Note=Join(V(d,"gcd_1"),V(d,"hcd_1"),V(d,"bigo"))});
         }
+        ReadBudgets(tables,records,warnings,unique);
         foreach(var d in tables["hsjeobsu"].OrderBy(Fingerprint,StringComparer.Ordinal)){
             string no=V(d,"hsjsno"),eventNo=V(d,"hnum");
             string name=titles.GetValueOrDefault(eventNo)??"이전 접수표";
