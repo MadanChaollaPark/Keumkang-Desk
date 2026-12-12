@@ -42,6 +42,14 @@ await withMaria(async({client,seed,query})=>{
   await click('.advanced summary');await page.locator('input[name=localPlain]').check();await submit();await title('금강 자료 대조');
   await page.locator('[name=verified]').check();await submit();await seen('유지 5건');
   assert.equal((await state()).rows.length,5);
+  await action('legacyDue');await page.locator('#results tbody [data-fn=carry]').click();await title('금강 미납 이어받기');
+  assert.match(await page.locator('#layer .note').innerText(),/6,000원/);
+  await page.locator('#layer input[type=checkbox]').check();await submit();await title('접수 상세');
+  assert.match(await page.locator('#layer .fields').innerText(),/4,000원/);
+  await click('#layer [data-fn=pay]');assert.equal(await page.locator('#field-amount').inputValue(),'4000');
+  await submit();await title('회계 상세');const ledger=(await state()).rows.filter(r=>r.kind==='ledger');
+  assert.equal(ledger.length,1);assert.equal(ledger[0].amount,4000);
+  console.log('PASS carried registration receives only the remaining balance from the UI');
   console.log('PASS browser connection via installed and manual settings, consent, selected refresh interval, pause, recovery export, search and disconnect');
  },{demo:false,width:1366,height:860,seed});
 });

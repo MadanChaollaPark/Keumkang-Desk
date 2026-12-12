@@ -2,7 +2,7 @@
 const sum=(items,f=x=>x.amount)=>items.reduce((s,x)=>s+Number(f(x)||0),0);
 const dateValue=x=>x.day||'';
 const rowButton=(r,label,cl='cellname')=>`<button type="button" class="${cl}" data-fn="detail" data-arg="${r.id}">${esc(label||r.name)}</button>`;
-function paymentStatus(r){return r.amount===0?badge('무료'):balance(r)===0?badge('완납','green'):paid(r)>0?badge('일부 납부','blue'):badge('미납','sand')}
+function paymentStatus(r){if(needsReview(r))return badge('대조 필요','sand');return r.amount===0?badge('무료'):balance(r)===0?badge('완납','green'):paid(r)>0?badge('일부 납부','blue'):badge('미납','sand')}
 function stateBadge(r){return r.state==='done'?badge('완료'):badge('진행 중','green')}
 function stats(items,cl=''){
  return `<div class="stats ${cl}">${items.map(([title,count,unit,icon,color,action])=>`<${action?'button type="button" data-fn="'+action+'"':'div'} class="stat"><span class="chip ${color}">${ico(icon,21)}</span><span><span class="statname">${title}</span><strong>${fmt(count)}<small>${unit}</small></strong></span></${action?'button':'div'}>`).join('')}</div>`
@@ -35,10 +35,10 @@ function homeView(){
 const listDefs={
  member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['birth','이달 생일'],['legacy','금강 자료']]],
  spirit:['영가 관리','영가 등록','spirit',['영가번호','영가명','복위자','관계','기일','위패 위치',''],[['all','전체'],['anniv','이달 기일'],['legacy','금강 자료']]],
- request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','미납금','납부 상태',''],[['all','전체'],['due','미납 있음'],['paid','완납'],['open','진행 중'],['done','완료']]],
+ request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','미납금','납부 상태',''],[['all','전체'],['due','미납 있음'],['review','대조 필요'],['paid','완납'],['open','진행 중'],['done','완료']]],
  event:['행사 관리','행사 등록','event',['행사명','구분','진행 기간','장소','기준 금액','신청 인원',''],[['all','전체'],['running','진행 중'],['future','예정'],['past','종료']]],
  ledger:['시주 · 회계','수입 입력','income',['거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액',''],[['all','전체'],['in','수입'],['out','지출']]],
- history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['이전 행사','이전 행사'],['이전 회계','이전 회계'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
+ history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['pendingLegacy','이전 미납'],['이전 행사','이전 행사'],['이전 회계','이전 회계'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
 };
 const moneyCell=v=>`<td class="num">${won(v)}</td>`;
 const cell=(v,cl='')=>`<td class="${cl}" title="${esc(v)}">${val(v)}</td>`;
@@ -48,10 +48,10 @@ function listRow(r){
  switch(r.kind){
   case 'member': td=cell(r.code,'code')+n+cell(r.link?person(r)+' · '+(r.relation||'가족'):'대주')+cell(r.phone||r.land)+cell(r.day)+cell(r.address,'limit');break;
   case 'spirit': td=cell(r.code,'code')+n+cell(person(r))+cell(r.relation)+cell(r.day)+cell(r.place); op=tool('위패 인쇄','print','print',r.id)+op;break;
-  case 'request': td=cell(r.day)+`<td>${rowButton(r,person(r))}</td>`+cell(r.name)+moneyCell(r.amount)+moneyCell(paid(r))+`<td class="num ${balance(r)?'unpaid':''}">${won(balance(r))}</td><td>${paymentStatus(r)}</td>`;op=(balance(r)?btn('입금','pay','','mini',r.id):'')+op;break;
+  case 'request': td=cell(r.day)+`<td>${rowButton(r,person(r))}</td>`+cell(r.name)+moneyCell(r.amount)+moneyCell(paid(r))+`<td class="num ${balance(r)?'unpaid':''}">${won(balance(r))}</td><td>${paymentStatus(r)}</td>`;op=(balance(r)&&!needsReview(r)?btn('입금','pay','','mini',r.id):'')+op;break;
   case 'event': td=n+cell(r.category)+cell(r.day+(r.end?' ~ '+r.end:''))+cell(r.place)+moneyCell(r.amount)+cell(rows('request').filter(x=>x.eventId===r.id).length+'명');op=btn('접수','eventRequest','','mini',r.id)+op;break;
   case 'ledger': td=cell(r.day)+`<td>${r.flow==='out'?badge('지출','sand'):badge('수입','green')}</td>`+cell(r.category)+n+cell(person(r))+cell(r.method)+`<td class="num ${r.flow==='out'?'unpaid':'gain'}">${r.flow==='out'?'−':'+'}${won(r.amount)}</td>`;op=tool('확인증 인쇄','print','print',r.id)+op;break;
-  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');break
+  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');op=(carried.has(r.id)?badge('이어받음','green'):canCarry(r)?btn('미납 '+won(r.legacyDue),'carry','','mini',r.id):'')+op;break
  }
  return `<tr data-fn="detail" data-arg="${r.id}">${td}<td class="last">${op}</td></tr>`
 }
@@ -62,7 +62,7 @@ function filtered(ignoreTabs=false){
   switch(S.filter){
    case 'all':return true;case 'legacy':return fromKumgang(r);case 'heads':return !r.link;case 'family':return !!r.link;
    case 'birth':case 'anniv':return r.day?.slice(5,7)===S.today.slice(5,7);
-   case 'due':return balance(r)>0;case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
+   case 'due':return balance(r)>0;case 'review':return needsReview(r);case 'pendingLegacy':return canCarry(r);case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
    case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;case 'future':return r.day>S.today;
    case 'in':case 'out':return r.flow===S.filter;
    default:return r.category===S.filter

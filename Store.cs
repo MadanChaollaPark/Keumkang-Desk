@@ -83,7 +83,8 @@ internal sealed partial class Store : IDisposable
         }
     }
     internal Row? Find(string? id)=>id!=null && rows.TryGetValue(id,out var v)&& !v.Deleted?v:null;
-    internal long Paid(string id)=>rows.Values.Where(p=>p.Kind=="ledger" && p.RequestId==id && !p.Deleted).Sum(x=>x.Amount);
+    internal long Paid(string id)=>(Find(id)?.OpeningPaid??0)+LocalPaid(id);
+    internal long LocalPaid(string id)=>rows.Values.Where(p=>p.Kind=="ledger" && p.RequestId==id && !p.Deleted).Sum(x=>x.Amount);
     void CheckReferences(Row r)
     {
         if(r.Link!=null && (Find(r.Link)?.Kind!="member" || r.Id==r.Link))throw new DeskError("선택한 신도를 다시 확인해 주세요.");
@@ -101,6 +102,7 @@ internal sealed partial class Store : IDisposable
         if(r.Kind=="ledger" && r.RequestId!=null){
             var req=Find(r.RequestId);
             if(req?.Kind!="request" || r.Flow!="in")throw new DeskError("유효한 접수 내역이 없습니다.");
+            if(NeedsReview(req))throw new DeskError("금강 원본이 갱신되었습니다. 주 PC에서 대조 후 입금해 주세요.",409);
             if(Paid(req.Id)+r.Amount>req.Amount)throw new DeskError("미납액을 초과했습니다. 최신 내역을 다시 확인해 주세요.",409);
             r.Link=req.Link;r.Guest=req.Guest;r.Name=req.Name;r.Category=req.Category??"동참금";
         }
@@ -123,7 +125,7 @@ internal sealed partial class Store : IDisposable
             if(input.Op=="void"){
                 if(old==null || old.Kind=="office")throw new DeskError("취소할 수 없습니다.");
                 if(old.Kind=="ledger" && !admin)throw new DeskError("회계 내역 취소는 주 PC에서만 가능합니다.",403);
-                if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id)))
+                if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id || x.OriginId==r.Id)))
                     throw new DeskError("연결된 가족, 영가, 접수 또는 입금 내역이 있습니다. 연결 내역부터 확인해 주세요.");
                 var reason=Util.Clean(input.Reason,300)??throw new DeskError("취소 사유를 적어 주세요.");
                 list.Add(old with {Deleted=true,VoidReason=reason});
@@ -132,6 +134,9 @@ internal sealed partial class Store : IDisposable
                 if(r.Id=="" && r.Rev!=0)throw new DeskError("신규 항목을 확인해 주세요.");
                 if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
                 r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;
+                r.OpeningPaid=old?.OpeningPaid??0;r.OriginId=old?.OriginId;r.OriginHash=old?.OriginHash;r.ReviewNote=old?.ReviewNote;
+                if(old is {Kind:"request",OriginId:not null}&&(old.Amount!=r.Amount||old.Link!=r.Link))
+                    throw new DeskError("이어받은 접수의 금액과 신청자는 미납 대조에서 확인하세요.");
                 r.Deleted=false;r.VoidReason=null;
                 r.Normalize();
                 if(r.Kind=="ledger" && r.RequestId!=null && Find(r.RequestId)?.State=="done" && Paid(r.RequestId)>=Find(r.RequestId)!.Amount)

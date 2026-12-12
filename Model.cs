@@ -82,6 +82,10 @@ internal sealed record Row
     public string? VoidReason {get;set;}
     public long Amount {get;set;}
     public long? LegacyDue {get;set;}
+    public long OpeningPaid {get;set;}
+    public string? OriginId {get;set;}
+    public string? OriginHash {get;set;}
+    public string? ReviewNote {get;set;}
     public void Normalize()
     {
         Name=Util.Clean(Name); Dharma=Util.Clean(Dharma,80); Phone=Util.Clean(Phone,40);

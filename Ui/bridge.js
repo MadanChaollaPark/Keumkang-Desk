@@ -41,6 +41,6 @@ function bridgeView(){
   <span class="flowArrow">${ico('right',26)}</span>
   <div><span class="eyebrow">해주 종무실</span><h2>오늘부터 여기서 접수</h2><p>F2로 금강 신도를 찾아 새 접수와 입금을 기록하세요. 새 내역은 해주에만 저장됩니다.</p>
   <div class="actions">${btn('금강 신도 보기','legacyList','people','','member')}${btn('새 접수','new','plus','soft','request')}</div></div>
- </section>`+legacyCounts()+
+ </section>`+legacyCounts()+carrySummary()+
  `<p class="note">${admin?'한 장부는 주 PC 한 대에서만 불러오세요. 다른 PC는 ‘PC 연결’에서 주 PC에 연결합니다.':'금강 자료는 주 PC에서 불러옵니다. 이 창구에서는 주 PC의 자료로 접수를 진행하세요.'} 금강의 이전 입출금은 해주 결산에 포함되지 않습니다. 같은 입금을 두 장부에 중복 입력하지 마세요.</p>`;
 }

@@ -97,7 +97,7 @@ function edit(kind,v={}){
   html+=field(req?'접수 내용':'행사명','name',r.name,'text',{required:true,placeholder:'예: 백일기도'})+
    select('구분','category',r.category||'기도',kinds)+
    field(req?'접수일':'시작일','day',r.day||S.today,'date',{required:true})+field('종료일','end',r.end,'date')+
-   field(req?'동참금':'기준 금액','amount',r.amount??0,'money',{required:true})+
+   field(req?'동참금':'기준 금액','amount',r.amount??0,'money',{required:true,readonly:!!r.originId})+
    field(req?'등번호 / 위패 번호':'장소','place',r.place);
   if(req && isNew)html+=field('지금 받은 금액','paid',0,'money',{required:true,hint:'나머지는 미납으로 관리됩니다.'})+select('입금 수단','method','현금',paymentWays);
   if(req)html+=picker('관련 영가 (선택)','spiritId','spirit',r.spiritId)+field('축원 내용','intention',r.intention,'area',{wide:true,limit:1200,placeholder:'축원문에 넣을 내용을 적어 주세요.'});
@@ -180,14 +180,27 @@ function details(id){
    named('날짜',r.day);named('종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
    if(r.kind==='request'){
     named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named('미납액',won(balance(r)));named('축원 내용',r.intention);
-    if(balance(r))right.push(btn('입금','pay','coins','primary',id));
+    if(r.originId){
+     named('금강 수납분',won(r.openingPaid));named('해주 수납분',won(localPaid(r)));named('미납 대조',r.reviewNote);
+     if(needsReview(r))extra+='<p class="note warn">이전 접수가 변경되어 입금을 잠시 멈췄습니다. 주 PC에서 미납 대조를 진행하세요.</p>';
+     if(S.status.admin)commands.push(btn('미납 대조','reconcile','refresh','',id));
+     relate('금강 원본',[find(r.originId)].filter(Boolean))
+    }
+    if(balance(r)&&!needsReview(r))right.push(btn('입금','pay','coins','primary',id));
     relate('입금 내역',rows('ledger').filter(x=>x.requestId===id))
    }
    if(r.kind==='ledger'){
     named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
     if(r.requestId)relate('접수 내역',[find(r.requestId)].filter(Boolean))
    }
-   if(r.kind==='history')named('이전 신도',person(r));
+   if(r.kind==='history'){
+    named('이전 신도',person(r));named('원본 금액',r.amount?won(r.amount):'');named('이전 미납금',r.legacyDue!=null?won(r.legacyDue):'');
+    named('이전 수단',r.method);named('금강 번호',r.external);
+    if(carried.has(id))relate('해주에서 이어받은 내역',[carried.get(id)]);
+    else if(canCarry(r))right.push(btn('미납 이어받기','carry','bridge','primary',id));
+    else if(r.category==='이전 일정')right.push(btn('일정으로 추가','importAgenda','calendar','primary',id));
+    else if(r.category==='이전 축원')commands.push(btn('축원 접수','priorPrayer','plus','',id))
+   }
    if(r.kind==='event'){
     named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,balance)));
     relate('접수 내역',entries);right.push(btn('행사 접수','eventRequest','plus','primary',id))

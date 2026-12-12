@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {deskTest,upload,nonce} from './fixture.mjs';
+const sample=due=>`INSERT INTO sindo1 (mcode,daeju) VALUES ('1','연습');
+INSERT INTO sindo2 (mcode,rcode,irum) VALUES ('1','1','연습');
+INSERT INTO haengsa (mcode,rcode,hnum,hcode,hsjsno,keum,misu,irum,s_date) VALUES ('1','1',1,'120','01',10000,${due},'연습','2026-12-02');
+INSERT INTO keumcld (nalja,head,memo) VALUES ('2026-12-25','일정 예시','법회');`;
+await deskTest(async({api,state,save,command})=>{
+ const apply=async d=>{
+  const preview=await api('bridge/file',upload(sample(d),'sample.sql'));
+  await api('bridge/apply',{ticket:preview.ticket})
+ };
+ await apply(4000);
+ const current=async(k)=>(await state()).rows.find(x=>x.kind===k||x.category===k);
+ const source=await current('이전 행사');
+ const carry={id:source.id,rev:source.rev,amount:10000,due:4000,nonce:nonce()};
+ await command('carry',{...carry,amount:9000},409);
+ const result=await command('carry',carry);
+ assert.equal((await command('carry',carry)).repeated,true);
+ await command('carry',{...carry,nonce:nonce()},409);
+ const req=await current('request');assert.equal(result.id,req.id);assert.equal(req.openingPaid,6000);
+ assert.equal((await current('ledger')),undefined);
+ const pay=n=>({kind:'ledger',name:'잔금',requestId:req.id,day:'2026-12-14',flow:'in',amount:n});
+ await save(pay(4001),{},409);await save(pay(1000));
+ await save({...req,openingPaid:0,originId:null,note:'해주 메모'});
+ assert.equal((await current('request')).openingPaid,6000);
+ assert.equal((await current('ledger')).amount,1000);
+ await apply(3000);
+ assert.notEqual((await current('이전 행사')).sourceHash,(await current('request')).originHash);
+ await save(pay(500),{},409);
+ const r=await current('request'),o=await current('이전 행사');
+ const reconcile={id:r.id,rev:r.rev,originRev:o.rev,due:2000,reason:'이전 새 입금 1천 원 확인',amount:10000};
+ await command('reconcile',{...reconcile,due:9500},400);await command('reconcile',reconcile);
+ assert.equal((await current('request')).openingPaid,7000);
+ await save(pay(2000));await save(pay(1),{},409);
+ assert.equal((await state()).rows.filter(x=>x.kind==='ledger').reduce((sum,x)=>sum+x.amount,0),3000);
+ const agenda=await current('이전 일정');
+ await command('agenda',{id:agenda.id,rev:agenda.rev});
+ await command('agenda',{id:agenda.id,rev:agenda.rev},409);
+ assert.equal((await current('plan')).day,'2026-12-25');
+ console.log('PASS prior payments excluded from local ledger, replays, overpayment, reconciliation after source edit and calendar carryover');
+});

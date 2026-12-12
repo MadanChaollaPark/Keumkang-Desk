@@ -12,9 +12,9 @@ const sections=[
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
  ['bridge','bridge','전환 모드'],['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
 ];
-const actions={},db=new Map(),groups={},received=new Map();
+const actions={},db=new Map(),groups={},received=new Map(),carried=new Map();
 const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
-const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',paid=r=>received.get(r.id)||0,balance=r=>Math.max(0,r.amount-paid(r));
+const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',localPaid=r=>received.get(r.id)||0,paid=r=>localPaid(r)+(r.openingPaid||0),balance=r=>Math.max(0,r.amount-paid(r));
 const val=(v,other='—')=>v?esc(v):other;
 const nonce=()=>crypto.randomUUID().replaceAll('-','');
 const badge=(v,color='')=>`<span class="badge ${color}">${esc(v)}</span>`;
@@ -45,9 +45,10 @@ function problem(e){
  else toast(e.message||String(e),true)
 }
 function indexRows(){
- for(const k of Object.keys(groups))delete groups[k];received.clear();
+ for(const k of Object.keys(groups))delete groups[k];received.clear();carried.clear();
  for(const r of db.values()){
   (groups[r.kind]??=[]).push(r);
+  if(r.originId)carried.set(r.originId,r);
   if(r.kind==='ledger' && r.requestId)received.set(r.requestId,(received.get(r.requestId)||0)+r.amount)
  }
  for(let k in groups)groups[k].sort((a,b)=>b.rev-a.rev)
@@ -148,7 +149,7 @@ actions.monthLedger=()=>{S.start=S.today.slice(0,7)+'-01';S.end=S.today;S.pageIn
 actions.clearFilters=()=>go(S.page);
 actions.retry=async()=>{S.status=await api('status');await sync(true);draw()};
 actions.new=(kind)=>edit(kind);
-actions.pay=id=>{const r=find(id);edit('ledger',{requestId:id,name:r.name,link:r.link,guest:r.guest,category:r.category,amount:balance(r),flow:'in'})};
+actions.pay=id=>{const r=find(id);if(needsReview(r))return details(id);edit('ledger',{requestId:id,name:r.name,link:r.link,guest:r.guest,category:r.category,amount:balance(r),flow:'in'})};
 actions.void=id=>voidForm(find(id));
 actions.complete=async id=>{
  const r=find(id);await api('save',{op:'save',nonce:nonce(),row:{...r,state:r.state==='done'?'open':'done'}});
