@@ -58,6 +58,7 @@ internal sealed partial class Store : IDisposable
     }
     void AddToCache(Row row)
     {
+        ordered=null;
         if(rows.GetValueOrDefault(row.Id) is {Kind:"ledger",Deleted:false,RequestId:not null} old)
             paymentTotals[old.RequestId]=paymentTotals.GetValueOrDefault(old.RequestId)-old.Amount;
         rows[row.Id]=row;
@@ -73,7 +74,7 @@ internal sealed partial class Store : IDisposable
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
             IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
-            if(!admin)data=data.Where(x=>x.Kind is not ("memo" or "receipt"));
+            if(!admin)data=data.Where(x=>Visible(x,false)).Select(x=>ForDesk(x,false));
             return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }

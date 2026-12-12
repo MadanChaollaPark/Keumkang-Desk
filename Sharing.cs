@@ -92,7 +92,7 @@ internal sealed partial class Sharing
             o.Limits.MaxRequestBodySize=256000;
             o.Limits.MaxConcurrentConnections=80;
             o.Listen(IPAddress.Parse(address),port,listen=>listen.UseHttps(cert));
-        });
+        },network:true);
         app.Run(handler);
         try{
             await app.StartAsync();
@@ -177,7 +177,7 @@ internal sealed partial class Sharing
     }
     HttpClient CreateClient(string address,string hash,string token){
         var options=new HttpClientHandler {
-            UseProxy=false,AllowAutoRedirect=false,UseCookies=false,
+            UseProxy=false,AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.GZip,
             ServerCertificateCustomValidationCallback=(_,cert,_,_)=>cert!=null && cert.NotBefore<=DateTime.Now && cert.NotAfter>=DateTime.Now &&
                 Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),hash)
         };
@@ -197,8 +197,12 @@ internal sealed partial class Sharing
             request.Content=new ByteArrayContent(buffer.ToArray());request.Content.Headers.ContentType=new MediaTypeHeaderValue("application/json");
             request.Headers.TryAddWithoutValidation("X-Desk-Instance",r.Headers["X-Desk-Instance"].ToString());
         }
-        using var res=await proxy.SendAsync(request,ctx.RequestAborted);
-        ctx.Response.StatusCode=(int)res.StatusCode;
-        return Results.Bytes(await res.Content.ReadAsByteArrayAsync(ctx.RequestAborted),"application/json");
+        using var streamTimeout=CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
+        streamTimeout.CancelAfter(TimeSpan.FromSeconds(55));
+        using var res=await proxy.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,streamTimeout.Token);
+        ctx.Response.StatusCode=(int)res.StatusCode;ctx.Response.ContentType="application/json; charset=utf-8";
+        try{await res.Content.CopyToAsync(ctx.Response.Body,streamTimeout.Token);}
+        catch when(ctx.Response.HasStarted){ctx.Abort();throw;}
+        return Results.Empty;
     }
 }

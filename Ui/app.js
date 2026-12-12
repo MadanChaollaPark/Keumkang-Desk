@@ -34,7 +34,7 @@ async function api(path,data,blob=false){
  if(data && !(data instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(data)}
  let res;
  try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(/^(bridge|import|restore|backup|copies)/.test(path)?210000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
- if(!res.ok){let err;try{err=await res.json()}catch{}throw Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.')}
+ if(!res.ok){let err;try{err=await res.json()}catch{}throw Object.assign(Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.'),{status:res.status})}
  return blob?res.blob():res.json()
 }
 function toast(text,error=false){
@@ -72,13 +72,37 @@ function matchPeople(kind,q,limit,ok=()=>true){
  }
  return [...primary,...others].slice(0,limit)
 }
+async function readStatePages(){
+ let cursor=S.version,instance=S.instance,first=true,reset=false,changes=[];
+ for(let pages=0;pages<1000;pages++){
+  const response=await api('state?limit=2000&since='+cursor+'&instance='+encodeURIComponent(instance));
+  if(!first&&(response.reset||response.instance!==instance||response.version<cursor))
+    throw Error('다른 장부로 변경되었습니다. 새로 고침 후 다시 확인하세요.');
+  if(first){reset=response.reset;instance=response.instance;first=false}
+  for(const item of response.rows)changes.push(item);
+  if(!response.more)return {...response,reset,rows:changes};
+  if(!response.rows.length||!response.reset&&response.version<=cursor)throw Error('자료를 이어 읽을 수 없습니다. 다시 연결하세요.');
+  cursor=response.version;
+  const label='자료를 여는 중 · '+fmt(changes.length)+'건';
+  const loading=$('#page .loading');if(loading)loading.textContent=label;
+  statusMark(label)
+ }
+ throw Error('변경 중인 자료가 많아 읽기를 멈췄습니다. 다시 시도하세요.')
+}
 let queue=Promise.resolve();
 function sync(force=false){
  const next=async()=>{
   let response;
-  try{response=await api('state?since='+S.version+'&instance='+encodeURIComponent(S.instance))}
-  catch(e){S.connected=false;statusMark('연결 끊김');throw e}
-  let changed=force||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  try{response=await readStatePages()}
+  catch(e){
+   S.connected=false;statusMark('연결 끊김');
+   if(e.status===403&&S.status.network.client){
+    closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;indexRows();S.page='network';frame();
+    $('#page').innerHTML='<div class="panel pad"><h2>연결이 해제되었습니다</h2><p>주 PC에서 새 초대 파일을 받아 연결하세요.</p>'+goLink('PC 연결 설정','network')+'</div>'
+   }
+   throw e
+  }
+  const changed=force||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}

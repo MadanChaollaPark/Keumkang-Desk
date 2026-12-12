@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Data.Sqlite;
+using Microsoft.AspNetCore.ResponseCompression;
 
 namespace KeumkangDesk;
 
@@ -108,7 +109,7 @@ internal sealed class DeskServer
     public Task StartSharing()=>!demo?net.AutoStart(Remote):Task.CompletedTask;
     Task refreshing=Task.CompletedTask;
     public async Task Close(){await refreshing;await net.Close();}
-    public static WebApplication Create(Action<KestrelServerOptions> listen)
+    public static WebApplication Create(Action<KestrelServerOptions> listen,bool network=false)
     {
         var builder=WebApplication.CreateSlimBuilder(new WebApplicationOptions{ContentRootPath=AppContext.BaseDirectory,Args=[]});
         builder.Logging.ClearProviders();
@@ -116,7 +117,14 @@ internal sealed class DeskServer
             o.AddServerHeader=false;o.Limits.MaxRequestBodySize=120*1024*1024;
             o.Limits.RequestHeadersTimeout=TimeSpan.FromSeconds(15);listen(o);
         });
-        return builder.Build();
+        if(network)builder.Services.AddResponseCompression(options=>{
+            options.EnableForHttps=true;
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes=["application/json"];
+        });
+        var app=builder.Build();
+        if(network)app.UseWhen(c=>HttpMethods.IsGet(c.Request.Method)&&c.Request.Path=="/api/state",branch=>branch.UseResponseCompression());
+        return app;
     }
     static async Task Response(HttpContext ctx,Func<Task<IResult>> handler)
     {
@@ -237,6 +245,7 @@ internal sealed class DeskServer
         var r=ctx.Request;
         if(r.Path=="/api/state" && HttpMethods.IsGet(r.Method)){
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
+            if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit));
             return Json(store.State(since,r.Query["instance"],admin));
         }
         if(r.Path=="/api/work" && HttpMethods.IsPost(r.Method)){
