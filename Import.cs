@@ -40,6 +40,7 @@ internal static partial class Import
     public static ImportPlan Parse(byte[] bytes,string format)
     {
         if(bytes.Length==0 || bytes.Length>100*1024*1024)throw new DeskError("크기가 100MB 이하인 SQL 또는 CSV 파일을 선택하세요.");
+        if(format=="sql"){using var source=new MemoryStream(bytes,false);return ReadBackup(source,"source.sql","all");}
         string data,encoding="UTF-8";
         if(format=="xlsx"){data=Workbook.ConvertFirstSheet(bytes);encoding="첫 시트";}
         else try{data=new UTF8Encoding(false,true).GetString(bytes);}
@@ -81,8 +82,6 @@ internal static partial class Import
             }
             counts["csv"]=records.Count;
             warnings.Add("신도번호 또는 이름과 휴대전화가 같은 기존 신도는 건너뜁니다. 가족 관계는 등록 후 연결해 주세요.");
-        }else if(format=="sql"){
-            return MapLegacy(ReadSql(data),"SQL · "+encoding,digest);
         }else throw new DeskError("SQL 또는 CSV 형식을 선택해 주세요.");
         if(records.Count==0)throw new DeskError("가져올 수 있는 행이 없습니다. 표 이름과 파일 형식을 확인해 주세요.");
         return new ImportPlan(format.ToUpperInvariant()+" · "+encoding,digest,records.ToArray(),counts,warnings);
@@ -104,16 +103,15 @@ internal static partial class Import
         if(quote)throw new DeskError("CSV 따옴표가 닫히지 않았습니다.");
         if(row.Count>0 || value.Length>0){row.Add(value.ToString());yield return row;}
     }
-    static readonly Regex Start=new(@"(?im)^[\t ]*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|INSERT\s+(?:IGNORE\s+)?INTO\s+)(?:\x60?\w+\x60?\.)?\x60?(?<name>sindo1|sindo2|youngga|hmaster|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab)\x60?(?=\s|\()", RegexOptions.CultureInvariant,TimeSpan.FromSeconds(15));
-    static Dictionary<string,List<Dict>> ReadSql(string text)
+    static readonly Regex Start=new(@"(?i)\A\s*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+)(?:\x60?(?<owner>[\w-]+)\x60?\.)?\x60?(?<name>sindo1|sindo2|youngga|hmaster|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab)\x60?(?=\s|\()", RegexOptions.CultureInvariant,TimeSpan.FromSeconds(15));
+    static void ParseStatement(string text,Dictionary<string,List<Dict>> tables,Dictionary<string,string[]> cols,DumpStats stats)
     {
-        var tables=NewTables();
-        var cols=new Dictionary<string,string[]>();
-        int i=0,count=0;
+        int i=0;
         void Ws(){while(i<text.Length && char.IsWhiteSpace(text[i]))i++;}
         bool Eat(char c){Ws();if(i>=text.Length||text[i]!=c)return false;i++;return true;}
         string Piece(bool definition=false){
             Ws();var b=new StringBuilder();int level=0;char quote='\0';
+            bool literal=i<text.Length&&text[i] is '\'' or '"';
             for(;i<text.Length;i++){
                 char c=text[i];
                 if(quote!='\0'){
@@ -133,11 +131,14 @@ internal static partial class Import
                 }
             }
             var value=b.ToString().Trim();
-            return !definition && value.Equals("NULL",StringComparison.OrdinalIgnoreCase)?"":value;
+            return !definition && !literal && value.Equals("NULL",StringComparison.OrdinalIgnoreCase)?"":value;
         }
         while(i<text.Length){
             var match=Start.Match(text,i);if(!match.Success)break;i=match.Index+match.Length;
-            var table=match.Groups["name"].Value.ToLowerInvariant();bool definition=match.Groups["create"].Success;
+            stats.Owner(match.Groups["owner"].Value);
+            var table=match.Groups["name"].Value.ToLowerInvariant();
+            if(stats.PeopleOnly&&table is not ("sindo1" or "sindo2" or "youngga"))return;
+            bool definition=match.Groups["create"].Success;
             string[]? names=null;
             if(Eat('(')){
                 var keys=new List<string>();
@@ -149,9 +150,10 @@ internal static partial class Import
                 if(!Eat(')'))throw new DeskError("표 정의가 완전하지 않습니다. 원본 SQL 백업을 확인해 주세요.");
                 names=keys.ToArray();
             }
-            if(definition){if(names!=null)cols[table]=names;continue;}
+            if(definition){if(names!=null)cols[table]=names;return;}
             names??=cols.GetValueOrDefault(table);
             if(names==null || names.Length==0)throw new DeskError($"{table} 열 이름을 확인할 수 없습니다. CREATE TABLE이 포함된 SQL 백업이 필요합니다.");
+            if(names.Length>4096||names.Distinct().Count()!=names.Length)throw new DeskError($"{table} 표의 열 이름이 중복되거나 너무 많습니다.");
             Ws();
             if(!text.AsSpan(i).StartsWith("values",StringComparison.OrdinalIgnoreCase))throw new DeskError($"지원하지 않는 {table} 입력 형식입니다.");
             i+=6;
@@ -165,10 +167,9 @@ internal static partial class Import
                 }while(Eat(','));
                 if(!Eat(')') || index!=names.Length)throw new DeskError($"{table} 열 개수가 일치하지 않습니다. 가져오기를 중단했습니다.");
                 tables[table].Add(d);
-                if(++count>200000)throw new DeskError("20만 행 이하로 나누어 가져와 주세요.");
+                if(++stats.Rows>200000)throw new DeskError("20만 행 이하로 나누어 가져와 주세요.");
             }while(Eat(','));
             if(!Eat(';'))throw new DeskError("완료되지 않은 SQL 구문입니다. 원본 백업을 확인해 주세요.");
         }
-        return tables;
     }
 }

@@ -8,7 +8,7 @@ internal sealed record ExportCopy(string Name,string Password);
 
 // This object is owned by the main desk and invoked under the shared management gate.
 // The client can request a fresh read, never supply SQL or a file path.
-internal sealed class BridgeManager(Store store,SourceLocator locator)
+internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPicker picker)
 {
     sealed record Pending(string Ticket,DateTime Expires,BridgeBatch Preview,SourceInput? Input);
     Pending? pending;
@@ -100,10 +100,21 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
         var ticket=Util.Id();pending=new Pending(ticket,DateTime.UtcNow.AddMinutes(10),batch,input);
         return batch.Present(ticket);
     }
+    object HoldFile(ImportPlan plan,string scope,bool link)
+    {
+        string site=store.SourceInfo?.Site??"FILE"+Util.Dig(store.Instance);
+        if(link){
+            var source=locator.ReadAddress();
+            site=SourceLocator.SourceId(source.Server,source.Port,source.Database);
+        }
+        plan.Warnings.Insert(0,"파일은 금강 서버의 현재 상태와 다를 수 있습니다. 원본 장부와 백업 일자를 확인하세요.");
+        return Hold(new LegacySnapshot(plan,site,scope,Util.Stamp(),false,false),null);
+    }
     public async Task<object> Handle(string path,HttpContext ctx)
     {
         Expire();
         if(path=="/api/bridge/status"&&HttpMethods.IsGet(ctx.Request.Method))return Status();
+        if(path=="/api/bridge/backups"&&HttpMethods.IsGet(ctx.Request.Method))return picker.List();
         if(!HttpMethods.IsPost(ctx.Request.Method))throw new DeskError("올바른 요청이 아닙니다.");
         if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
             throw new DeskError("해주 장부가 변경되었습니다. 새로 고침해 주세요.",409);
@@ -122,23 +133,24 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
                 var source=await MySqlSource.Read(resolved,ctx.RequestAborted);
                 return Hold(source,input);
             }
+            case "/api/bridge/pick":{
+                pending=null;
+                var choice=await DeskServer.Body<PickBackup>(ctx,2048);
+                return HoldFile(picker.Open(choice),choice.Scope,false);
+            }
             case "/api/bridge/file":{
                 pending=null;
                 var r=ctx.Request;
                 if(!r.HasFormContentType)throw new DeskError("금강 SQL 백업을 선택해 주세요.");
-                var form=await r.ReadFormAsync(ctx.RequestAborted);
-                var file=form.Files.GetFile("file");
-                if(file==null||file.Length is 0 or >104857600 || !Path.GetExtension(file.FileName).Equals(".sql",StringComparison.OrdinalIgnoreCase))
-                    throw new DeskError("금강에서 저장한 100MB 이하의 SQL 백업을 선택해 주세요.");
-                using var mem=new MemoryStream();await file.CopyToAsync(mem,ctx.RequestAborted);
-                var plan=Import.Parse(mem.ToArray(),"sql");
-                string site=store.SourceInfo?.Site??"FILE"+Util.Dig(store.Instance);
-                if(form["installed"]=="yes"){
-                    var addr=locator.ReadAddress();
-                    site=SourceLocator.SourceId(addr.Server,addr.Port,addr.Database);
-                }
-                plan.Warnings.Insert(0,"파일은 금강 서버의 현재 상태와 다를 수 있습니다. 원본 장부와 백업 일자를 확인하세요.");
-                return Hold(new LegacySnapshot(plan,site,"all",Util.Stamp(),false,false),null);
+                var max=ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+                if(max!=null&&!max.IsReadOnly)max.MaxRequestBodySize=Import.ArchiveLimit+1048576;
+                var options=new Microsoft.AspNetCore.Http.Features.FormOptions{MultipartBodyLengthLimit=Import.ArchiveLimit};
+                var form=await r.ReadFormAsync(options,ctx.RequestAborted);
+                var file=form.Files.GetFile("file")??throw new DeskError("금강 SQL 백업을 선택하세요.");
+                using var stream=file.OpenReadStream();
+                string scope=form["scope"]=="people"?"people":"all";
+                var plan=Import.ReadBackup(stream,file.FileName,scope);
+                return HoldFile(plan,scope,form["installed"]=="yes");
             }
             case "/api/bridge/apply":{
                 var action=await DeskServer.Body<ApplyTransfer>(ctx,65536);

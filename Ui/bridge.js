@@ -37,7 +37,7 @@ function bridgeView(){
  bridgeState()+sourcePanel()+
  `<section class="bridgeFlow panel">
   <div><span class="eyebrow">금강장사</span><h2>기존 자료 불러오기</h2><p>신도와 가족, 영가, 이전 행사와 회계 자료를 확인합니다. 금강 원본은 그대로 유지됩니다.</p>
-   <div class="actions">${admin?(S.status.demo?btn('연습 파일 열기','import','upload'):btn('금강 DB 연결','bridgeConnect','db','primary')+btn('SQL 백업 열기','bridgeFile','upload')):goLink('주 PC 연결 확인','network')}</div></div>
+   <div class="actions">${admin?(S.status.demo?btn('연습 파일 열기','import','upload'):btn('금강 DB 연결','bridgeConnect','db','primary')+btn('SQL 백업 열기','bridgeFile','upload')+btn('이 PC에서 찾기','knownBackup','search','subtle')):goLink('주 PC 연결 확인','network')}</div></div>
   <span class="flowArrow">${ico('right',26)}</span>
   <div><span class="eyebrow">해주 종무실</span><h2>오늘부터 여기서 접수</h2><p>F2로 금강 신도를 찾아 새 접수와 입금을 기록하세요. 새 내역은 해주에만 저장됩니다.</p>
   <div class="actions">${btn('금강 신도 보기','legacyList','people','','member')}${btn('새 접수','new','plus','soft','request')}</div></div>

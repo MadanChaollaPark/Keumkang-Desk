@@ -149,7 +149,7 @@ internal sealed class DeskServer
     public WebApplication Local(string token,CancellationTokenSource cancel,bool quiet)
     {
         var source=new SourceLocator(quiet?store.Folder:null);
-        var transfer=new BridgeManager(store,source);
+        var transfer=new BridgeManager(store,source,new BackupPicker(quiet?store.Folder:null));
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         if(!demo)app.Lifetime.ApplicationStarted.Register(()=>{
             refreshing=transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping);

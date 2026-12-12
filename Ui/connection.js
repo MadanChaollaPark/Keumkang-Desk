@@ -43,7 +43,8 @@ actions.bridgeConnect=()=>{
 };
 actions.bridgeFile=()=>{
  formLayer('금강 SQL 백업 열기',`<p class="note">금강에서 만든 SQL 백업의 복사본을 선택하세요. 원본 파일은 실행하거나 변경하지 않습니다. 새 백업을 같은 방법으로 갱신할 수 있습니다.</p>
- ${filePick('금강 SQL 백업 · 100MB 이하','.sql')}
+ ${filePick('금강 SQL 백업 · 512MB 이하','.sql,.zip,.gz')}${backupScope()}
+ <p class="hint">.sql 또는 .sql.gz 파일과 SQL 백업 하나가 들어 있는 ZIP을 사용할 수 있습니다. 영수증 PDF와 설치 폴더에는 금강 장부가 없을 수 있습니다.</p>
  ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부의 백업입니다. 이 PC의 장부 코드를 연결합니다.</label>':''}
  ${S.bridge?' <label class="agree"><input type="checkbox" required>이전에 연결한 장부와 같은 곳에서 받은 백업입니다.</label>':''}
  <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>`,'미리 보기',(data,form)=>readBridge('file',data,form))
@@ -68,7 +69,7 @@ function reviewBridge(p,refresh){
   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox">이 항목은 금강 쪽 내용을 반영합니다.</label>`:''}
  </article>`).join('');
  const refreshChoice=S.status.bridgeOptions||{};
- let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)} 기준</p>
+ let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
  <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
@@ -78,7 +79,7 @@ function reviewBridge(p,refresh){
  ${p.skipped?`<p class="note warn">보류 항목과 연결된 ${fmt(p.skipped)}건도 보류합니다.</p>`:''}
  ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
  <tbody>${p.example.map(r=>`<tr>${cell(r.op)}${cell(labels[r.kind])}${cell(r.name)}${cell(r.day)}</tr>`).join('')}</tbody></table></div>`:''}
- ${p.warnings.map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
+ ${p.warnings.map(x=>`<p class="hint">${esc(humanWarning(x))}</p>`).join('')}
  ${p.live?`<div class="refreshOptions">
   <label class="agree"><input name="remember" type="checkbox" ${refresh?'checked':''}>이 Windows 계정에 연결 설정 저장 · 다음에는 ‘지금 갱신’으로 열기</label>
   ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
@@ -121,4 +122,25 @@ actions.checkInstalled=async()=>{
   ${check.tables.length?`<p><b>인식한 표　${check.tables.length}개</b></p><p>${check.tables.map(x=>esc(sourceNames[x]||x)).join(' · ')}</p>`:''}
   <p class="hint">${esc(check.at)} 기준 · 실제 자료와 금액은 아직 확인하지 않았습니다. 금강과 해주 모두 장부를 변경하지 않았습니다.</p>`;
  showLayer('금강 연결 점검',content,btn('닫기','close')+(check.ready?btn('금강 DB 연결','bridgeConnect','db','primary'):btn('SQL 백업 열기','bridgeFile','upload','primary')),'narrow')
+};
+
+function humanWarning(text){
+ const label=String(text).match(/^([A-Za-z0-9_]+) 표/);
+ return label&&sourceNames[label[1]]?text.replace(label[1],sourceNames[label[1]]):text
+}
+function backupScope(){
+ return select('읽을 자료','scope',S.bridge?.scope||'all',[['all','지원하는 모든 표'],['people','신도 · 가족 · 영가만']])
+}
+actions.knownBackup=async()=>{
+ const files=await api('bridge/backups');
+ if(!files.length)return showLayer('금강 백업 찾기',`<p class="note warn">이 PC의 금강 기본 폴더와 지정 폴더에서 backup_*.sql 백업을 찾지 못했습니다.</p>
+ <ol class="how"><li>외장 드라이브에 저장한 사본이나 기존 주 PC에서 만든 금강 SQL 백업을 확인하세요.</li>
+ <li>아직 금강이 열리면 자료백업 메뉴에서 외부백업을 선택하세요. 일부 PC에서만 이 기능이 열립니다.</li>
+ <li>새 폴더에 복사한 백업을 선택하세요. ‘복구’는 기존 장부에 영향을 줄 수 있습니다.</li></ol>
+ <p class="hint">다른 폴더는 자동으로 열지 않습니다. 파일을 직접 선택할 수 있습니다.</p>`,btn('닫기','close')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
+ const choices=files.map(f=>[f.id,f.at+'　·　'+f.location+'　·　'+fmt(Math.ceil(f.bytes/1024))+' KB']);
+ formLayer('금강 백업 찾기',`<p class="note">이 PC의 금강 설정에 지정된 폴더와 기본 백업 폴더만 확인했습니다. 수정 시각이 최근인 30개까지 표시합니다.</p>
+  ${select('수정 시각 · 위치 · 크기','candidate',choices[0][0],choices)}${backupScope()}
+  <label class="agree"><input type="checkbox" required>이 사찰의 금강 백업을 선택했습니다. 내용을 먼저 확인합니다.</label>`,'미리 보기',
+  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:d.get('scope')},form),'')
 };

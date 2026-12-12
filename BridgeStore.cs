@@ -14,7 +14,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
 {
     public object Present(string ticket)=>new {
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
-        consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
+        fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issues=Problems.Take(75).ToArray(),
         example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
