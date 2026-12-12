@@ -21,7 +21,7 @@ await launch(async(page,errors,root)=>{
  const out=root+'/kit-output';
  await click('#nav [data-go=network]');await action('startShare');
  await page.check('#layer input[type=checkbox]');await submit();await action('batchInvite');
- await page.selectOption('#field-access','masked');
+ assert.equal(await page.inputValue('#field-access'),'masked');
  await page.selectOption('#field-package','kit');
  await page.fill('#field-count','2');
  await page.check('#layer input[type=checkbox]');

@@ -9,8 +9,17 @@ await launch(async(page,errors,root)=>{
  await page.locator('#layer input[type=checkbox]').check();await submit();await action('batchInvite');
  assert.equal(await page.locator('#field-count').inputValue(),'19');
  assert.match(await page.locator('#batchRange').innerText(),/2번 ~ 20번/);
+ assert.equal(await page.inputValue('#field-access'),'masked');
+ assert.match(await page.innerText('#roleAdvice'),/전화 끝 네 자리/);
+ await page.check('#layer input[type=checkbox]');
+ await page.selectOption('#field-access','write');
+ assert(!await page.isChecked('#layer input[type=checkbox]'));
+ assert.match(await page.innerText('#roleAdvice'),/기존 자료를 수정/);
+ await page.selectOption('#field-access','counter');assert.match(await page.innerText('#roleAdvice'),/전체 연락처/);
+ await page.selectOption('#field-access','masked');
  await page.screenshot({path:'artifacts/invite.png',fullPage:true});
  await page.locator('#field-access').selectOption('view');await page.locator('#layer input[type=checkbox]').check();
+ assert.match(await page.innerText('#roleAdvice'),/전체 연락처/);
  const download=page.waitForEvent('download');await submit();
  const file=root+'/batch.zip';await (await download).saveAs(file);
  const buffer=fs.readFileSync(file);
@@ -18,7 +27,7 @@ await launch(async(page,errors,root)=>{
  await page.locator('[data-fn=withdraw]').waitFor();
  assert.match(await page.locator('#page').innerText(),/남은 초대 19개/);
  page.once('dialog',d=>d.accept());await action('withdraw');await page.locator('[data-fn=withdraw]').waitFor({state:'hidden'});
- await action('batchInvite');await page.locator('#field-access').selectOption('masked');
+ await action('batchInvite');assert.equal(await page.inputValue('#field-access'),'masked');
  assert.match(await page.locator('#layer').innerText(),/전화 끝 네 자리/);
  await page.locator('#layer input[type=checkbox]').check();
  const second=page.waitForEvent('download');await submit();
@@ -28,7 +37,7 @@ await launch(async(page,errors,root)=>{
  assert.equal(payload.toString().split('"counterOnly":true').length-1,19);
  await page.locator('[data-fn=withdraw]').waitFor();
  page.once('dialog',d=>d.accept());await action('withdraw');await page.locator('[data-fn=withdraw]').waitFor({state:'hidden'});
- await action('invite');await page.fill('#field-name','친절창구');await page.locator('#field-access').selectOption('masked');
+ await action('invite');await page.fill('#field-name','친절창구');assert.equal(await page.inputValue('#field-access'),'masked');
  const one=page.waitForEvent('download');await submit();
  const name=root+'/one.kdesk';await (await one).saveAs(name);
  const ticket=JSON.parse(fs.readFileSync(name,'utf8').replace(/^\uFEFF/,''));

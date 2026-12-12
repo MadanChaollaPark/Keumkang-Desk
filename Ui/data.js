@@ -216,10 +216,26 @@ function selectedRole(form){
  if(!['write','counter','masked','view'].includes(v))throw Error('창구 권한을 선택하세요.');
  return {viewOnly:v==='view',counterOnly:v==='counter'||v==='masked',maskContacts:v==='masked'}
 }
-function inviteRole(){
- return select('창구 권한','access','write',[['write','조회 및 입력'],['counter','간편 접수 입력'],['masked','간편 접수 입력 · 연락처 가림'],['view','조회 전용']])+
- '<p class="hint wide">모든 창구에 이름과 가족 관계, 거래 금액이 보입니다. 간편 접수 입력은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 연락처 가림을 선택하면 전화 끝 네 자리만 공유하고 주소·이메일·생일·기일·메모·축원 내용은 보내지 않습니다.</p>'
+function roleAdvice(value){
+ const help={
+  masked:'신도 등록과 간편 접수·수납을 할 수 있습니다. 전화 끝 네 자리만 공유하며 주소·이메일·생일·기일·메모·축원 내용은 보내지 않습니다.',
+  counter:'신도 등록과 간편 접수·수납을 할 수 있습니다. 전체 연락처와 주소도 볼 수 있습니다.',
+  view:'내용을 바꿀 수 없지만 전체 연락처와 주소를 볼 수 있습니다.',
+  write:'기존 자료를 수정하고 접수·회계를 입력할 수 있습니다. 전체 연락처와 주소도 볼 수 있습니다.'
+ };
+ return `<b>${value==='masked'?'연락처 가림':'연락처 공개'}</b>　${esc(help[value])} 모든 권한에서 이름, 가족 관계와 금액이 보입니다.`
 }
+function inviteRole(){
+ return select('창구 권한','access','masked',[['masked','간편 접수 입력 · 연락처 가림'],['counter','간편 접수 입력'],['view','조회 전용'],['write','조회 및 입력']])+
+  `<div id="roleAdvice" class="note wide" aria-live="polite">${roleAdvice('masked')}</div>`
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='field-access'||!$('#roleAdvice'))return;
+ const advice=$('#roleAdvice');
+ advice.classList.toggle('warn',e.target.value!=='masked');
+ advice.innerHTML=roleAdvice(e.target.value);
+ const agreement=$('#utility .agree input[type=checkbox]');if(agreement)agreement.checked=false
+});
 actions.batchInvite=()=>{
  formLayer('여러 대 초대',`<p class="note">주 PC를 1번으로 정했다면 2번부터 19개를 만드세요. 각 창구의 초대는 한 번만 사용할 수 있습니다.</p>
   <div class="formgrid">
