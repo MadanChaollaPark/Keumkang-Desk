@@ -16,5 +16,6 @@ await launch(async(page,errors,root,url)=>{
  await submit();await title('파일 확인');const text=await page.locator('#layer').innerText();
  assert.match(text,/35,000원/);assert.match(text,/검사를 통과/);assert.equal(await page.locator('#layer [type=submit]').count(),0);
  await page.screenshot({path:'artifacts/backup-proof.png'});
+ await click('#layer [data-fn=newBook]');assert.equal(await page.locator('#field-target').inputValue(),'restore');
  console.log('PASS browser recovery creation, scheduling, encrypted export, local backup verification and non-empty ledger protection');
 },{demo:false,width:1366,height:860});

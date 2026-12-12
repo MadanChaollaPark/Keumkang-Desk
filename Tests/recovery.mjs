@@ -33,6 +33,8 @@ await deskTest(async({api,save,state})=>{
  try{
   await client.api('network',{op:'connect',data:pair.ticket});await client.state();
   await client.api('recovery',{op:'manual'},403);
+  await client.api('books',undefined,403);
+  await client.api('books',{op:'new',name:'연습'},403);
   await client.api('copies',undefined,403);
  }finally{await client.stop();await api('network',{op:'stop'})}
  console.log('PASS validated manual and pre-import copies, backup proof during sharing, matching SHA256, unchanged active rows and admin-only access');

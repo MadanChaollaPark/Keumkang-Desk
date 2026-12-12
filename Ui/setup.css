@@ -19,3 +19,8 @@
 .seatCounts small{font-weight:500}
 @media(max-width:1120px){.guideColumns{flex-direction:column}.guideColumns>section{width:100%}.seatCounts{grid-template-columns:repeat(2,1fr)}.seatCounts div:nth-child(3){border:0;padding:0}}
 @media(max-width:600px){.launchLine,.deskProgress,.setupBody{padding:17px}.launchLine>.chip{display:none}.setupStep{gap:10px}.setupStep .actions .btn{padding:7px 9px}}
+
+.separateBook{border:1px solid #d0e5d8}
+.bookRows{margin:15px 0}
+.bookRows .slotStatus{padding:12px 8px;border-bottom:1px solid var(--line)}
+.bookRows .slotStatus .btn{width:auto;padding:8px}

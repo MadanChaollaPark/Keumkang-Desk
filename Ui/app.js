@@ -140,7 +140,7 @@ function frame(){
 }
 function draw(){
  frame();paintPage();
- document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||subPages[S.page]?.[0]||'')+' · 해주 종무실';
+ document.title=(S.status.demo?'[연습] ':otherBook()?'['+S.status.book.name+'] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||subPages[S.page]?.[0]||'')+' · 해주 종무실';
 }
 function paintPage(){
  const body=$('#page');
@@ -152,6 +152,7 @@ function paintPage(){
  else if(S.page==='bridge')body.innerHTML=bridgeView();
  else if(S.page==='network')body.innerHTML=networkView();
  else body.innerHTML=listView();
+ if(otherBook())body.insertAdjacentHTML('afterbegin',bookBanner());
  if(S.detail && !find(S.detail))S.detail=null;
 }
 function go(p,opt={}){
@@ -222,8 +223,9 @@ window.addEventListener('DOMContentLoaded',async()=>{
  if(!token){endScreen();return}
  try{
   S.status=await api('status');S.layout=S.status.layout||'modern';await sync();
-  if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':'home';
-  draw();watchScreen();if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
+  if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
+  draw();watchScreen();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
+  if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   frame();
   $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`

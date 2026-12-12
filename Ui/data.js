@@ -17,7 +17,7 @@ function download(blob,name){
  const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 const textFile=(text,name,type='text/plain')=>download(new Blob([text],{type:type+';charset=utf-8'}),name);
-const filename=label=>'해주_'+label+'_'+S.today;
+const filename=label=>'해주_'+(otherBook()?S.status.book.name.replaceAll(' ','_')+'_':'')+label+'_'+S.today;
 function csvText(records){
  return '\ufeff'+records.map(array=>array.map(v=>{
   let s=String(v??'');if(typeof v==='string'&&/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
@@ -39,7 +39,7 @@ actions.csv=()=>{if(S.status.admin)textFile(csvText(exportRows()),filename(label
 actions.template=()=>textFile(csvText([['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','생년월일','음양','성별','비고']]),'신도_가져오기_양식.csv','text/csv');
 function card(icon,title,body,actions){return `<div class="panel support"><span class="chip green">${ico(icon,22)}</span><h2>${title}</h2><p>${body}</p><div class="actions">${actions}</div></div>`}
 function dataView(){
- const view=pageHeading('자료 관리','이 장부의 자료를 확인하고 별도 파일로 보관합니다.',S.status.admin?btn('사찰 정보','office','settings'):'');
+ const view=pageHeading('자료 관리','이 장부의 자료를 확인하고 별도 파일로 보관합니다.',S.status.admin?(!S.status.demo?btn('장부 관리','books','book','soft'):'')+btn('사찰 정보','office','settings'):'');
  if(!S.status.admin)return view+empty('자료 가져오기와 백업은 주 PC에서 진행하세요.','screen');
  return view+(S.status.copies?.warning?`<p class="note warn">${esc(S.status.copies.warning)}</p>`:'')+stats([['신도',rows('member').length,'명','people','green'],['영가',rows('spirit').length,'위','lotus','blue'],['접수',rows('request').length,'건','checklist','sand'],['회계 기록',rows('ledger').length,'건','book','lilac']])+
  `<div class="supportGrid">
@@ -93,7 +93,7 @@ function transfer(op){
     ${(preview.warnings||[]).map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
     ${preview.example?.length?`<table><thead><tr><th>구분</th><th>이름 / 항목</th><th>불명</th><th>날짜</th></tr></thead><tbody>${preview.example.map(x=>`<tr>${cell(labels[x.kind])}${cell(x.name)}${cell(x.dharma)}${cell(x.day)}</tr>`).join('')}</tbody></table>`:''}`;
    if(restoring)html+=backupProof(preview);
-   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'점검을 마쳤습니다. 이 장부에는 복원하지 않았습니다. 복원할 때는 공유하지 않는 빈 해주 장부를 사용하세요.':'추가할 새 자료가 없습니다.'}</p>`);return}
+   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'점검을 마쳤습니다. 이 장부에는 복원하지 않았습니다. 복원할 때는 공유하지 않는 빈 해주 장부를 사용하세요.':'추가할 새 자료가 없습니다.'}</p>`,btn('닫기','close')+(restoring&&!S.status.demo?btn('빈 장부 따로 열기','newBook','plus','primary','restore'):''));return}
    html+=`<label class="agree"><input type="checkbox" required>${restoring?'이 백업을 빈 장부에 복원합니다.':'현재 장부에 표시된 자료를 추가합니다. 원본과 건수를 확인했습니다.'}</label>`;
    formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async()=>{
     data.set('confirm','yes');data.set('fingerprint',preview.fingerprint||'');data.set('version',preview.version??0);

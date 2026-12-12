@@ -24,14 +24,22 @@ internal static class Program
         }
         string folder=Path.GetFullPath(Arg("--data")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KeumkangDesk",demo?"practice":"office"));
         if((quiet && (endpoint==null || Arg("--data")==null)) || (demo && !quiet && Arg("--data")!=null))return 2;
+        if(demo&&args.Contains("--book"))return 2;
+        Books books;
+        try{books=new Books(folder,Arg("--book"),quiet);folder=books.Folder;}
+        catch{
+            if(!quiet)System.Windows.Forms.MessageBox.Show("별도 장부를 열 수 없습니다. 기본 장부에서 다시 확인하세요.","해주 종무실");
+            return 2;
+        }
         var key=Util.Dig(folder.ToUpperInvariant())[..26];
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-"+key,out bool first);
         using var toSetup=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-setup-"+key);
         using var toTransition=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-transfer-"+key);
         using var toJoin=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-join-"+key);
-        string entry=demo?"":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
+        using var toRestore=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-restore-"+key);
+        string entry=demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
         if(!first){
-            if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,_=>signal}).Set();
+            if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,"restore"=>toRestore,_=>signal}).Set();
             return 0;
         }
         try{
@@ -45,7 +53,7 @@ internal static class Program
             using var cancel=new CancellationTokenSource();
             int testPort=quiet&&int.TryParse(Arg("--test-port"),out var tcp)&&tcp is >=49152 and <=65535?tcp:48571;
             var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"),testPort);
-            var web=desk.Local(session,cancel,quiet);
+            var web=desk.Local(session,cancel,quiet,books);
             web.StartAsync().GetAwaiter().GetResult();
             string Url(string target)=>web.Urls.Single()+"/"+(target==""?"":"?open="+target)+"#"+session.Open();
             desk.StartSharing().GetAwaiter().GetResult();
@@ -63,7 +71,7 @@ internal static class Program
                 System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
                 using var menu=new ContextMenuStrip();
                 using var icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??SystemIcons.Application;
-                using var tray=new NotifyIcon {Icon=icon,Text=demo?"해주 종무실 · 연습":"해주 종무실",ContextMenuStrip=menu,Visible=true};
+                using var tray=new NotifyIcon {Icon=icon,Text=demo?"해주 종무실 · 연습":"해주 · "+books.Current.Name,ContextMenuStrip=menu,Visible=true};
                 menu.Items.Add("해주 열기",null,(_,_)=>Open());
                 if(!demo){
                     menu.Items.Add("처음 설정",null,(_,_)=>Open("setup"));
@@ -82,6 +90,7 @@ internal static class Program
                     if(toSetup.WaitOne(0))Open("setup");
                     if(toTransition.WaitOne(0))Open("bridge");
                     if(toJoin.WaitOne(0))Open("join");
+                    if(toRestore.WaitOne(0))Open("restore");
                 };
                 check.Start();
                 Open(entry);System.Windows.Forms.Application.Run();
@@ -171,7 +180,7 @@ internal sealed class DeskServer
         if(c.Request.ContentLength is null || c.Request.ContentLength>limit || !c.Request.HasJsonContentType())throw new DeskError("요청 형식을 확인해 주세요.");
         return await JsonSerializer.DeserializeAsync<T>(c.Request.Body,Util.Json,c.RequestAborted)??throw new DeskError("입력 자료가 없습니다.");
     }
-    public WebApplication Local(LocalSession session,CancellationTokenSource cancel,bool quiet)
+    public WebApplication Local(LocalSession session,CancellationTokenSource cancel,bool quiet,Books books)
     {
         string? shutdown=quiet?session.Open():null;
         var source=new SourceLocator(quiet?store.Folder:null);
@@ -195,7 +204,7 @@ internal sealed class DeskServer
                 return Json(session.Handle(header,await Body<ScreenCommand>(ctx,512)));
             string pref=Path.Combine(store.Folder,"layout.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
-            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
@@ -229,6 +238,15 @@ internal sealed class DeskServer
                 try{
                     if(net.IsClient)throw new DeskError("주 PC에서만 전환할 수 있습니다.",403);
                     return Json(await transfer.Handle(p,ctx));
+                }finally{manage.Release();}
+            }
+            if(p=="/api/books"&&!demo){
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient)throw new DeskError("주 PC에서만 가능합니다.",403);
+                    if(HttpMethods.IsGet(r.Method))return Json(books.ListBooks());
+                    if(HttpMethods.IsPost(r.Method))return Json(books.Handle(await Body<BookAction>(ctx,2048)));
+                    return Results.NotFound();
                 }finally{manage.Release();}
             }
             if(p=="/api/recovery"&&HttpMethods.IsPost(r.Method)){

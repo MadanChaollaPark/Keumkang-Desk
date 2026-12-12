@@ -33,7 +33,7 @@ function bridgeState(){
 }
 function bridgeView(){
  const admin=S.status.admin;
- return pageHeading('전환 모드','금강장사 자료와 해주 장부를 한 화면에서 확인합니다.',admin?btn('해주 백업','backup','download'):'')+
+ return pageHeading('전환 모드','금강장사 자료와 해주 장부를 한 화면에서 확인합니다.',admin?(!S.status.demo?btn('장부 관리','books','book'):'')+btn('해주 백업','backup','download'):'')+
  bridgeState()+sourcePanel()+
  `<section class="bridgeFlow panel">
   <div><span class="eyebrow">금강장사</span><h2>기존 자료 불러오기</h2><p>신도와 가족, 영가, 이전 행사와 회계 자료를 확인합니다. 금강 원본은 그대로 유지됩니다.</p>
