@@ -103,10 +103,11 @@ actions.layout=next=>{
 function frame(){
  document.documentElement.dataset.layout=S.layout;
  const net=S.status.network;
+ document.documentElement.classList.toggle('viewOnly',!!net.viewOnly);
  const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${S.page===k?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
  $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
- $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
+ $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
  document.documentElement.classList.toggle('practice',!!S.status.demo);
@@ -201,8 +202,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
    S.loading=true;
    try{
     let different=false;
-    if(S.status.admin&&S.page==='bridge'){
-     const prev=JSON.stringify(S.status.bridgeOptions);S.status=await api('status');different=prev!==JSON.stringify(S.status.bridgeOptions);
+    if(S.status.admin&&['bridge','network'].includes(S.page)){
+     const property=S.page==='bridge'?'bridgeOptions':'network';const prev=JSON.stringify(S.status[property]);S.status=await api('status');different=prev!==JSON.stringify(S.status[property]);
     }
     if(await sync()||different)draw()
    }catch{}finally{S.loading=false}

@@ -5,10 +5,10 @@ import {setTimeout as wait} from 'node:timers/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const defaultExe='./bin/Release/net10.0-windows/win-x64/Haeju.exe';
-export async function launch(action,{demo=true,width=1440,height=960,seed=null,exe=process.env.EXE||defaultExe}={}){
+export async function launch(action,{demo=true,width=1440,height=960,seed=null,lan=false,exe=process.env.EXE||defaultExe}={}){
  fs.mkdirSync('artifacts',{recursive:true});const root=fs.mkdtempSync(path.resolve('artifacts/run-')), endpoint=path.join(root,'endpoint.txt');
  if(seed)await seed(root);
- const proc=spawn(path.resolve(exe),['--headless','--data',root,...(demo?['--demo']:[]),'--endpoint',endpoint],{windowsHide:true,stdio:'ignore'});
+ const proc=spawn(path.resolve(exe),['--headless','--data',root,...(demo?['--demo']:[]),...(lan?['--test-loopback']:[]),'--endpoint',endpoint],{windowsHide:true,stdio:'ignore'});
  let url,browser;
  try{
   for(let n=0;n<400&&!fs.existsSync(endpoint);n++){

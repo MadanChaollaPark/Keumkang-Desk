@@ -31,7 +31,7 @@ await withMaria(async({seed,query})=>{
   assert.equal((await options()).minutes,0);
   assert.equal((await member()).note,'로컬 변경');
   assert.equal(query("SELECT bigo FROM sindo2 WHERE rcode='01';"),'서버 변경');
-  await api('bridge/pause',{});
+  // No manual pause. The conflict itself must turn off automatic refresh across restarts.
   console.log(new Date().toISOString(),'PASS automatic pause when local and source records diverge');
  },{folder});
  await deskTest(async({api})=>{

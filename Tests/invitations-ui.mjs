@@ -1,0 +1,23 @@
+import {launch} from './run.mjs';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root)=>{
+ page.setDefaultTimeout(12000);
+ const click=s=>page.locator(s).first().click(),action=k=>click('[data-fn='+k+']'),submit=()=>click('#layer [type=submit]');
+ await click('#nav [data-go=network]');await action('startShare');
+ assert.equal(await page.locator('#field-address').inputValue(),'127.0.0.1');
+ await page.locator('#layer input[type=checkbox]').check();await submit();await action('batchInvite');
+ assert.equal(await page.locator('#field-count').inputValue(),'19');
+ assert.match(await page.locator('#batchRange').innerText(),/2번 ~ 20번/);
+ await page.screenshot({path:'artifacts/invite.png',fullPage:true});
+ await page.locator('#field-access').selectOption('view');await page.locator('#layer input[type=checkbox]').check();
+ const download=page.waitForEvent('download');await submit();
+ const file=root+'/batch.zip';await (await download).saveAs(file);
+ const buffer=fs.readFileSync(file);
+ assert.equal(buffer.readUInt32LE(),0x04034b50);assert(buffer.includes('Haeju-19.kdesk'));assert(buffer.includes('Haeju-20.kdesk'));assert(!buffer.includes('Haeju-21.kdesk'));
+ await page.locator('[data-fn=withdraw]').waitFor();
+ assert.match(await page.locator('#page').innerText(),/남은 초대 19개/);
+ page.once('dialog',d=>d.accept());await action('withdraw');await page.locator('[data-fn=withdraw]').waitFor({state:'hidden'});
+ page.once('dialog',d=>d.accept());await action('stopShare');await page.locator('[data-fn=startShare]').waitFor();
+ console.log('PASS browser setup on loopback, 19 separate zip entries, expiry controls, revoke outstanding invites and stop sharing');
+},{demo:false,width:1366,height:850,lan:true});

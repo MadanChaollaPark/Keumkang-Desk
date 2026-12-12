@@ -31,7 +31,8 @@ internal static class Program
             if(demo && store.Empty)Sample.Seed(store);
             string token=Util.Secret();
             using var cancel=new CancellationTokenSource();
-            var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"));
+            int testPort=quiet&&int.TryParse(Arg("--test-port"),out var tcp)&&tcp is >=49152 and <=65535?tcp:48571;
+            var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"),testPort);
             var web=desk.Local(token,cancel,quiet);
             web.StartAsync().GetAwaiter().GetResult();
             string url=web.Urls.Single()+"/#"+token;
@@ -41,7 +42,9 @@ internal static class Program
                 catch{System.Windows.Forms.MessageBox.Show("기본 브라우저를 열 수 없습니다. 기본 앱 설정을 확인해 주세요.","해주 종무실");}
             }
             if(quiet){
-                using(var f=File.Open(endpoint!,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(Encoding.UTF8.GetBytes(url));
+                string staging=endpoint+"."+Util.Id()+".tmp";
+                using(var f=File.Open(staging,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(Encoding.UTF8.GetBytes(url));
+                File.Move(staging,endpoint!);
                 cancel.Token.WaitHandle.WaitOne();
             }else{
                 System.Windows.Forms.Application.EnableVisualStyles();
@@ -82,9 +85,9 @@ internal sealed class DeskServer
     readonly bool demo;
     readonly SemaphoreSlim manage=new(1,1);
     readonly Dictionary<string,(byte[] Bytes,string ContentType)> assets=new();
-    public DeskServer(Store store,bool demo,bool loopback)
+    public DeskServer(Store store,bool demo,bool loopback,int testPort)
     {
-        this.store=store;this.demo=demo;net=new Sharing(store.Folder,loopback);
+        this.store=store;this.demo=demo;net=new Sharing(store.Folder,loopback,testPort);
         var asm=Assembly.GetExecutingAssembly();
         foreach(var name in asm.GetManifestResourceNames()){
             const string prefix=".Ui.";
@@ -174,7 +177,10 @@ internal sealed class DeskServer
                 if(demo)throw new DeskError("연습 장부에서는 공유하지 않습니다.");
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
-                try{return Json(await net.Manage(cmd,Remote));}
+                try{
+                    if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,store.SourceInfo?.Code),"application/zip","Haeju-invitations.zip");
+                    return Json(await net.Manage(cmd,Remote,store.SourceInfo?.Code));
+                }
                 finally{manage.Release();}
             }
             if(p=="/api/calendar" && HttpMethods.IsGet(r.Method))return Json(DateTools.Month(r.Query["month"].ToString()));
@@ -239,6 +245,7 @@ internal sealed class DeskServer
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
-        return await Data(ctx,who,false);
+        if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
+        return await Data(ctx,who.Name,false);
     });
 }

@@ -14,14 +14,20 @@ export function upload(data,name,extra={}){
  for(const [k,v] of Object.entries(extra))parts.append(k,v);
  return parts;
 }
-export async function launchDesk({folder=temp(),demo=false,lan=false,exe=process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe'}={}){
+export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,exe=process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe'}={}){
  const ep=path.join(folder,nonce()+'.txt');
- const p=spawn(path.resolve(exe),['--headless','--data',folder,'--endpoint',ep,...(demo?['--demo']:[]),...(lan?['--test-loopback']:[])],{windowsHide:true,stdio:'ignore'});
+ const p=spawn(path.resolve(exe),['--headless','--data',folder,'--endpoint',ep,...(demo?['--demo']:[]),...(lan?['--test-loopback','--test-port',String(port)]:[])],{windowsHide:true,stdio:'ignore'});
  try{
   for(let i=0;i<450&&!fs.existsSync(ep);i++){
    assert.equal(p.exitCode,null,'desk failed to start');await wait(100);
   }
-  const url=new URL(fs.readFileSync(ep,'utf8'));fs.unlinkSync(ep);
+  let value='';
+  for(let i=0;i<40;i++){
+   try{value=fs.readFileSync(ep,'utf8');if(value)break}
+   catch(e){if(e.code!=='EBUSY')throw e}
+   await wait(50)
+  }
+  const url=new URL(value);fs.unlinkSync(ep);
   assert.equal(url.hostname,'127.0.0.1');const token=url.hash.slice(1);
   let instance='';
   async function api(route,body,status=200,raw=false){

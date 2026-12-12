@@ -49,12 +49,19 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
                 }catch(DeskError ex){
                     issue=ex.Message;
                     Schedule(ex.Status is 503 or 504?minutes:0);
+                    if(minutes==0)PersistPause();
                 }catch(OperationCanceledException) when(ct.IsCancellationRequested){break;}
-                catch{issue="자동 갱신을 중지했습니다. 전환 모드에서 직접 확인하세요.";Schedule(0);}
+                catch{issue="자동 갱신을 중지했습니다. 전환 모드에서 직접 확인하세요.";Schedule(0);PersistPause();}
                 finally{checking=false;manage.Release();}
             }
         }catch(OperationCanceledException) when(ct.IsCancellationRequested){}
         finally{pending=null;}
+    }
+    void PersistPause(){
+        try{
+            var settings=Load();
+            if(settings.ExpectedSite!=null)Save(settings,settings.ExpectedSite,0);
+        }catch{issue="갱신 중지 설정을 저장하지 못했습니다. 다시 열기 전에 연결 정보를 지우세요.";}
     }
     string SavedPath=>Path.Combine(store.Folder,"source.dpapi");
     static readonly byte[] Entropy="Haeju.MySqlSource.v1"u8.ToArray();

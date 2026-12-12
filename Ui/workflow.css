@@ -28,3 +28,7 @@
 .tagSelector{width:auto;max-width:200px}
 #memoTerm{width:min(300px,100%)}
 #memoResults{margin-top:14px}
+
+#batchRange{margin-top:15px}
+.viewOnly :is([data-fn=new],[data-fn=edit],[data-fn=pay],[data-fn=void],[data-fn=complete],[data-fn=donate],[data-fn=family],[data-fn=spiritFor],[data-fn=requestFor],[data-fn=eventRequest],[data-fn=memorial],[data-fn=carry],[data-fn=importAgenda],[data-fn=priorPrayer]){display:none}
+.viewOnly .shortcuts,.viewOnly .quick:has(.shortcuts){display:none}
