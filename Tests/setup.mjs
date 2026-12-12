@@ -1,5 +1,5 @@
 import {launch} from './run.mjs';
-import {launchDesk,temp} from './fixture.mjs';
+import {launchDesk,temp,upload} from './fixture.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -48,5 +48,14 @@ try{
    assert.equal((await host.api('status')).network.peers.at(-1).bookCheck,check);
   }finally{await client.stop()}
  }
+ const file='INSERT INTO sindo1(mcode,daeju) VALUES (1,\'모의 가구\');';
+ const probe=async installed=>{
+  const p=await host.api('bridge/file',upload(file,'comparison.sql',{installed:installed?'yes':'no'}));
+  await host.api('bridge/apply',{ticket:p.ticket});
+  return JSON.parse(await issue('자료 확인 '+(installed?'연결':'미확인')))
+ };
+ const unlinked=await probe(false);assert.equal(unlinked.sourceCode,undefined);
+ const linked=await probe(true);assert.equal(linked.sourceCode,JSON.parse(invitation).sourceCode);
+ console.log('PASS unlinked SQL backup did not inherit an installed office code. Confirmed link supplied the expected code.');
  console.log('PASS --connect route, differing source warning before using token, recent seat and match, different or unknown indicators from local metadata only');
 }finally{await host.stop()}

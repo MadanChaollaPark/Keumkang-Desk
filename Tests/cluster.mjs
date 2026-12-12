@@ -32,8 +32,8 @@ const run=async id=>{
  const d=await launchDesk({folder,port,lan});active.add(d);return d
 };
 const stop=async d=>{await d.stop();active.delete(d)};
-const day='2026-12-14';let host,cycles=0,paid=0,restarts=0,worst=0;
-const log=state=>console.log(JSON.stringify({state,at:new Date().toISOString(),cycles,paid,restarts,worst}));
+const day='2026-12-14';let host,cycles=0,paid=0,restarts=0,interruptions=0,worst=0;
+const log=state=>console.log(JSON.stringify({state,at:new Date().toISOString(),cycles,paid,restarts,interruptions,worst}));
 try{
  host=await run(1);
  const link=async(body,code=200,zip=false)=>host.api('network',body,code,zip);
@@ -50,7 +50,9 @@ try{
  for(let i=2;i<=20;i++){
   const d=await run(i);clients.push(d);
   const file=batch.get('Haeju-'+String(i).padStart(2,'0')+'.kdesk');
-  assert.equal(JSON.parse(file).sourceCode,preview.code);
+  assert.match(preview.code,/^FILE-/);
+  // An unlinked file fingerprint cannot verify a database on another desk.
+  assert.equal(JSON.parse(file).sourceCode,undefined);
   await d.api('network',{op:'connect',data:file});
   assert.equal((await d.state()).rows[0].name,'금강연습');
  }
@@ -81,10 +83,15 @@ try{
  log('20 processes enrolled; concurrent last-payment race passed');
  do{
   const next=Date.now()+cadence*1000;
-  const from=(await host.state()).version;
+  const before=await host.state(),from=before.version;
   const now=Date.now(),jobs=all().map((d,i)=>{
    const args={nonce:nonce(),paid:100*(i+1),day};
    const row={kind:'request',day,link:members[i],amount:3000,name:'연습 접수 '+cycles};
+   if((i+cycles)%2===0){
+    const member=before.rows.find(x=>x.id===members[i]);
+    const payload={...args,id:member.id,rev:member.rev,mode:'join',day:before.today,name:row.name,category:'기도',amount:row.amount,method:'현금'};
+    return d.command('counter',payload).then(async r=>{assert((await d.command('counter',payload)).repeated);return r})
+   }
    return d.save(row,args).then(async r=>{assert((await d.save(row,args)).repeated);return r})
   });
   const results=await Promise.all(jobs);
@@ -97,7 +104,9 @@ try{
    assert.equal(state.rows.filter(x=>x.kind==='ledger').reduce((a,r)=>a+r.amount,0),21000)
   }));
   if(cycles===1||cycles%10===0){
-   await check();await stop(host);
+   await check();
+   if(restarts%2===0){await host.interrupt();active.delete(host);interruptions++}
+   else await stop(host);
    await clients[0].api('state',undefined,503);
    host=await run(1);restarts++;assert.equal((await membership()).peers.length,19);
    await check()

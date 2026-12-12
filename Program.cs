@@ -223,9 +223,13 @@ internal sealed class DeskServer
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
-                    var verifiedSource=store.SourceInfo?.Mode=="db"?store.SourceInfo?.Code:null;
+                    var info=store.SourceInfo;
+                    // An imported file with unconfirmed origin must not inherit the installed
+                    // database code merely because another Kumgang office is installed here.
+                    string? ShareCode()=>info==null?source.LocalCode():
+                        info.Site.StartsWith("FILE",StringComparison.Ordinal)?null:info.Code;
                     string? comparison=cmd.Op switch{
-                        "connect"=>source.LocalCode(),"batch" or "invite"=>verifiedSource??source.LocalCode(),_=>null
+                        "connect"=>source.LocalCode(),"batch" or "invite"=>ShareCode(),_=>null
                     };
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
                     return Json(await net.Manage(cmd,Remote,comparison));

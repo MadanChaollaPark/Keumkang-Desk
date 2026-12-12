@@ -43,10 +43,16 @@ export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book
    try{await api('test-stop',{});for(let i=0;i<120&&p.exitCode===null;i++)await wait(100);assert.equal(p.exitCode,0)}
    finally{if(p.exitCode===null)p.kill()}
   }
+  // Only the isolated test process started above can be interrupted by this function.
+  async function interrupt(){
+   assert(p.pid&&p.exitCode===null);assert(p.kill());
+   for(let i=0;i<90&&p.exitCode===null&&p.signalCode===null;i++)await wait(100);
+   assert(p.exitCode!==null||p.signalCode!==null)
+  }
   const save=(row,options={},code=200)=>api('save',{op:'save',nonce:nonce(),row,...options},code);
   const state=()=>api('state');
   const command=(op,options={},code=200)=>api('work',{op,nonce:nonce(),...options},code);
-  await state();return {folder,api,state,save,command,stop,url};
+  await state();return {folder,api,state,save,command,stop,interrupt,url};
  }catch(e){if(p.exitCode===null)p.kill();throw e}
 }
 export async function deskTest(fn,options={}){
