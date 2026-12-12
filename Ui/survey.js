@@ -13,10 +13,11 @@ function surveyValid(report){
  if(!shape(report,['version','desk','data'])||![1,2].includes(report.version)||!Number.isInteger(report.desk)||report.desk<1||report.desk>20)return false;
  const data=report.data;
  const keys=['source','code','seen','copies','latest'];
- if(report.version===2)keys.push('windows','app','release');
+ if(report.version===2)keys.push('windows','app','release','externalBackup');
  if(!shape(data,keys)||!surveyTime(data.seen)||!Number.isInteger(data.copies)||data.copies<0||data.copies>30)return false;
  if(report.version===2&&(!['x64','x86','arm64'].includes(data.windows)||!['x64','x86'].includes(data.app)||
     data.windows==='x86'&&data.app!=='x86'||typeof data.release!=='string'||!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(data.release)))return false;
+ if(data.externalBackup!==undefined&&(typeof data.externalBackup!=='boolean'||!['local','network'].includes(data.source)))return false;
  if(data.copies?!surveyTime(data.latest):data.latest!==undefined)return false;
  if(data.source==='network')return typeof data.code==='string'&&/^[A-F0-9]{4}(-[A-F0-9]{4}){2}$/.test(data.code);
  return ['local','uncertain','none'].includes(data.source)&&data.code===undefined
@@ -51,7 +52,9 @@ function listSurvey(reports){
  mention(d=>!d.windows,'예전 점검표입니다. Windows 종류를 확인하거나 새 점검표를 만드세요.');
  mention(d=>d.windows==='arm64','ARM64입니다. 이 환경에서는 실제 창구를 열기 전 연습으로 작동을 확인하세요.');
  mention(d=>d.release&&d.release!==S.status.release,'주 PC와 점검 때의 해주 버전이 다릅니다. 모든 창구를 주 PC와 같은 버전으로 맞추세요.');
- return {groups,lines,notices,summary:`점검 ${reports.length} / 20대　·　서버 설정 ${codes.size}종　·　별도 대조 ${review}대`}
+ const likely=Array.from(known).filter(([,d])=>d.externalBackup===true).map(([n])=>surveySeat(n));
+ const exports=likely.length?'외부백업 후보 PC　'+likely.join(' · '):'외부백업 후보 미확인';
+ return {groups,lines,notices,exports,summary:`점검 ${reports.length} / 20대　·　서버 설정 ${codes.size}종　·　별도 대조 ${review}대`}
 }
 const surveyColumns=['PC','묶음','금강 장부 코드','최근 백업 후보','점검 시각','Windows','대조'];
 const surveyNote='같은 코드는 서버 주소와 장부 이름 등 설정이 같다는 뜻입니다. 같은 장부인지는 최근 거래일과 아는 가구, 금액을 직접 대조하세요. 백업 후보는 파일 수정 시각만 확인했습니다.';
@@ -65,10 +68,10 @@ actions.survey=async()=>{
  <section class="surveyBlock">
  <h3>1　각 PC에서 점검표를 저장하세요</h3>
  <p>이 PC　<b>${esc(surveyLabel(info))}</b>　·　${info.latest?'최근 백업 후보 '+esc(info.latest):'지정 폴더에서 백업 후보를 찾지 못했습니다.'}</p>${review}
- <p class="hint">Windows ${esc(info.windows)} · 해주 ${esc(info.release)} ${esc(info.app)}</p>
+ <p class="hint">${info.externalBackup===true?'<b>외부백업 후보 PC</b>　':''}Windows ${esc(info.windows)} · 해주 ${esc(info.release)} ${esc(info.app)}</p>
  <div class="surveySave">${select('점검할 PC 번호','surveyDesk','',[['','번호 선택'],...numbers])}
  <button type="button" id="surveySave" class="btn soft">${ico('download')}이 PC 점검표 저장</button></div>
- <p class="hint">PC 번호, 설정 구분과 코드, 점검 시각, Windows 종류, 해주 버전과 종류, 백업 후보 수와 최근 수정 시각만 저장합니다. 파일에 사찰 이름, 서버 주소, 비밀번호와 신도 정보는 없습니다.</p>
+ <p class="hint">PC 번호, 설정 구분과 코드, 점검 시각, Windows 종류, 해주 버전과 종류, 외부백업 설정 여부, 백업 후보 수와 최근 수정 시각만 저장합니다. 파일에 사찰 이름, 서버 주소, 비밀번호와 신도 정보는 없습니다.</p>
  </section><section class="surveyBlock">
  <h3>2　주 PC에서 점검표를 함께 여세요</h3>
  <p>번호가 서로 다른 점검표를 최대 20개까지 한 번에 고르세요. 파일은 이 화면에서만 읽습니다.</p>
@@ -104,6 +107,7 @@ actions.survey=async()=>{
    }
    report=listSurvey(reports);
    reviewBox.innerHTML=`<h3>${esc(report.summary)}</h3>
+    <p class="note surveyExport"><b>${esc(report.exports)}</b><br>묶음별로 후보 PC의 금강 자료백업 → 외부백업을 확인하세요. 설정에 따른 후보입니다. 후보가 없으면 기존 주 PC에서 확인하세요.</p>
     <div class="surveyGroups">${report.groups.map(g=>`<div><b>묶음 ${g.label}</b>　${esc(g.seats.map(surveySeat).join(' · '))}번 PC</div>`).join('')}</div>
     ${report.notices.map(t=>`<p class="note warn surveyArch">${esc(t)}</p>`).join('')}
     ${notice}<div class="scroll">${gridPrint(surveyColumns,report.lines)}</div>`;
@@ -112,6 +116,6 @@ actions.survey=async()=>{
   finally{choose.disabled=false;choose.value=''}
  };
  print.onclick=()=>{
-  if(report)paper('금강 장부 대조표',`<p>${esc(report.summary)}</p>${gridPrint(surveyColumns,report.lines)}<p>${esc(surveyNote)} Windows x86은 32비트 창구용 해주를 사용하세요.</p>`,'listprint surveyPaper')
+  if(report)paper('금강 장부 대조표',`<p>${esc(report.summary)}<br>${esc(report.exports)}　·　금강에서 메뉴 확인</p>${gridPrint(surveyColumns,report.lines)}<p>${esc(surveyNote)} Windows x86은 32비트 창구용 해주를 사용하세요.</p>`,'listprint surveyPaper')
  }
 };

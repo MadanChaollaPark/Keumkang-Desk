@@ -6,7 +6,7 @@ namespace KeumkangDesk;
 
 // Offline only. No database login, browser, persistent book, LAN connection,
 // host name, backup contents, file names or installation paths in the result.
-internal sealed record SurveyInfo(string Source,string? Code,string Seen,int Copies,string? Latest,string Windows,string App,string Release);
+internal sealed record SurveyInfo(string Source,string? Code,string Seen,int Copies,string? Latest,string Windows,string App,string Release,bool? ExternalBackup);
 internal sealed record DeskReport(int Version,int Desk,SurveyInfo Data);
 internal static class OfficeSurvey
 {
@@ -26,7 +26,7 @@ internal static class OfficeSurvey
         }
         var copies=picker.List();
         return new SurveyInfo(source,code,Util.Stamp(),copies.Length,copies.FirstOrDefault()?.At,
-            RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(),ReleaseInfo.Arch,ReleaseInfo.Version);
+            RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(),ReleaseInfo.Arch,ReleaseInfo.Version,source is "network" or "local"?locator.ExternalBackup():null);
     }
     static void Save(SurveyInfo info,int desk,string target)
     {
@@ -67,7 +67,7 @@ internal static class OfficeSurvey
             Text="해주 종무실  ·  금강 장부 점검",Font=text,StartPosition=FormStartPosition.CenterScreen,Icon=icon,
             MaximizeBox=false,MinimizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog,
             AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96),BackColor=Color.White,
-            ClientSize=new Size(568,420),ForeColor=Color.FromArgb(29,57,50)
+            ClientSize=new Size(568,460),ForeColor=Color.FromArgb(29,57,50)
         };
         void Line(string value,int y,int h,Font? font=null,Color? ink=null){
             form.Controls.Add(new Label{Text=value,Location=new Point(28,y),Size=new Size(515,h),
@@ -84,14 +84,15 @@ internal static class OfficeSurvey
         Line(state,146,34,strong);
         Line(info.Latest==null?"지정 폴더에서 백업 후보를 찾지 못했습니다.":
             "최근 백업 후보    "+info.Latest+"    ·    내용 미확인",179,34);
-        Line("이 PC에 붙인 번호를 고르세요.",230,34,strong);
-        var number=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(30,274),Width=116,Font=strong};
+        Line(info.ExternalBackup==true?"외부백업 후보입니다. 금강의 자료백업 메뉴를 확인하세요.":"외부백업은 금강의 기존 주 PC에서 먼저 확인하세요.",215,34,strong,green);
+        Line("이 PC에 붙인 번호를 고르세요.",270,34,strong);
+        var number=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(30,314),Width=116,Font=strong};
         for(int n=1;n<=20;n++)number.Items.Add(n.ToString("00")+"번 PC");
-        var save=new Button{Text="점검표 저장",Location=new Point(163,268),Size=new Size(195,44),
+        var save=new Button{Text="점검표 저장",Location=new Point(163,308),Size=new Size(195,44),
             FlatStyle=FlatStyle.Flat,BackColor=green,ForeColor=Color.White,Enabled=false,Font=strong};
-        var close=new Button{Text="닫기",Location=new Point(375,268),Size=new Size(160,44),DialogResult=DialogResult.Cancel};
+        var close=new Button{Text="닫기",Location=new Point(375,308),Size=new Size(160,44),DialogResult=DialogResult.Cancel};
         form.Controls.AddRange([number,save,close]);form.AcceptButton=save;form.CancelButton=close;
-        Line("점검표만 모아 주 PC의 전환 모드 → 여러 PC 대조에서 여세요.\n장부 내용, 계정, 비밀번호와 파일 경로는 저장하지 않습니다.",340,63);
+        Line("점검표만 모아 주 PC의 전환 모드 → 여러 PC 대조에서 여세요.\n장부 내용, 계정, 비밀번호와 파일 경로는 저장하지 않습니다.",380,63);
         number.SelectedIndexChanged+=(_,_)=>save.Enabled=number.SelectedIndex>=0;
         save.Click+=(_,_)=>{
             int seat=number.SelectedIndex+1;

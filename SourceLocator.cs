@@ -59,7 +59,18 @@ internal sealed class SourceLocator(string? fixtureFolder)
         return new SourceInput{Server=d.GetValueOrDefault("SERVER",""),Port=port,Database=d.GetValueOrDefault("DB",""),
             User=d.GetValueOrDefault("UID",""),Password=d.GetValueOrDefault("PWD","")};
     }
-    private Dictionary<string,string> Read(params string[] keys)
+    // Only a hint about where an operator may find the standard external
+    // backup menu. Never grant access, change a setting or invoke a backup.
+    internal bool? ExternalBackup()
+    {
+        if(!Installed||Alternative)return null;
+        try{
+            var role=ReadSection("DB","MAINCOM").GetValueOrDefault("MAINCOM")?.Trim('"','\'');
+            return string.IsNullOrWhiteSpace(role)?null:role is "main" or "aws";
+        }catch(DeskError){return null;}
+    }
+    private Dictionary<string,string> Read(params string[] keys)=>ReadSection(null,keys);
+    private Dictionary<string,string> ReadSection(string? section,params string[] keys)
     {
         try{
             var f=new FileInfo(path);
@@ -74,7 +85,16 @@ internal sealed class SourceLocator(string? fixtureFolder)
                 ini=Encoding.GetEncoding(949,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback).GetString(bytes);
             }
             var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            bool inSection=section==null;
             foreach(var line in ini.TrimStart('\ufeff').Split('\n')){
+                if(section!=null){
+                    var part=line.Trim();
+                    if(part.StartsWith('[')){
+                        inSection=part.Equals("["+section+"]",StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
+                    if(!inSection)continue;
+                }
                 int equal=line.IndexOf('=');
                 if(equal<=0)continue;
                 var k=line[..equal].Trim();

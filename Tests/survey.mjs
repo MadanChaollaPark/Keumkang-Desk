@@ -11,7 +11,7 @@ const mock=(folder,server,extra='')=>{
 const base=temp('survey-'),exe=path.resolve(process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe');
 function read(number,server,style=''){
  const folder=fs.mkdtempSync(path.join(base,'desk-')),target=path.join(folder,'sample.hcheck');
- if(server)mock(folder,server,style==='duplicate'?'SERVER=server.invalid\n':'');
+ if(server)mock(folder,server,style==='duplicate'?'SERVER=server.invalid\n':style==='alt'?'[DB]\nMAINCOM=main\n':style);
  if(style==='alt')fs.writeFileSync(path.join(folder,'fixture-alt.ini'),'different');
  if(number===1){
   fs.mkdirSync(path.join(folder,'backup'));
@@ -35,15 +35,19 @@ function read(number,server,style=''){
  assert.deepEqual(fs.readdirSync(folder).sort(),[...before,'sample.hcheck'].sort());
  return report
 }
-const sample=read(1,'group-a.example.invalid.');
-const same=read(2,'GROUP-A.example.invalid');
-const other=read(3,'group-b.example.invalid');
+const sample=read(1,'group-a.example.invalid.','[DB]\nMAINCOM=main\n');
+const same=read(2,'GROUP-A.example.invalid','MAINCOM=main\n[db]\nmaincom=client\n');
+const other=read(3,'group-b.example.invalid','[DB]\nMAINCOM="aws"\n');
 assert.equal(sample.data.code,same.data.code);assert.notEqual(sample.data.code,other.data.code);
 const reports=[sample,same,other,read(4,'localhost'),read(5,'127.0.0.1'),read(6,'::1'),read(7,'::ffff:127.0.0.1'),read(8,''),read(9,'example.invalid','duplicate'),read(10,'example.invalid','alt')];
 assert.deepEqual(reports.slice(3).map(x=>x.data.source),['local','local','local','local','none','uncertain','uncertain']);
 assert(reports.slice(3).every(x=>!x.data.code));
 for(let i=11;i<=20;i++)reports.push({...same,desk:i});
-const {windows,app,release,...legacy}=sample.data;
+assert.deepEqual(reports.slice(0,4).map(x=>x.data.externalBackup),[true,false,true,undefined]);
+assert.equal(reports[9].data.externalBackup,undefined);
+assert.equal(read(14,'example.invalid','[DB]\nMAINCOM=main\nMAINCOM=aws\n').data.externalBackup,undefined);
+assert.equal(read(15,'example.invalid','[other]\nMAINCOM=main\n').data.externalBackup,undefined);
+const {windows,app,release,externalBackup,...legacy}=sample.data;
 reports[10]={...sample,desk:11,version:1,data:legacy};
 reports[11]={...sample,desk:12,data:{...sample.data,windows:'x86',app:'x86'}};
 reports[12]={...sample,desk:13,data:{...sample.data,windows:'arm64',release:'2.0.0'}};
@@ -66,13 +70,14 @@ await launch(async (p,errors,root,url)=>{
  await p.screenshot({path:'artifacts/survey-save.png'});
  await files([result,result]);await p.locator('.alert:not([hidden])').waitFor();
  assert.match(await p.locator('.alert').innerText(),/두 개/);
- for(const bad of [{...result,desk:0},{...result,version:3},{...result,data:{...result.data,seen:'2026-02-29 12:30:00'}},{...result,data:{...result.data,windows:'x86',app:'x64'}},{...result,data:{...result.data,app:'internal-office'}},{...result,data:{...result.data,code:'<img src=x>'}},{...result,extra:'unknown'}]){
+ for(const bad of [{...result,data:{...result.data,externalBackup:'true'}},{...result,data:{...result.data,source:'uncertain',code:undefined,externalBackup:true}},{...result,desk:0},{...result,version:3},{...result,data:{...result.data,seen:'2026-02-29 12:30:00'}},{...result,data:{...result.data,windows:'x86',app:'x64'}},{...result,data:{...result.data,app:'internal-office'}},{...result,data:{...result.data,code:'<img src=x>'}},{...result,extra:'unknown'}]){
   await files([bad]);await p.waitForFunction(()=>document.querySelector('.alert:not([hidden])')?.textContent.includes('올바른'));
   assert(await p.locator('#surveyPrint').isDisabled());assert.equal(await count(),0)
  }
  await files([...reports].reverse());
  await p.waitForFunction(()=>document.querySelectorAll('#surveyReview tbody tr').length===20);
  assert.equal(await p.locator('.surveyGroups>div').count(),2);assert.match(await p.locator('#surveyReview h3').innerText(),/20.*2종.*7대/);
+ assert.match(await p.locator('.surveyExport').innerText(),/외부백업 후보 PC\s+01 · 03 · 12 · 13/);
  const codes=await p.locator('#surveyReview tbody tr td:nth-child(2)').allTextContents();
  assert.deepEqual(codes.slice(0,5),['A','A','B','별도 대조','별도 대조']);
  const advice=await p.locator('.surveyArch').allTextContents();assert.equal(advice.length,4);
@@ -89,6 +94,7 @@ await launch(async (p,errors,root,url)=>{
  }));
  assert(await p.locator('#paper').isVisible());assert(!await p.locator('#layer').isVisible());
  const visible=await p.locator('#paper').innerText();
+ assert.match(visible,/외부백업 후보 PC\s+01 · 03 · 12 · 13/);
  const pdf='artifacts/print-survey.pdf';await p.pdf({path:pdf,preferCSSPageSize:true});
  if(process.env.PRINT_CHECK==='1'){
   const inf=execFileSync('pdfinfo',[pdf],{encoding:'utf8',windowsHide:true});
