@@ -5,7 +5,7 @@ function carrySummary(){
  const pending=rows('history').filter(canCarry),review=rows('request').filter(needsReview);
  return pending.length||review.length?`<div class="panel sourceLine">
   <span class="chip sand">${ico('coins',22)}</span><div class="grow"><h2>이전 미납 이어받기</h2>
-  <p>금강 미납 ${fmt(pending.length)}건 · ${won(sum(pending,r=>r.legacyDue))}　해주 대조 필요 ${fmt(review.length)}건</p></div>
+  <p>금강 미납 ${fmt(pending.length)}건 · ${exactWon(exactSum(pending,r=>r.legacyDue))}　해주 대조 필요 ${fmt(review.length)}건</p></div>
   ${review.length?btn('대조 필요','mustReview','refresh'):''}${pending.length?btn('이전 미납 보기','legacyDue','book','soft'):''}</div>`:''
 }
 actions.legacyDue=()=>go('history',{filter:'pendingLegacy'});
@@ -28,7 +28,8 @@ actions.carry=id=>{
  ${select('해주 행사 연결 (선택)','eventId',assigned?.id||'',[['','별도 접수'],...rows('event').map(e=>[e.id,e.name+' · '+e.day])],true)}</div>
  <label class="agree"><input required type="checkbox">원본과 금액이 맞습니다. 이후 입금은 해주에서만 처리합니다.</label>`,'이어받기',async d=>{
   if(!r.link&&!d.get('link')&&!d.get('guest')?.trim())throw Error('신청자를 지정해 주세요.');
-  await workDone({op:'carry',id,rev:r.rev,nonce:key,day:d.get('day'),amount:r.amount,due:r.legacyDue,link:d.get('link')||null,guest:d.get('guest')||null,eventId:d.get('eventId')||null},'이전 미납을 이어받았습니다.')
+  const counter=S.page==='counter'&&!!r.link&&counterPerson()?.id===r.link;
+  await workDone({op:'carry',id,rev:r.rev,nonce:key,day:d.get('day'),amount:r.amount,due:r.legacyDue,link:d.get('link')||null,guest:d.get('guest')||null,eventId:d.get('eventId')||null},counter?'이어받았습니다. 미납금 입금에서 지금 받은 금액만 입력하세요.':'이전 미납을 이어받았습니다.',!counter)
  },'')
 };
 actions.reconcile=id=>{

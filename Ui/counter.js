@@ -42,17 +42,19 @@ function counterPage(){
  <div class="counterHelp"><p>${read?'조회만 가능한 창구입니다.':'아직 장부에 없는 분인가요?'}</p><div class="actions">${read?'':btn('신도 등록',S.status.network.counterOnly?'counterSignup':'new','addUser','','member')+btn('이름만 입력','counterGuest','plus','soft')}</div></div>
  ${!lesson()&&!c.paper&&(S.status.demo||!S.status.sandbox)?`<div class="lessonStart">${lessonButton()}</div>`:''}
  </section>`);
- const pending=r.guest?[]:rows('request').filter(t=>t.link===r.id&&balance(t)>0&&!scheduled(t));
+ const previous=r.id&&!S.status.demo?previousCounterItems(r.id):null;
+ const pending=r.guest?[]:rows('request').filter(t=>t.link===r.id&&(needsReview(t)||balance(t)>0&&!scheduled(t)));
  return wrap(`<section class="panel counterBox">
  <div class="counterName"><span class="chip green">${ico('people',23)}</span><div class="grow"><h2>${esc(r.name)}</h2><p>${esc(counterCaption(r))}</p></div>
  ${r.id?btn('상세 정보','detail','book','',r.id):''}${btn('다른 분 찾기','counterReset','search')}</div>
+ ${previousCounter(r,previous)}
  ${read?'<p class="note">조회만 가능한 창구입니다.</p>':`<div class="counterJobs">
  <button type="button" data-fn="counterJoin">${ico('flame',27)}<span><strong>기도 · 행사 접수</strong><small>신청과 입금을 함께 저장</small></span>${ico('right')}</button>
  <button type="button" data-fn="counterGift">${ico('wallet',27)}<span><strong>시주 받기</strong><small>시주 · 불전 수입 입력</small></span>${ico('right')}</button>
  </div>`}
  ${r.id?`<div class="counterDue"><h3>미납금 입금　${badge(fmt(pending.length)+'건','sand')}</h3>
- ${pending.length?pending.map(t=>`<div class="dueCard"><div class="grow">${rowButton(t)}<p>${esc(t.day)} · ${esc(t.code)}${t.place?' · '+esc(t.place)+'번':''}</p></div><strong>${won(balance(t))}</strong>
- ${read||needsReview(t)?btn(needsReview(t)?'대조 필요':'상세 보기','detail','book','',t.id):monthly(t)?btn('수납표','monthSheet','calendar','',t.id):btn('입금','counterPay','coins','primary',t.id)}</div>`).join(''):'<p class="note">현재 해주에 입금할 미납금이 없습니다.</p>'}
+ ${pending.length?pending.map(t=>`<div class="dueCard"><div class="grow">${rowButton(t)}<p>${esc(t.day)} · ${esc(t.code)}${t.originId?' · 금강 이월':''}${t.place?' · '+esc(t.place)+'번':''}</p></div><strong>${needsReview(t)?'금강 변경':won(balance(t))}</strong>
+ ${read||needsReview(t)?btn(needsReview(t)?'대조 필요':'상세 보기','detail','book','',t.id):monthly(t)?btn('수납표','monthSheet','calendar','',t.id):btn('입금','counterPay','coins','primary',t.id)}</div>`).join(''):previous?.open.length||previous?.held.length?'<p class="note warn">금강 미납 확인에서 원본을 대조하세요. 미납 이어받기를 마치면 여기에 입금 버튼이 표시됩니다.</p>':'<p class="note">현재 해주에 입금할 미납금이 없습니다.</p>'}
  </div>`:''}</section>`)
 }
 function findCounterPerson(input){
@@ -92,6 +94,7 @@ function counterEntry(mode,target=null,prev=null){
  const html=`${coaching}<div class="counterIdentity"><h3>${esc(member.name)}</h3><span>${esc(counterCaption(member))}</span></div>
  <div class="formgrid">
  ${join?select('행사 선택','quickEvent',prev?.eventId||'',[['','직접 입력 · 개별 기도'],...available.map(r=>[r.id,r.name+' · '+r.day+' · '+won(r.amount)])],true):''}
+ ${priorPaymentNote(target)}
  ${target?`<p class="note wide"><b>${esc(target.name)}　${esc(target.code)}</b><br>남은 미납금　${won(balance(target))}</p>`:
   select('구분','category',prev?.category||choices[0],choices)+field(gift?'시주 내용':'접수 내용','name',prev?.name||lesson()?.title||choices[0],'text',{required:true})}
  ${field(join?'동참금':'지금 받은 금액','amount',amount,'money',{required:true,min:join?0:1,max:target?balance(target):undefined})}
@@ -147,6 +150,8 @@ function reviewCounter(heading,member,cmd){
    (r.link||'')===cmd.id&&(r.guest||null)===cmd.guest&&r.name===name&&r.eventId===cmd.eventId&&!r.requestId&&(mode!=='gift'||r.flow==='in'));
  const summary=[['신청자',member.name],['내용',name],['날짜',day],...(mode==='join'?[['동참금',won(amount)]]:[]),
   ['지금 받은 금액',won(received)+(received?' · '+method:'')],...(mode==='gift'?[]:[['남은 미납',won(remaining)]])];
+ const carriedRequest=mode==='pay'&&find(cmd.requestId);
+ if(carriedRequest?.originId)summary.splice(2,0,['금강 이월 · 이전 수납',won(carriedRequest.openingPaid)],['해주에서 받은 금액',won(localPaid(carriedRequest))]);
  if(cmd.paperRef)summary.unshift(['종이 접수번호',cmd.paperRef]);
  if(cmd.place)summary.push(['배정할 번호',cmd.place]);
  if(cmd.intention)summary.push(['축원 내용',cmd.intention]);

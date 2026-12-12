@@ -86,3 +86,15 @@
 .counterPage>.lesson{margin-top:18px}
 html[data-layout=classic] .lesson{border-radius:2px}
 @media(max-width:640px){.lesson{padding:12px 14px}.lesson>div:first-child{flex-basis:100%}}
+.counterSource{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:18px;padding:14px 17px;background:var(--hint);border:1px solid var(--line);border-radius:13px}
+.counterSource .grow,.counterPrior .dueCard .grow{min-width:0;flex:1 1 275px;overflow-wrap:anywhere}
+.counterBox .counterSource p,.counterPrior .dueCard p{font-size:15px;color:var(--muted);word-break:keep-all}
+.counterBox .counterSource p:first-child{margin:0}
+.counterSource.withPrevious{background:#fff6df;border-color:#ebd7af}
+.counterBox .counterSource.withPrevious :is(h3,.sourceCare){color:#7a4b0c}
+.counterSource.withPrevious .sourceCare{font-weight:600}
+.counterBox .counterSource .btn{font-size:15px;min-height:42px;padding-inline:13px}
+.counterSource .actions{gap:8px}
+.counterPrior .dueCard{flex-wrap:wrap}
+.counterPrior .dueCard p{margin-top:5px}
+[data-layout=classic] .counterSource{border-radius:2px}
