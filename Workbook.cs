@@ -86,7 +86,7 @@ internal static class Workbook
     static string DateText(string s,int line,bool since1904)
     {
         var culture=CultureInfo.InvariantCulture;
-        var error=new DeskError($"엑셀 {line}행의 생년월일을 확인하세요. YYYY-MM-DD 형식으로 적어 주세요.");
+        var error=new DeskError($"엑셀 {line}행의 날짜를 확인하세요. YYYY-MM-DD 형식으로 적어 주세요.");
         if(DateOnly.TryParseExact(s,"yyyyMMdd",culture,DateTimeStyles.None,out var plain))return plain.ToString("yyyy-MM-dd",culture);
         if(!decimal.TryParse(s,NumberStyles.Float,culture,out var serial)||serial!=decimal.Truncate(serial)||
             serial<0||serial>90000||!since1904&&serial is 0 or 60)throw error;
@@ -156,13 +156,19 @@ internal static class Workbook
                         int i=cell.Attribute("r")?.Value is { } location?Column(location,line):fields.Count;
                         if(i>=250||i<fields.Count)throw new DeskError($"엑셀 {line}행에 겹치거나 범위를 벗어난 열이 있습니다.");
                         while(fields.Count<i)fields.Add("");
-                        fields.Add(Value(cell,values,i<columns.Length?columns[i]:null,line,since1904));
+                        // Phone, address and worker are excluded from the event reference view.
+                        string? label=i<columns.Length?columns[i]:null;
+                        if(columns.Length==16&&columns[1]=="행사명"&&columns[2]=="축원번호"){
+                            if(i is 4 or 14 or 15)label=null;
+                            if(i is 12 or 13)label="birth";
+                        }
+                        fields.Add(Value(cell,values,label,line,since1904));
                     }
                     if(fields.All(string.IsNullOrWhiteSpace))continue;
                     count++;
                     if(columns.Length==0){
                         var labels=fields.Select(Import.Header).ToArray();
-                        if(!labels.Contains("name")){
+                        if(!labels.Contains("name")&&!(labels.Contains("영가명")&&labels.Contains("복위명")&&labels.Contains("축원번호"))){
                             if(count<20)continue;
                             throw new DeskError("첫 시트의 열 제목에서 ‘이름’을 찾지 못했습니다.");
                         }

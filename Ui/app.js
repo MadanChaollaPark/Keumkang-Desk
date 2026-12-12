@@ -110,7 +110,7 @@ function sync(force=false){
    throw e
   }
   if(S.revoked||screenEnded)return false;
-  const changed=force||S.directory?.id!==response.directory?.id||S.positionWarning!==response.positionWarning||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  const changed=force||listKey(S.directory)!==listKey(response.directory)||S.positionWarning!==response.positionWarning||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;S.revoked=false;S.releaseMismatch=false;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}

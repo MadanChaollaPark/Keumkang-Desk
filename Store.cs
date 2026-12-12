@@ -271,7 +271,7 @@ internal sealed partial class Store : IDisposable
         if(transfer!=null)WriteBridge(tx,transfer,checksum);
         WriteChecksum(tx,checksum,v);
         CommitWithPosition(tx,v);
-        if(transfer!=null){bridge=transfer;reference=null;}
+        if(transfer!=null){bridge=transfer;references.Clear();}
         foreach(var r in list)AddToCache(r);
     }
     public object Import(ImportPlan plan,string actor,bool confirm,long expected,bool holdOthers)
@@ -310,7 +310,7 @@ internal sealed partial class Store : IDisposable
             if(add.Count==0)throw new DeskError("가져올 새 자료가 없습니다.");
             if(rows.Count>0)Checkpoint("import");
             Commit(add,actor,"가져오기",digest:plan.Fingerprint);
-            if(plan.Format.StartsWith("SQL",StringComparison.Ordinal))reference=null;
+            if(plan.Format.StartsWith("SQL",StringComparison.Ordinal))references.Clear();
             return new {total=add.Count,version,skip};
         }
     }
@@ -351,7 +351,7 @@ internal sealed partial class Store : IDisposable
             }
             WriteChecksum(tx,ScanChecksum(tx),b.Version);
             CommitWithPosition(tx,b.Version);
-            bridge=b.Bridge;reference=null;
+            bridge=b.Bridge;references.Clear();
             foreach(var r in b.Rows)AddToCache(r);
             return new {total=b.Rows.Length,version};
         }

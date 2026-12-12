@@ -1,0 +1,10 @@
+import {workbook,row} from './sheet-fixture.mjs';
+export const prayerHeaders=['구분','행사명','축원번호','이름','휴대전화','접수번호','등번호','회비구분','동참금','입금액','미납금','회비','시작일','만료일','작업자','주소'];
+export const spiritHeaders=['망','복위와관계','본','성별','영가명','행','복위명','복위','작업자','축원번호'];
+export const hidden=['기록자비공개','010-0000-9421','원본의비공개주소'];
+export const firstPrayer=['일반','연습 법회','SE000042','.연습대표',hidden[1],'001210','연등-12','동참금','30,000',10000,20000,'미납',25569,'2026-12-24',hidden[0],hidden[2]];
+export const secondPrayer=['연등','다른 법회','SE000043','연습가족',1012379421,'001211','21호','일시',100000,80000,22000,'완납','2026-01-01','2026-12-24',hidden[0],hidden[2]];
+export const memberSpirit=['망','부친','경주','남','연습영가','효자','연습복위','복위',hidden[0],'SE000042'];
+export const prayer=workbook(row(1,['기도 리스트'])+row(3,prayerHeaders)+row(4,firstPrayer)+row(9,secondPrayer));
+export const spirit=workbook(row(1,[...spiritHeaders,''])+row(2,memberSpirit)+row(3,['망','조모','','여','연습영가','','','',hidden[0],'SE000044']));
+export const csv=data=>data.map(group=>group.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');

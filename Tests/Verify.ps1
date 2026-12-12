@@ -45,7 +45,7 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','workbook','member-sheet','sheet-review','kumgang-list','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','enroll-race','roster','roster-source','dates','counter','payment-race','duplicate-posting','counter-watch','emergency','subscriptions','finance','handover','daybook-model','budgets','receipts','recovery','storage-safety','content-check','book-position','office-check','desk-pending','portable','repeat-backup','rescue','request-identity','retry-restore','sync-pages') {
+    foreach ($name in 'archives','workbook','member-sheet','sheet-review','kumgang-list','registers','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','enroll-race','roster','roster-source','dates','counter','payment-race','duplicate-posting','counter-watch','emergency','subscriptions','finance','handover','daybook-model','budgets','receipts','recovery','storage-safety','content-check','book-position','office-check','desk-pending','portable','repeat-backup','rescue','request-identity','retry-restore','sync-pages') {
         if ($name -eq 'balance-holds' -and $Haeju20Executable) { Register-DeskTest $name @($Haeju20Executable) }
         else { Register-DeskTest $name }
     }
@@ -55,7 +55,7 @@ try {
         Register-DeskTest upgrade-network @($Haeju20Executable)
     }
     if ($Browser) {
-        foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','data-proof','sheet-review-ui','kumgang-list-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','backup-compare','dated','issues','member-link-ui','busy-transition','invitations-ui','invitation-check','desk-kits','waiting-desk','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','search-refresh','members-ui','modum','contacts','events-ui','enroll-review-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','desk-trail','emergency-ui','dates-ui','memorial-days','subscriptions-ui','finance-ui','handover-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','repeat-ui','office-check-ui') {
+        foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','data-proof','sheet-review-ui','kumgang-list-ui','registers-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','backup-compare','dated','issues','member-link-ui','busy-transition','invitations-ui','invitation-check','desk-kits','waiting-desk','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','search-refresh','members-ui','modum','contacts','events-ui','enroll-review-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','desk-trail','emergency-ui','dates-ui','memorial-days','subscriptions-ui','finance-ui','handover-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','repeat-ui','office-check-ui') {
             Register-DeskTest $name
         }
     }
