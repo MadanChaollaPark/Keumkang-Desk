@@ -4,6 +4,10 @@ namespace KeumkangDesk;
 // The local marker belongs to this Windows profile and this open book. It
 // contains no personal information, payment amount, credentials or form data.
 // It is not included in portable exports. A check never submits a payment.
+internal sealed partial class Work
+{
+    public string? RestoreTag {get;set;}
+}
 internal sealed record WatchRequest(string Op,string Nonce,bool Reviewed=false);
 internal sealed record CounterMarker(string Book,string Nonce,string At,bool Pending);
 internal sealed partial class Store
@@ -56,8 +60,17 @@ internal sealed partial class Store
         q.Parameters.AddWithValue("$stamp",stamp);q.Parameters.AddWithValue("$paid",money?.Amount??0L);
         q.ExecuteNonQuery();
     }
-    object LookupCounter(string nonce)
+    object LookupCounter(string nonce,string? restoreTag)
     {
+        if(restoreTag!=null){
+            if(restoreTag.Length!=64||!restoreTag.All(Uri.IsHexDigit))
+                throw new DeskError("이전 확인 번호를 다시 선택하세요.");
+            using var old=db.CreateCommand();
+            old.CommandText="SELECT nonce FROM restored_counter WHERE tag=$tag";
+            old.Parameters.AddWithValue("$tag",restoreTag.ToUpperInvariant());
+            if(old.ExecuteScalar() is not string original)return new{found=false};
+            nonce=original;
+        }
         using var q=db.CreateCommand();
         q.CommandText="SELECT ref,payment,stamp,paid FROM counter_proof WHERE nonce=$nonce";
         q.Parameters.AddWithValue("$nonce",nonce);

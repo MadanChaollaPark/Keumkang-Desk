@@ -14,7 +14,7 @@ export function upload(data,name,extra={}){
  for(const [k,v] of Object.entries(extra))parts.append(k,v);
  return parts;
 }
-export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book='',exe=process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe'}={}){
+export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book='',offline=false,exe=process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe'}={}){
  const ep=path.join(folder,nonce()+'.txt');
  const p=spawn(path.resolve(exe),['--headless','--data',folder,'--endpoint',ep,...(book?['--book',book]:[]),...(demo?['--demo']:[]),...(lan?['--test-loopback','--test-port',String(port)]:[])],{windowsHide:true,stdio:'ignore'});
  try{
@@ -52,7 +52,8 @@ export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book
   const save=(row,options={},code=200)=>api('save',{op:'save',nonce:nonce(),row,...options},code);
   const state=()=>api('state');
   const command=(op,options={},code=200)=>api('work',{op,nonce:nonce(),...options},code);
-  await state();return {folder,api,state,save,command,stop,interrupt,url};
+  if(offline)await api('state',undefined,503);else await state();
+  return {folder,api,state,save,command,stop,interrupt,url};
  }catch(e){if(p.exitCode===null)p.kill();throw e}
 }
 export async function deskTest(fn,options={}){

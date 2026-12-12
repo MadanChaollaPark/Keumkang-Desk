@@ -40,6 +40,7 @@ internal sealed partial class Store : IDisposable
             CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS local_counter(slot INTEGER PRIMARY KEY CHECK(slot=1), book TEXT NOT NULL, nonce TEXT NOT NULL, stamp TEXT NOT NULL, pending INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS counter_proof(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, payment TEXT, stamp TEXT NOT NULL, paid INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS restored_counter(tag TEXT PRIMARY KEY, nonce TEXT NOT NULL UNIQUE, origin TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS imports(digest TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS bridge(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL);
             INSERT OR IGNORE INTO meta VALUES (1,lower(hex(randomblob(16))),1);
@@ -285,7 +286,7 @@ internal sealed partial class Store : IDisposable
             c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
             foreach(var a in b.Audit){c.Parameters["$rev"].Value=a.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(a,Util.Json);c.ExecuteNonQuery();}
             MarkCurrent(tx);
-            RestoreOperations(tx,b.Operations);
+            RestoreOperations(tx,b.Operations,b.Instance);
             if(b.Bridge!=null)WriteBridge(tx,b.Bridge);
             if(b.Imports!=null){
                 c.Parameters.Clear();c.CommandText="INSERT OR IGNORE INTO imports VALUES($digest)";c.Parameters.Add("$digest",SqliteType.Text);

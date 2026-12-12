@@ -211,11 +211,21 @@ actions.lastCounter=async()=>{
  const mark=S.status.counterWatch;
  if(!mark){toast('이 창구에 남아 있는 확인 번호가 없습니다.');return}
  const same=mark.book===S.instance;
- const proof=same?await api('work',{op:'lookupCounter',nonce:mark.nonce}):null;
+ let proof=null;
+ if(same)proof=await api('work',{op:'lookupCounter',nonce:mark.nonce});
+ else if(!S.status.network?.viewOnly){
+  // A previously paired counter must not disclose its old book ID or operation ID
+  // to another host. A matching restored proof is indexed on the primary.
+  const raw=new TextEncoder().encode('haeju-counter-v1|'+mark.book+'|'+mark.nonce);
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+  const restoreTag=Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('');
+  proof=await api('work',{op:'lookupCounter',nonce:nonce(),restoreTag})
+ }
  if(proof?.found){
   try{await sync(true)}catch{}
   const saved=find(proof.id),wasPayment=proof.kind==='ledger';
   const detail=`<p class="note ${proof.cancelled?'warn':''}">${proof.cancelled?'저장된 기록의 일부 또는 전부가 취소되었습니다. 주 PC에서 처리 내역을 확인하세요.':'주 PC에서 저장 번호를 확인했습니다. 같은 건을 다시 입력하지 마세요.'}</p>
+   ${same?'':'<p class="note warn" id="restoredCounter">복원 장부에서 원래 저장 번호를 찾았습니다. 장부가 바뀌었으므로 원장과 실제 수납을 대조하고 확인하세요.</p>'}
    <div class="counterCheck" id="lastCounterProof">
     <span>저장 시각</span><b>${esc(proof.at)}</b>
     <span>${wasPayment?'수납번호':'접수번호'}</span><b>${esc(proof.code)}</b>
@@ -228,11 +238,11 @@ actions.lastCounter=async()=>{
   const ack=$('#acknowledgeCounter');
   ack.onclick=async()=>{
    ack.disabled=true;
-   try{await updateCounterWatch('confirmed',mark.nonce);if(ack.isConnected){closeLayer(true);draw()}}
+   try{await updateCounterWatch(same?'confirmed':'dismiss',mark.nonce,!same);if(ack.isConnected){closeLayer(true);draw()}}
    catch(e){if(ack.isConnected)problem(e)}finally{ack.disabled=false}
   };return
  }
- const warning=same?'아직 주 PC가 확인해 준 저장 번호가 없습니다. 처리 중일 수 있습니다. 잠시 후 다시 조회하고 원장에서 신청자, 시각과 금액을 직접 대조하세요.':'확인 번호를 받은 장부와 현재 장부가 다릅니다. 원래 주 PC에서 먼저 실제 저장 내역을 확인하세요.';
+ const warning=same?'아직 주 PC가 확인해 준 저장 번호가 없습니다. 처리 중일 수 있습니다. 잠시 후 다시 조회하고 원장에서 신청자, 시각과 금액을 직접 대조하세요.':'확인 번호를 받은 장부와 현재 장부가 다릅니다. 원래 주 PC 또는 확인된 원장에서 실제 저장 내역을 대조하세요. 이전 버전이나 저장 전의 백업에는 확인 번호가 없습니다.';
  formLayer('주 PC 대조 필요',`<p class="note warn" id="counterUnresolved">${esc(warning)}</p>
  <p>이 창구에서 요청한 시각　<b>${esc(mark.at)}</b></p>
  <p>저장되지 않았다고 단정할 수 없습니다. 중복 입력하지 마세요.</p>

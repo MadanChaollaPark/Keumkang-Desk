@@ -34,7 +34,7 @@ internal sealed partial class Store
     {
         lock(gate){
             if(!Util.IsId(cmd.Nonce))throw new DeskError("요청 번호를 확인해 주세요.");
-            if(cmd.Op=="lookupCounter")return LookupCounter(cmd.Nonce);
+            if(cmd.Op=="lookupCounter")return LookupCounter(cmd.Nonce,cmd.RestoreTag);
             using(var q=db.CreateCommand()){
                 q.CommandText="SELECT ref FROM processed WHERE nonce=$key";q.Parameters.AddWithValue("$key",cmd.Nonce);
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
