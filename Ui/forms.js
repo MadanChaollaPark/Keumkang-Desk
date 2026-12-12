@@ -1,0 +1,212 @@
+'use strict';
+let returnFocus,editor=null;
+const formTypes={member:'신도',spirit:'영가',request:'기도 · 행사 접수',event:'행사',ledger:'거래',plan:'일정',office:'사찰 정보'};
+const kinds=['기도','축원','연등','인등','영가','천도재','불사','행사','회비','기타'];
+const incomes=['시주','불전','동참금','기도','축원','연등','인등','영가','불사','회비','기타 수입'];
+const expenses=['공양비','소모품비','행사비','시설 관리','인건비','공과금','기타 지출'];
+const paymentWays=['현금','계좌이체','카드','기타'];
+const opts=(choices,current)=>choices.map(v=>{const [value,label]=Array.isArray(v)?v:[v,v];return `<option value="${esc(value)}" ${value===current?'selected':''}>${esc(label)}</option>`}).join('');
+function field(label,key,value='',type='text',cfg={}){
+ const attr=`name="${key}" id="field-${key}" ${cfg.required?'required':''} ${cfg.readonly?'readonly':''} ${cfg.attr||''}`;
+ const common=`placeholder="${esc(cfg.placeholder||'')}" maxlength="${cfg.limit||120}"`;
+ let input=`<input type="${type}" ${attr} ${common} value="${esc(value)}">`;
+ if(type==='area')input=`<textarea ${attr} rows="${cfg.lines||3}" ${common}>${esc(value)}</textarea>`;
+ if(type==='select')input=`<select ${attr}>${opts(cfg.list||[],value)}</select>`;
+ if(type==='money')input=`<div class="currency"><input type="number" min="${cfg.min??0}" step="1" max="${cfg.max??999999999999}" inputmode="numeric" ${attr} value="${esc(value)}"><span>원</span></div>`;
+ return `<label class="field ${cfg.wide?'wide':''}"><span>${label}${cfg.required?'<em>필수</em>':''}</span>${input}${cfg.hint?`<small>${esc(cfg.hint)}</small>`:''}</label>`
+}
+const select=(label,key,value,list,wide=false)=>field(label,key,value,'select',{list,wide});
+const noteField=r=>field('비고','note',r.note,'area',{limit:4000,wide:true,placeholder:'추가로 남길 내용'});
+function showLayer(title,body,footer='',cl='',formId=''){
+ if(!$('#layer').childElementCount)returnFocus=document.activeElement;
+ S.dirty=false;
+ $('#shell').inert=true;document.body.classList.add('overlay');
+ $('#layer').innerHTML=`<section class="modal ${cl}" role="dialog" aria-modal="true" aria-labelledby="window-title"><div class="modalHead"><h2 id="window-title">${esc(title)}</h2><div>${layoutButtons()}${tool('닫기','close','x')}</div></div><${formId?'form id="'+formId+'"':'div'} class="modalWrap" autocomplete="off"><div class="modalBody">${body}<div class="alert" role="alert" hidden></div></div><footer>${footer||btn('닫기','close')}</footer></${formId?'form':'div'}></section>`;
+ const target=$('#layer [autofocus],#layer input:not([type=hidden]):not([readonly]),#layer textarea')||$('#layer [data-fn=close]');target?.focus({preventScroll:true})
+}
+function closeLayer(force=false){
+ if(!$('#layer').childElementCount)return true;
+ if(!force&&S.dirty&&!confirm('저장하지 않은 입력 내용이 있습니다. 닫을까요?'))return false;
+ $('#layer').replaceChildren();document.body.classList.remove('overlay');$('#shell').inert=false;S.dirty=false;editor=null;
+ if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});return true
+}
+actions.close=()=>closeLayer();
+function submitButtons(text='저장',icon='check'){return btn('취소','close')+`<button class="btn primary" type="submit">${ico(icon)}${esc(text)}</button>`}
+function picker(label,key,kind,value,heads=false,exclude=''){
+ let current=find(value);
+ return `<div class="field wide lookup"><label for="pick-${key}">${label}</label><div class="picker">
+ <input type="hidden" name="${key}" value="${esc(value)}"><input type="text" id="pick-${key}" data-picker="${kind}" data-heads="${heads}" data-exclude="${exclude}" value="${current?esc(current.name+' · '+current.code):''}" placeholder="이름, 번호 또는 연락처로 찾아서 선택" autocomplete="off">
+ ${tool('선택 지우기','clearPicker','x',key)}</div><div class="matches" hidden></div></div>`
+}
+function pickerInput(input){
+ const box=input.closest('.lookup'),out=box.querySelector('.matches'),q=input.value.trim();
+ box.querySelector('input[type=hidden]').value='';
+ if(!q){out.hidden=true;return}
+ const list=matchPeople(input.dataset.picker,q,10,x=>x.id!==input.dataset.exclude && (input.dataset.heads!=='true'||!x.link));
+ out.innerHTML=list.map(r=>`<button type="button" data-fn="choose" data-arg="${r.id}"><b>${esc(r.name)}</b><span>${esc(r.dharma)} · ${esc(r.phone||r.code)} ${esc(r.address||'')}</span></button>`).join('')||'<p>일치하는 기록이 없습니다. 이름을 직접 입력할 수도 있습니다.</p>';out.hidden=false
+}
+actions.clearPicker=key=>{let input=$('#pick-'+key);input.value='';pickerInput(input);input.focus();S.dirty=true};
+actions.choose=(id,b)=>{
+ const box=b.closest('.lookup'),input=box.querySelector('[data-picker]'),r=find(id);
+ input.value=r.name+' · '+r.code;box.querySelector('input[type=hidden]').value=r.id;
+ box.querySelector('.matches').hidden=true;
+ if(r.kind==='member' && $('#field-guest'))$('#field-guest').value='';
+ if(r.kind==='spirit' && !$('#record [name=link]').value && find(r.link)){
+  const member=find(r.link);$('#record [name=link]').value=r.link;$('#pick-link').value=member.name+' · '+member.code
+ }
+ S.dirty=true
+};
+function selectEvent(id){
+ const e=find(id);if(!e)return;
+ const form=$('#record');for(const key of ['name','category','end','amount'])if(form.elements[key])form.elements[key].value=e[key]||'';
+ if(e.day>S.today)form.elements.day.value=e.day;
+ if(e.end && e.end<S.today)form.elements.day.value=e.day;
+}
+function ledgerCategories(flow){
+ if(editor?.kind!=='ledger' || editor.requestId)return;
+ $('#field-category').innerHTML=opts(flow==='out'?expenses:incomes,'')
+}
+function edit(kind,v={}){
+ if(!v)return;
+ const isNew=!v.id,req=kind==='request';
+ if(kind==='income'||kind==='expense'){v={flow:kind==='income'?'in':'out',...v};kind='ledger'}
+ const r={kind,...v};editor=r;
+ let title=formTypes[kind]+(kind==='office'||req&&isNew?'':isNew?' 등록':' 수정');
+ if(kind==='ledger')title=r.requestId?'미납금 입금':r.flow==='out'?'지출 입력':'수입 입력';
+ let html='',submit='저장';
+ const personLink=(caption='신청자')=>picker(caption+' 찾기','link','member',r.link)+field(caption+' 직접 입력','guest',r.guest,'text',{wide:true,placeholder:'등록된 신도가 아닐 때 이름 입력'});
+ if(kind==='member'||kind==='spirit'){
+  const spirit=kind==='spirit';
+  if(!spirit && r.link && !r.id)title='가족 등록';
+  html=field(spirit?'영가명':'이름','name',r.name,'text',{required:true})+field('불명','dharma',r.dharma);
+  if(!spirit)html+=field('휴대전화','phone',r.phone,'tel',{limit:40,placeholder:'010-0000-0000'})+field('집 전화','land',r.land,'tel',{limit:40});
+  html+=field(spirit?'기일':'생년월일','day',r.day,'text',{placeholder:'YYYY-MM-DD',limit:10,attr:'inputmode="numeric"'})+
+       select('달력 구분','calendar',r.calendar||'양력',['양력','음력','윤달','미확인']);
+  if(spirit)html+=field('본관','category',r.category)+field('위패 위치','place',r.place)+personLink('복위자')+field('복위자와의 관계','relation',r.relation,'text',{wide:true});
+  else html+=select('성별','category',r.category||'',[['','미입력'],'여','남'])+
+    field('우편번호','zip',r.zip,'text',{limit:15})+field('주소','address',r.address,'text',{limit:400,wide:true})+
+    picker('가족으로 연결할 대주 (선택)','link','member',r.link,true,r.id||'')+
+    field('대주와의 관계','relation',r.relation,'text',{wide:true,placeholder:'대주를 선택한 경우 배우자, 자녀 등 입력'});
+  html+=noteField(r)
+ }
+ if(req||kind==='event'){
+  if(req)html+=personLink()+
+   `<label class="field wide"><span>등록된 행사 선택</span><select name="eventId" id="eventInput">${opts([['','별도 접수 · 직접 입력'],...rows('event').map(e=>[e.id,e.name+' · '+e.day])],r.eventId)}</select></label>`;
+  html+=field(req?'접수 내용':'행사명','name',r.name,'text',{required:true,placeholder:'예: 백일기도'})+
+   select('구분','category',r.category||'기도',kinds)+
+   field(req?'접수일':'시작일','day',r.day||S.today,'date',{required:true})+field('종료일','end',r.end,'date')+
+   field(req?'동참금':'기준 금액','amount',r.amount??0,'money',{required:true})+
+   field(req?'등번호 / 위패 번호':'장소','place',r.place);
+  if(req && isNew)html+=field('지금 받은 금액','paid',0,'money',{required:true,hint:'나머지는 미납으로 관리됩니다.'})+select('입금 수단','method','현금',paymentWays);
+  if(req)html+=picker('관련 영가 (선택)','spiritId','spirit',r.spiritId)+field('축원 내용','intention',r.intention,'area',{wide:true,limit:1200,placeholder:'축원문에 넣을 내용을 적어 주세요.'});
+  html+=noteField(r);submit=req&&isNew?'접수 저장':'저장'
+ }
+ if(kind==='ledger'){
+  const base=find(r.requestId);
+  if(base){
+   html=`<div class="note wide">${esc(person(base))} · ${esc(base.name)}<br>남은 금액 <b>${won(balance(base))}</b></div>`;submit='입금 저장'
+  }else html=select('입출금','flow',r.flow||'in',[['in','수입'],['out','지출']])+select('계정과목','category',r.category||'',r.flow==='out'?expenses:incomes)+
+     field('거래 내용','name',r.name,'text',{required:true,wide:true,placeholder:'예: 대웅전 시주'})+personLink('신도 / 거래처');
+  html+=field('금액','amount',r.amount,'money',{required:true,min:1,max:base?balance(base):undefined})+field('거래일','day',S.today,'date',{required:true})+
+   select('입금 수단','method',r.method||'현금',paymentWays,true)+noteField(r)
+ }
+ if(kind==='plan')html=field('일정명','name',r.name,'text',{required:true,wide:true})+field('날짜','day',r.day||(S.page==='plan'?S.picked:S.today),'date',{required:true})+
+   field('시간','time',r.time,'time')+field('장소','place',r.place,'text',{wide:true})+noteField(r);
+ if(kind==='office')html=field('사찰명','name',r.name,'text',{required:true,wide:true})+field('전화번호','phone',r.phone,'tel',{wide:true})+field('주소','address',r.address,'text',{wide:true,limit:400})+
+  '<p class="wide hint">사찰 정보는 인쇄물에 사용됩니다.</p>';
+ showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
+ const form=$('#record');let requestNonce=nonce();
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
+  try{
+    const fields=Object.fromEntries(new FormData(form));
+    for(const t of form.querySelectorAll('[data-picker]')){
+      const target=t.closest('.lookup').querySelector('[type=hidden]');
+      if(!target.value && t.value.trim()){
+        if(!(target.name==='link' && fields.guest))throw Error('검색한 항목을 목록에서 선택하세요. 미등록 신도라면 검색어를 지우고 직접 입력해 주세요.')
+      }
+    }
+    const paid=Number(fields.paid||0);delete fields.paid;
+    if('amount' in fields)fields.amount=Number(fields.amount);
+    if(fields.day&&/^\d{8}$/.test(fields.day))fields.day=fields.day.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
+    if(fields.link&&fields.guest)throw Error('신도 선택과 이름 직접 입력 중 한 가지를 사용하세요.');
+    if(kind==='member' && !fields.link)fields.relation='대주';
+    const row={...r,...fields};
+    if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
+    const result=await api('save',{op:'save',row,nonce:requestNonce,paid,method:fields.method,day:S.today});
+    closeLayer(true);await sync(true);draw();toast('저장했습니다. '+result.code);
+    if(kind!=='office')details(result.id)
+  }catch(e){problem(e)}finally{submit.disabled=false}
+ })
+}
+function voidForm(r){
+ if(!r)return;
+ showLayer('내역 취소',`<p class="note warn">${esc(r.name)} · ${esc(r.code)}<br>취소 후 목록과 합계에서 제외됩니다. 취소 이력은 보관합니다.</p>${field('취소 사유','reason','','area',{required:true,limit:300})}`,submitButtons('취소 처리','trash'),'narrow','voidform');
+ $('#voidform').onsubmit=async e=>{
+  e.preventDefault();const el=e.currentTarget;const submit=el.querySelector('[type=submit]');submit.disabled=true;
+  try{await api('save',{op:'void',row:r,reason:el.elements.reason.value,nonce:nonce()});closeLayer(true);await sync(true);draw();toast('취소 처리했습니다.')}
+  catch(err){problem(err)}finally{submit.disabled=false}
+ }
+}
+function details(id){
+ const r=find(id);if(!r)return toast('다른 PC에서 변경된 항목입니다.',true);
+ let items=[],extra='',commands=[],right=[],links='';
+ const heading=(r.kind==='request'?'접수':labels[r.kind])+' 상세';
+ const named=(k,v)=>{if(v)items.push([k,v])};
+ const relate=(label,group)=>{
+   if(!group.length)return;
+   links+=`<h3 class="relTitle">${label} · ${group.length}</h3><div class="relList">${group.slice(0,40).map(x=>`<button type="button" data-fn="detail" data-arg="${x.id}"><b>${esc(x.kind==='request'&&r.kind==='event'?person(x):x.name)}</b><span>${esc([x.relation,x.day,x.amount?won(x.amount):'',x.kind==='request'?'미납 '+won(balance(x)):''].filter(Boolean).join(' · '))}</span>${ico('right',15)}</button>`).join('')}</div>`;
+ };
+ if(r.kind==='member'||r.kind==='spirit'){
+   named('불명',r.dharma);
+   if(r.kind==='member'){
+    named('휴대전화',r.phone);named('집 전화',r.land);named('성별',r.category);named('주소',[r.zip,r.address].filter(Boolean).join(' '));
+    named('생년월일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);
+    named('가족 관계',r.link?person(r)+' · '+(r.relation||'가족'):'대주');
+    if(!r.link)commands.push(btn('가족 추가','family','addUser','',r.id));else relate('대주',[find(r.link)].filter(Boolean));
+    commands.push(btn('영가 추가','spiritFor','lotus','',id),btn('시주','donate','wallet','',id));
+    relate('가족',rows('member').filter(x=>x.link===(r.link||id)&&x.id!==id));
+    relate('영가',rows('spirit').filter(x=>x.link===id));
+    relate('기도 · 행사',rows('request').filter(x=>x.link===id));relate('시주 · 회계',rows('ledger').filter(x=>x.link===id));relate('이전 자료',rows('history').filter(x=>x.link===id));
+   }else{
+    named('복위자',person(r));named('복위자와의 관계',r.relation);named('본관',r.category);named('기일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);named('위패 위치',r.place);
+    relate('관련 접수',rows('request').filter(x=>x.spiritId===id))
+   }
+   right.push(btn('기도 접수','requestFor','plus','primary',id))
+ }else{
+   named('날짜',r.day);named('종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
+   if(r.kind==='request'){
+    named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named('미납액',won(balance(r)));named('축원 내용',r.intention);
+    if(balance(r))right.push(btn('입금','pay','coins','primary',id));
+    relate('입금 내역',rows('ledger').filter(x=>x.requestId===id))
+   }
+   if(r.kind==='ledger'){
+    named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
+    if(r.requestId)relate('접수 내역',[find(r.requestId)].filter(Boolean))
+   }
+   if(r.kind==='history')named('이전 신도',person(r));
+   if(r.kind==='event'){
+    named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,balance)));
+    relate('접수 내역',entries);right.push(btn('행사 접수','eventRequest','plus','primary',id))
+   }
+   if(r.state)commands.push(btn(r.state==='done'?'진행으로 변경':'완료 처리','complete','check','',id));
+ }
+ if(r.external && r.external.startsWith('sindo:'))named('이전 신도번호',r.external.slice(6));
+ named('비고',r.note);named('최종 변경',[r.updated,r.author].join(' · '));
+ if(r.link&&r.kind!=='member'&&find(r.link))relate('연결 신도',[find(r.link)]);
+ if(['spirit','member','request','ledger','event'].includes(r.kind))commands.push(btn(r.kind==='spirit'?'위패 인쇄':r.kind==='request'?'축원문':'인쇄','print','print','',id));
+ if(!['ledger','history'].includes(r.kind))right.unshift(btn('수정','edit','edit','',id));
+ if(r.kind!=='history' && (r.kind!=='ledger'||S.status.admin))right.unshift(btn('내역 취소','void','','dangerText',id));
+ const content=`<div class="summary"><div><small>${esc(r.code)}</small><h2>${esc(r.name)}</h2></div><div>${r.kind==='request'?paymentStatus(r):''}${r.state?stateBadge(r):''}</div></div><dl class="fields">${items.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${commands.length?`<div class="inlineActs">${commands.join('')}</div>`:''}${links}${extra}`;
+ showLayer(heading,content,btn('닫기','close')+'<span class="grow"></span>'+right.join(''),'profileModal')
+}
+Object.assign(actions,{
+ detail:details,
+ edit:id=>edit(find(id).kind,find(id)),
+ family:id=>edit('member',{link:id,address:find(id)?.address,zip:find(id)?.zip,land:find(id)?.land}),
+ spiritFor:id=>edit('spirit',{link:id}),
+ donate:id=>edit('ledger',{flow:'in',link:id,category:'시주',name:'시주'}),
+ requestFor:id=>{const x=find(id);edit('request',x.kind==='spirit'?{link:x.link,guest:x.guest,spiritId:id,category:'영가'}:{link:id})},
+ eventRequest:id=>{let v=find(id);edit('request',{eventId:id,category:v.category,name:v.name,amount:v.amount,day:S.today,end:v.end>=S.today?v.end:''})}
+})

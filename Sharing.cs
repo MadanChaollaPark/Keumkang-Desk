@@ -1,0 +1,195 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+
+namespace KeumkangDesk;
+internal sealed record NetAction(string Op,string? Address=null,string? Name=null,string? Data=null,string? Id=null);
+internal sealed record Peer(string Id,string Name,string Hash,string Date);
+internal sealed record Ticket(string Address,string Thumbprint,string Secret);
+internal sealed record Invite(string Name,DateTime Expires);
+internal sealed record Access(string Name,string Token);
+internal sealed record Paired(string Name,string Address,string Thumbprint,string Token);
+internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client);
+
+// The browser only talks to its local process. A paired Windows client forwards two
+// routes over certificate-pinned TLS. A one-time invitation is never a permanent session.
+internal sealed class Sharing
+{
+    readonly object gate=new();
+    readonly bool test;
+    readonly string folder;
+    const int LanPort=47831;
+    readonly int port;
+    WebApplication? host;
+    NetData config;
+    HttpClient? client;
+    string? issue;
+    string? fingerprint;
+    readonly Dictionary<string,Invite> invites=new();
+    public Sharing(string folder,bool loopback)
+    {
+        this.folder=folder;test=loopback;port=test?48571:LanPort;
+        config=File.Exists(Path.Combine(folder,"network.dat"))?
+            JsonSerializer.Deserialize<NetData>(ReadFile("network.dat"),Util.Json)??throw new DeskError("PC 연결 정보를 읽지 못했습니다."):new(null,[],null);
+        if(config.Client!=null)client=CreateClient(config.Client.Address,config.Client.Thumbprint,config.Client.Token);
+    }
+    public bool IsClient {get{lock(gate)return config.Client!=null;}}
+    public bool IsHosting {get{lock(gate)return host!=null;}}
+    public string Operator {get{lock(gate)return config.Client?.Name??"주 PC";}}
+    void WriteFile(string name,byte[] data){
+        string path=Path.Combine(folder,name),tmp=path+"."+Util.Id();
+        File.WriteAllBytes(tmp,ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));
+        File.Move(tmp,path,true);
+    }
+    byte[] ReadFile(string name)=>ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(folder,name)),null,DataProtectionScope.CurrentUser);
+    void Change(NetData c){
+        WriteFile("network.dat",JsonSerializer.SerializeToUtf8Bytes(c,Util.Json));
+        config=c;
+    }
+    bool IsPrivate(IPAddress ip){
+        if(test)return ip.Equals(IPAddress.Loopback);
+        var b=ip.GetAddressBytes();
+        return b.Length==4 && (b[0]==10 || b[0]==192 && b[1]==168 || b[0]==172 && b[1]>=16 && b[1]<=31);
+    }
+    string[] Addresses()=>test?["127.0.0.1"]:NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
+        .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(a=>a.Address).Where(IsPrivate).Select(x=>x.ToString()).Distinct().ToArray();
+    public object Info(){
+        lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
+            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date}).ToArray(),addresses=Addresses(),issue,port};
+    }
+    X509Certificate2 Certificate(string address){
+        var file=Path.Combine(folder,"identity.dat");
+        if(File.Exists(file)){
+            var previous=X509CertificateLoader.LoadPkcs12(ReadFile("identity.dat"),null,X509KeyStorageFlags.Exportable);
+            if(previous.NotAfter>DateTime.Now.AddDays(1))return previous;
+            previous.Dispose();
+        }
+        using var key=RSA.Create(3072);
+        var req=new CertificateRequest("CN=KeumkangDesk",key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+        var san=new SubjectAlternativeNameBuilder();
+        san.AddIpAddress(IPAddress.Parse(address));req.CertificateExtensions.Add(san.Build());
+        req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
+        req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection{new("1.3.6.1.5.5.7.3.1")},true));
+        using var cert=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-10),DateTimeOffset.UtcNow.AddYears(3));
+        var pfx=cert.Export(X509ContentType.Pfx);
+        WriteFile("identity.dat",pfx);
+        return X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.Exportable);
+    }
+    public async Task AutoStart(RequestDelegate handler){
+        if(config.Address==null || IsClient)return;
+        try{await Start(config.Address,handler);}
+        catch{issue="공유를 시작하지 못했습니다. 주소와 방화벽을 확인하고 공유를 다시 켜 주세요.";}
+    }
+    async Task Start(string address,RequestDelegate handler){
+        if(!Addresses().Contains(address))throw new DeskError("이 PC에 연결된 사설 네트워크 주소를 선택해 주세요.");
+        var cert=Certificate(address);
+        var app=DeskServer.Create(o=>{
+            o.Limits.MaxRequestBodySize=256000;
+            o.Limits.MaxConcurrentConnections=80;
+            o.Listen(IPAddress.Parse(address),port,listen=>listen.UseHttps(cert));
+        });
+        app.Run(handler);
+        try{
+            await app.StartAsync();
+            lock(gate){
+                Change(config with {Address=address});
+                host=app;fingerprint=cert.GetCertHashString(HashAlgorithmName.SHA256);issue=null;
+            }
+        }catch{
+            await app.DisposeAsync();cert.Dispose();
+            throw new DeskError("공유를 시작하지 못했습니다. 주소나 포트가 사용 중인지 확인하세요.");
+        }
+    }
+    public async Task Close(){
+        WebApplication? old;
+        lock(gate){old=host;host=null;invites.Clear();client?.Dispose();client=null;}
+        if(old!=null){await old.StopAsync(TimeSpan.FromSeconds(5));await old.DisposeAsync();}
+    }
+    public async Task<object> Manage(NetAction a,RequestDelegate handler){
+        switch(a.Op){
+            case "start":
+                if(IsClient||IsHosting)throw new DeskError("이미 공유 또는 연결이 설정되어 있습니다.");
+                await Start(a.Address??"",handler);break;
+            case "stop":
+                if(IsClient)throw new DeskError("주 PC에서만 가능합니다.");
+                lock(gate)Change(config with {Address=null});
+                await Close();issue=null;break;
+            case "invite":
+                lock(gate){
+                    if(host==null)throw new DeskError("먼저 주 PC에서 공유를 켜 주세요.");
+                    var name=Util.Clean(a.Name,30)??throw new DeskError("직원 또는 창구 이름을 입력해 주세요.");
+                    foreach(var k in invites.Where(i=>i.Value.Expires<DateTime.UtcNow || i.Value.Name==name).Select(i=>i.Key).ToArray())invites.Remove(k);
+                    if(config.Peers.Any(x=>x.Name==name))throw new DeskError("이미 등록된 이름입니다.");
+                    if(config.Peers.Length+invites.Count>=50)throw new DeskError("먼저 사용하지 않는 연결을 정리하세요.");
+                    var token=Util.Secret();
+                    invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15));
+                    return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token),Util.Json)};
+                }
+            case "revoke":
+                lock(gate){Change(config with{Peers=config.Peers.Where(p=>p.Id!=a.Id).ToArray()});}break;
+            case "connect":
+                if(IsHosting || IsClient || config.Address!=null)throw new DeskError("기존 공유 또는 연결을 먼저 중지해 주세요.");
+                var ticket=JsonSerializer.Deserialize<Ticket>(a.Data??"",Util.Json);
+                if(ticket==null || !IPAddress.TryParse(ticket.Address,out var ip) || ip.ToString()!=ticket.Address || !IsPrivate(ip) ||
+                    ticket.Secret?.Length!=64 || ticket.Thumbprint?.Length!=64 || !ticket.Secret.All(char.IsAsciiHexDigit) || !ticket.Thumbprint.All(char.IsAsciiHexDigit))
+                    throw new DeskError("올바른 초대 파일을 선택해 주세요.");
+                using(var enroll=CreateClient(ticket.Address,ticket.Thumbprint,ticket.Secret)){
+                    var result=await enroll.PostAsync("/api/enroll",null);
+                    if(!result.IsSuccessStatusCode)throw new DeskError("이미 사용했거나 만료된 초대입니다. 새 파일을 받아 주세요.");
+                    var access=await result.Content.ReadFromJsonAsync<Access>(Util.Json)??throw new DeskError("PC 등록 실패");
+                    lock(gate){
+                        Change(config with{Client=new(access.Name,ticket.Address,ticket.Thumbprint,access.Token)});
+                        client=CreateClient(ticket.Address,ticket.Thumbprint,access.Token);
+                    }
+                }
+                break;
+            case "disconnect":
+                if(!IsClient)throw new DeskError("현재 주 PC에 연결되어 있지 않습니다.");
+                lock(gate){Change(config with{Client=null});client?.Dispose();client=null;}break;
+            default:throw new DeskError("지원하지 않는 네트워크 작업입니다.");
+        }
+        return Info();
+    }
+    public Access Enroll(string auth){
+        lock(gate){
+            if(!auth.StartsWith("Bearer ",StringComparison.Ordinal) || !invites.Remove(Util.Dig(auth[7..]),out var invite) || invite.Expires<=DateTime.UtcNow)
+                throw new DeskError("유효한 초대가 필요합니다.",403);
+            string token=Util.Secret();
+            Change(config with{Peers=[..config.Peers,new Peer(Util.Id(),invite.Name,Util.Dig(token),Util.Stamp())]});
+            return new(invite.Name,token);
+        }
+    }
+    public string? Authorize(string auth){
+        if(!auth.StartsWith("Bearer ",StringComparison.Ordinal)||auth.Length!=71)return null;
+        var h=Util.Dig(auth[7..]);lock(gate)return config.Peers.FirstOrDefault(p=>Util.Eq(p.Hash,h))?.Name;
+    }
+    HttpClient CreateClient(string address,string hash,string token){
+        var options=new HttpClientHandler {
+            UseProxy=false,AllowAutoRedirect=false,UseCookies=false,
+            ServerCertificateCustomValidationCallback=(_,cert,_,_)=>cert!=null && cert.NotBefore<=DateTime.Now && cert.NotAfter>=DateTime.Now &&
+                Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),hash)
+        };
+        var http=new HttpClient(options){BaseAddress=new Uri($"https://{address}:{port}/"),Timeout=TimeSpan.FromSeconds(30)};
+        http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token);
+        return http;
+    }
+    public async Task<IResult> Forward(HttpContext ctx){
+        var r=ctx.Request;
+        if(!((r.Path=="/api/state"&&r.Method=="GET")||(r.Path=="/api/save"&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
+        HttpClient proxy;
+        lock(gate)proxy=client??throw new DeskError("연결이 중단되었습니다.",409);
+        using var request=new HttpRequestMessage(new HttpMethod(r.Method),r.Path.Value+r.QueryString.Value);
+        if(r.Method=="POST"){
+            if(!r.HasJsonContentType() || r.ContentLength is null or >256000)throw new DeskError("요청을 확인해 주세요.");
+            var buffer=new MemoryStream();await r.Body.CopyToAsync(buffer,ctx.RequestAborted);
+            request.Content=new ByteArrayContent(buffer.ToArray());request.Content.Headers.ContentType=new MediaTypeHeaderValue("application/json");
+            request.Headers.TryAddWithoutValidation("X-Desk-Instance",r.Headers["X-Desk-Instance"].ToString());
+        }
+        using var res=await proxy.SendAsync(request,ctx.RequestAborted);
+        ctx.Response.StatusCode=(int)res.StatusCode;
+        return Results.Bytes(await res.Content.ReadAsByteArrayAsync(ctx.RequestAborted),"application/json");
+    }
+}

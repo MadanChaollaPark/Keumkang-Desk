@@ -1,0 +1,286 @@
+using Microsoft.Data.Sqlite;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace KeumkangDesk;
+
+internal sealed class Store : IDisposable
+{
+    readonly object gate=new();
+    readonly SqliteConnection db;
+    readonly Dictionary<string,Row> rows=new();
+    readonly Dictionary<string,int> counters=new();
+    long version;
+    string instance;
+    public string Folder {get;}
+    internal static readonly Dictionary<string,string> Prefixes = new(){
+        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V"
+    };
+    public Store(string folder)
+    {
+        Folder=folder;
+        Directory.CreateDirectory(folder);
+        var path=Path.Combine(folder,"desk.sqlite3");
+        db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Pooling=false,DefaultTimeout=12}.ToString());
+        db.Open();
+        using var init=db.CreateCommand();
+        init.CommandText="""
+            PRAGMA journal_mode=WAL;
+            PRAGMA synchronous=FULL;
+            PRAGMA trusted_schema=OFF;
+            PRAGMA foreign_keys=ON;
+            CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK(id=1), instance TEXT NOT NULL, format INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS item(id TEXT PRIMARY KEY, rev INTEGER NOT NULL UNIQUE, body TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS audit(rev INTEGER PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS imports(digest TEXT PRIMARY KEY);
+            INSERT OR IGNORE INTO meta VALUES (1,lower(hex(randomblob(16))),1);
+            """;
+        init.ExecuteNonQuery();
+        using var check=db.CreateCommand();
+        check.CommandText="PRAGMA quick_check;";
+        if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
+        check.CommandText="SELECT instance FROM meta WHERE format=1";
+        instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
+        check.CommandText="SELECT body FROM item";
+        using var read=check.ExecuteReader();
+        while(read.Read())AddToCache(JsonSerializer.Deserialize<Row>(read.GetString(0),Util.Json)!);
+    }
+    void AddToCache(Row row)
+    {
+        rows[row.Id]=row;
+        version=Math.Max(version,row.Rev);
+        if(row.Code?.Length>1 && int.TryParse(row.Code.AsSpan(1),out var no))counters[row.Kind]=Math.Max(no,counters.GetValueOrDefault(row.Kind));
+    }
+    public bool Empty {get{lock(gate)return rows.Count==0;}}
+    public string Instance=>instance;
+    public object State(long since, string? from)
+    {
+        lock(gate){
+            var reset=from!=instance || since<0 || since>version;
+            var data=reset ? rows.Values.Where(x=>!x.Deleted) : rows.Values.Where(x=>x.Rev>since);
+            return new {instance,version,reset,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
+        }
+    }
+    public Change[] History(int take=250)
+    {
+        lock(gate){
+            using var c=db.CreateCommand();
+            c.CommandText="SELECT data FROM audit ORDER BY rev DESC LIMIT $take";
+            c.Parameters.AddWithValue("$take",take);
+            var list=new List<Change>();
+            using var read=c.ExecuteReader();
+            while(read.Read()){
+                var change=JsonSerializer.Deserialize<Change>(read.GetString(0),Util.Json)!;
+                list.Add(take<0?change:change with {Before=null});
+            }
+            return list.ToArray();
+        }
+    }
+    internal Row? Find(string? id)=>id!=null && rows.TryGetValue(id,out var v)&& !v.Deleted?v:null;
+    internal long Paid(string id)=>rows.Values.Where(p=>p.Kind=="ledger" && p.RequestId==id && !p.Deleted).Sum(x=>x.Amount);
+    void CheckReferences(Row r)
+    {
+        if(r.Link!=null && (Find(r.Link)?.Kind!="member" || r.Id==r.Link))throw new DeskError("선택한 신도를 다시 확인해 주세요.");
+        if(r.Kind=="member" && r.Link!=null){
+            if(Find(r.Link)!.Link!=null)throw new DeskError("가족은 대주에게 연결해 주세요.");
+            if(rows.Values.Any(x=>x.Kind=="member" && !x.Deleted && x.Link==r.Id))throw new DeskError("가족이 연결된 대주는 다른 가족으로 이동할 수 없습니다.");
+        }
+        if(r.EventId!=null && Find(r.EventId)?.Kind!="event")throw new DeskError("행사를 다시 선택해 주세요.");
+        if(r.SpiritId!=null && Find(r.SpiritId)?.Kind!="spirit")throw new DeskError("영가를 다시 선택해 주세요.");
+        if(r.Kind=="request"){
+            if(Paid(r.Id)>r.Amount)throw new DeskError("이미 받은 금액보다 작습니다. 먼저 입금 내역을 정정해 주세요.");
+            if(r.Place!=null && r.EventId!=null && rows.Values.Any(x=>!x.Deleted&&x.Id!=r.Id&&x.EventId==r.EventId&&x.Place==r.Place))
+                throw new DeskError("같은 행사의 등번호 또는 위패 번호가 이미 사용 중입니다.");
+        }
+        if(r.Kind=="ledger" && r.RequestId!=null){
+            var req=Find(r.RequestId);
+            if(req?.Kind!="request" || r.Flow!="in")throw new DeskError("유효한 접수 내역이 없습니다.");
+            if(Paid(req.Id)+r.Amount>req.Amount)throw new DeskError("미납액을 초과했습니다. 최신 내역을 다시 확인해 주세요.",409);
+            r.Link=req.Link;r.Guest=req.Guest;r.Name=req.Name;r.Category=req.Category??"동참금";
+        }
+        if(r.Kind=="office" && rows.Values.Any(x=>x.Kind=="office" && x.Id!=r.Id && !x.Deleted))throw new DeskError("사찰 설정이 이미 존재합니다. 새로 고침해 주세요.",409);
+    }
+    public object Save(Entry input,string actor,bool admin)
+    {
+        lock(gate){
+            if(!Util.IsId(input.Nonce))throw new DeskError("요청 번호 오류입니다.");
+            using(var q=db.CreateCommand()){
+                q.CommandText="SELECT ref FROM processed WHERE nonce=$nonce";
+                q.Parameters.AddWithValue("$nonce",input.Nonce!);
+                if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
+            }
+            var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
+            if(r.Kind is "history" || (!admin && r.Kind=="office"))throw new DeskError("변경할 수 없는 항목입니다.",403);
+            var old=Find(r.Id);
+            if(r.Id!="" && (old==null || r.Rev!=old.Rev || old.Kind!=r.Kind))throw new DeskError("다른 PC에서 변경한 내역입니다. 창을 닫고 새로 고침 후 다시 확인해 주세요.",409);
+            var list=new List<Row>();
+            if(input.Op=="void"){
+                if(old==null || old.Kind=="office")throw new DeskError("취소할 수 없습니다.");
+                if(old.Kind=="ledger" && !admin)throw new DeskError("회계 내역 취소는 주 PC에서만 가능합니다.",403);
+                if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id)))
+                    throw new DeskError("연결된 가족, 영가, 접수 또는 입금 내역이 있습니다. 연결 내역부터 확인해 주세요.");
+                var reason=Util.Clean(input.Reason,300)??throw new DeskError("취소 사유를 적어 주세요.");
+                list.Add(old with {Deleted=true,VoidReason=reason});
+            }
+            else if(input.Op=="save"){
+                if(r.Id=="" && r.Rev!=0)throw new DeskError("신규 항목을 확인해 주세요.");
+                if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
+                r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;
+                r.Deleted=false;r.VoidReason=null;
+                r.Normalize();
+                if(r.Kind=="ledger" && r.RequestId!=null && Find(r.RequestId)?.State=="done" && Paid(r.RequestId)>=Find(r.RequestId)!.Amount)
+                    throw new DeskError("이미 완납된 접수입니다.",409);
+                CheckReferences(r);
+                list.Add(r);
+                if(input.Paid!=0){
+                    if(old!=null || r.Kind!="request" || input.Paid<0 || input.Paid>r.Amount || !Util.Date(input.Day))
+                        throw new DeskError("입금액과 입금일을 확인해 주세요.");
+                    var payment=new Row{Kind="ledger",Id=Util.Id(),RequestId=r.Id,Link=r.Link,Guest=r.Guest,Name=r.Name,Amount=input.Paid,
+                        Day=input.Day,Category=r.Category??"동참금",Flow="in",Method=input.Method??"현금"};
+                    payment.Normalize();
+                    list.Add(payment);
+                }
+            }else throw new DeskError("처리 종류가 올바르지 않습니다.");
+            Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce);
+            return new {id=list[0].Id,code=list[0].Code,version};
+        }
+    }
+    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null)
+    {
+        var next=new Dictionary<string,int>(counters);
+        var v=version;
+        using var tx=db.BeginTransaction();
+        using var set=db.CreateCommand();set.Transaction=tx;
+        set.CommandText="INSERT INTO item(id, rev, body) VALUES($id,$rev,$body) ON CONFLICT(id) DO UPDATE SET rev=excluded.rev, body=excluded.body;";
+        set.Parameters.Add("$id",SqliteType.Text);set.Parameters.Add("$rev",SqliteType.Integer);set.Parameters.Add("$body",SqliteType.Text);
+        using var log=db.CreateCommand();log.Transaction=tx;
+        log.CommandText="INSERT INTO audit(rev,data) VALUES($rev,$body)";
+        log.Parameters.Add("$rev",SqliteType.Integer);log.Parameters.Add("$body",SqliteType.Text);
+        string stamp=Util.Stamp();
+        foreach(var r in list){
+            if(r.Code==null){
+                var n=next.GetValueOrDefault(r.Kind)+1;
+                next[r.Kind]=n;
+                r.Code=Prefixes[r.Kind]+n.ToString("D6",CultureInfo.InvariantCulture);
+            }
+            r.Created??=stamp;r.Updated=stamp;r.Author=actor;r.Rev=++v;
+            var old=Find(r.Id);
+            var c=new Change(v,stamp,actor,action,r.Kind,r.Id,r.Code,r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
+            set.Parameters["$id"].Value=r.Id;set.Parameters["$rev"].Value=v;set.Parameters["$body"].Value=JsonSerializer.Serialize(r,Util.Json);
+            set.ExecuteNonQuery();
+            log.Parameters["$rev"].Value=v; log.Parameters["$body"].Value=JsonSerializer.Serialize(c,Util.Json);log.ExecuteNonQuery();
+        }
+        if(nonce!=null){
+            using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO processed VALUES($n,$ref)";
+            c.Parameters.AddWithValue("$n",nonce);c.Parameters.AddWithValue("$ref",list[0].Id);c.ExecuteNonQuery();
+        }
+        if(digest!=null){
+            using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO imports VALUES($d)";
+            c.Parameters.AddWithValue("$d",digest);c.ExecuteNonQuery();
+        }
+        tx.Commit();
+        foreach(var r in list)AddToCache(r);
+    }
+    public object Import(ImportPlan plan,string actor,bool confirm,long expected)
+    {
+        lock(gate){
+            using var q=db.CreateCommand();q.CommandText="SELECT 1 FROM imports WHERE digest=$key";q.Parameters.AddWithValue("$key",plan.Fingerprint);
+            if(q.ExecuteScalar()!=null)throw new DeskError("이미 가져온 파일입니다. 중복 반영하지 않았습니다.");
+            var oldExt=rows.Values.Where(x=>x.External!=null).ToDictionary(x=>x.External!,x=>x.Id);
+            var byKey=new Dictionary<string,string>();
+            static string MemberKey(Row x)=> (x.Name??"").Trim()+"|"+new string((x.Phone??"").Where(char.IsDigit).ToArray());
+            foreach(var r in rows.Values)if(!r.Deleted && r.Kind=="member" && r.Phone!=null)byKey.TryAdd(MemberKey(r),r.Id);
+            var add=new List<Row>();var ids=new Dictionary<string,string>();
+            int skip=0;
+            foreach(var r in plan.Rows){
+                string? id=null;
+                if(r.External!=null)oldExt.TryGetValue(r.External,out id);
+                if(id==null && r.Kind=="member" && r.Phone!=null && r.External?.StartsWith("csv:")==true)byKey.TryGetValue(MemberKey(r),out id);
+                if(id!=null){ids[r.Id]=id;skip++;continue;}
+                r.Normalize();add.Add(r);
+                if(r.External!=null)oldExt[r.External]=r.Id;
+                if(r.Kind=="member" && r.Phone!=null)byKey.TryAdd(MemberKey(r),r.Id);
+            }
+            var currentMembers=new HashSet<string>(rows.Values.Where(x=>!x.Deleted && x.Kind=="member").Select(x=>x.Id));
+            foreach(var x in add)if(x.Kind=="member")currentMembers.Add(x.Id);
+            foreach(var x in add){
+                if(x.Link!=null && ids.TryGetValue(x.Link,out var alt))x.Link=alt;
+                if(x.Link!=null && (!currentMembers.Contains(x.Link) || x.Id==x.Link))throw new DeskError("연결된 신도가 삭제되었거나 중복되어 가져올 수 없습니다.");
+            }
+            var preview=new {plan.Format,plan.Fingerprint,plan.Counts,plan.Warnings,skip,total=add.Count,added=add.GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),version,
+                example=add.Take(8).Select(x=>new{x.Kind,x.Name,x.Dharma,x.Day,link=x.Link!=null}).ToArray()};
+            if(!confirm)return preview;
+            if(expected!=version)throw new DeskError("미리 보기 후 다른 변경이 생겼습니다. 다시 확인해 주세요.",409);
+            if(add.Count==0)throw new DeskError("가져올 새 자료가 없습니다.");
+            Commit(add,actor,"가져오기",digest:plan.Fingerprint);
+            return new {total=add.Count,version,skip};
+        }
+    }
+    public byte[] Backup(string password)
+    {
+        Bundle bundle;
+        lock(gate)bundle=new Bundle(1,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1));
+        return Vault.Pack(bundle,password);
+    }
+    public object Restore(byte[] data,string password,bool confirm)
+    {
+        Bundle b=Vault.Read(data,password);
+        if(b.Format!=1 || b.Rows==null || b.Audit==null || b.Rows.Length>500000 || b.Audit.LongLength!=b.Version ||
+            b.Rows.Any(x=>!Util.IsId(x.Id)||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version || x.Code==null) ||
+            b.Rows.Select(r=>r.Id).Distinct().Count()!=b.Rows.Length || b.Rows.Select(r=>r.Code).Distinct().Count()!=b.Rows.Length)
+            throw new DeskError("백업 자료 형식이 올바르지 않습니다.");
+        if(!confirm)return new {b.At,total=b.Rows.Length,counts=b.Rows.Where(x=>!x.Deleted).GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),empty=Empty};
+        lock(gate){
+            if(!Empty)throw new DeskError("이미 자료가 있는 장부에는 복원할 수 없습니다. 빈 장부를 사용해 주세요.",409);
+            using var tx=db.BeginTransaction();
+            using var c=db.CreateCommand();c.Transaction=tx;
+            c.CommandText="INSERT INTO item(id,rev,body) VALUES($id,$rev,$body)";
+            c.Parameters.Add("$id",SqliteType.Text);c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
+            foreach(var r in b.Rows){
+                c.Parameters["$id"].Value=r.Id;c.Parameters["$rev"].Value=r.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(r,Util.Json);c.ExecuteNonQuery();
+            }
+            c.Parameters.Clear();c.CommandText="INSERT INTO audit VALUES($rev,$body)";
+            c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
+            foreach(var a in b.Audit){c.Parameters["$rev"].Value=a.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(a,Util.Json);c.ExecuteNonQuery();}
+            tx.Commit();
+            foreach(var r in b.Rows)AddToCache(r);
+            return new {total=b.Rows.Length,version};
+        }
+    }
+    public void Dispose(){lock(gate)db.Dispose();}
+}
+internal static class Vault
+{
+    static readonly byte[] Magic="KGDESK01"u8.ToArray();
+    static byte[] MakeKey(string password,byte[] salt){
+        if(string.IsNullOrWhiteSpace(password) || password.Length<8 || password.Length>200)throw new DeskError("백업 비밀번호는 8자 이상 200자 이내로 입력해 주세요.");
+        return Rfc2898DeriveBytes.Pbkdf2(password,salt,600000,HashAlgorithmName.SHA256,32);
+    }
+    internal static byte[] Pack(Bundle b,string password)
+    {
+        var salt=RandomNumberGenerator.GetBytes(16);var nonce=RandomNumberGenerator.GetBytes(12);var key=MakeKey(password,salt);
+        try{
+            var body=JsonSerializer.SerializeToUtf8Bytes(b,Util.Json);
+            var result=new byte[52+body.Length];
+            Magic.CopyTo(result,0);salt.CopyTo(result,8);nonce.CopyTo(result,24);
+            using var enc=new AesGcm(key,16);
+            enc.Encrypt(nonce,body,result.AsSpan(52),result.AsSpan(36,16),Magic);
+            return result;
+        }finally{CryptographicOperations.ZeroMemory(key);}
+    }
+    internal static Bundle Read(byte[] data,string password)
+    {
+        if(data.Length<=52 || !data.AsSpan(0,8).SequenceEqual(Magic))throw new DeskError("금강 종무실의 .kdb 백업 파일을 선택해 주세요.");
+        var key=MakeKey(password,data[8..24]);
+        try{
+            var plain=new byte[data.Length-52];
+            using var dec=new AesGcm(key,16);
+            dec.Decrypt(data.AsSpan(24,12),data.AsSpan(52),data.AsSpan(36,16),plain,Magic);
+            return JsonSerializer.Deserialize<Bundle>(plain,Util.Json)??throw new DeskError("비어 있는 백업입니다.");
+        }catch(CryptographicException){throw new DeskError("비밀번호가 다르거나 파일이 손상되었습니다.");}
+        finally{CryptographicOperations.ZeroMemory(key);}
+    }
+}

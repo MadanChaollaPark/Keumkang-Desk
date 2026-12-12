@@ -1,0 +1,157 @@
+'use strict';
+actions.help=()=>showLayer('사용 안내',`
+ <p class="note">${S.status.demo?'연습 전용 화면입니다. 실제 개인정보를 입력하지 마세요.':'이 프로그램은 별도의 장부를 사용합니다. 기존 금강장사와 자동으로 동기화되지 않습니다.'}</p>
+ <div class="how"><h3>접수할 때</h3><ol>
+ <li><b>먼저 검색</b>　F2를 누르고 이름이나 전화번호를 적으세요. 같은 이름은 연락처와 신도번호로 구분합니다.</li>
+ <li><b>신규 등록</b>　찾는 분이 없으면 신도 등록을 누릅니다. 한 가족은 대주를 먼저 등록하고 상세 화면에서 가족 추가를 누르세요.</li>
+ <li><b>기도 접수</b>　신청자를 고른 뒤 접수 내용과 동참금, 지금 받은 금액을 구분해 입력합니다. 입금한 금액은 수입에 자동 반영됩니다.</li>
+ <li><b>추가 입금</b>　기도 · 행사 접수에서 미납 있음을 누른 후 해당 건의 입금을 선택하세요. 시주 · 회계에 다시 입력하지 마세요.</li>
+ <li><b>인쇄와 취소</b>　상세 화면에서 인쇄합니다. 거래를 잘못 기록했다면 주 PC에서 사유와 함께 취소 후 다시 입력하세요.</li></ol>
+ <h3>여러 대에서 사용할 때</h3>
+ <p>자료를 보관할 주 PC 한 대에서만 기존 장부를 가져오세요. 다른 PC는 PC 연결에서 초대 파일을 열어야 같은 장부를 봅니다. 공유 중에는 주 PC를 켜 두세요.</p>
+ <h3>하루를 마칠 때</h3><p>주 PC에서 오늘 입출금을 확인한 뒤 자료 관리 → 백업 저장을 선택합니다. 다운로드한 .kdb 파일과 비밀번호를 따로 보관하세요.</p>
+ <p>창을 닫아도 프로그램은 켜져 있습니다. Windows 알림 영역에서 연꽃 아이콘을 우클릭하면 종료할 수 있습니다.</p></div>`,
+ btn('닫기','close')+(!S.status.demo&&!S.status.sandbox?btn('연습 장부 열기','practice','book','primary'):''));
+actions.practice=async()=>{await api('practice',{});closeLayer(true);toast('별도의 연습 장부를 엽니다.')};
+function download(blob,name){
+ const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+const textFile=(text,name,type='text/plain')=>download(new Blob([text],{type:type+';charset=utf-8'}),name);
+const filename=label=>'금강종무실_'+label+'_'+S.today;
+function csvText(records){
+ return '\ufeff'+records.map(array=>array.map(v=>{
+  let s=String(v??'');if(typeof v==='string'&&/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
+  return '"'+s.replaceAll('"','""')+'"'
+ }).join(',')).join('\r\n')
+}
+function exportRows(){
+ const definitions={
+  member:[['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','관계','대주','생년월일','음양','성별','비고','이전번호'],r=>[r.code,r.name,r.dharma,r.phone,r.land,r.address,r.zip,r.relation,find(r.link)?.name,r.day,r.calendar,r.category,r.note,r.external]],
+  spirit:[['영가번호','영가명','불명','복위자','본관','관계','기일','음양','위패 위치','비고'],r=>[r.code,r.name,r.dharma,person(r),r.category,r.relation,r.day,r.calendar,r.place,r.note]],
+  request:[['접수번호','접수일','신청자','구분','내용','종료일','동참금','입금액','미납금','등번호','영가명','축원 내용','비고'],r=>[r.code,r.day,person(r),r.category,r.name,r.end,r.amount,paid(r),balance(r),r.place,find(r.spiritId)?.name,r.intention,r.note]],
+  event:[['행사번호','행사명','구분','시작일','종료일','장소','기준 금액','비고'],r=>[r.code,r.name,r.category,r.day,r.end,r.place,r.amount,r.note]],
+  ledger:[['거래번호','거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액','접수번호','비고','처리자'],r=>[r.code,r.day,r.flow==='in'?'수입':'지출',r.category,r.name,person(r),r.method,r.amount,find(r.requestId)?.code,r.note,r.author]],
+  history:[['날짜','분류','신도명','항목','기록'],r=>[r.day,r.category,person(r),r.name,r.note]]
+ };
+ const [heading,item]=definitions[S.page];return [heading,...filtered().map(item)]
+}
+actions.csv=()=>{if(S.status.admin)textFile(csvText(exportRows()),filename(labels[S.page])+'.csv','text/csv')};
+actions.template=()=>textFile(csvText([['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','생년월일','음양','성별','비고']]),'신도_가져오기_양식.csv','text/csv');
+function card(icon,title,body,actions){return `<div class="panel support"><span class="chip green">${ico(icon,22)}</span><h2>${title}</h2><p>${body}</p><div class="actions">${actions}</div></div>`}
+function dataView(){
+ const view=pageHeading('자료 관리','이 장부의 자료를 확인하고 별도 파일로 보관합니다.',S.status.admin?btn('사찰 정보','office','settings'):'');
+ if(!S.status.admin)return view+empty('자료 가져오기와 백업은 주 PC에서 진행하세요.','screen');
+ return view+stats([['신도',rows('member').length,'명','people','green'],['영가',rows('spirit').length,'위','lotus','blue'],['접수',rows('request').length,'건','checklist','sand'],['회계 기록',rows('ledger').length,'건','book','lilac']])+
+ `<div class="supportGrid">
+ ${card('upload','신도 자료 가져오기','금강장사 SQL 백업 또는 신도 엑셀·CSV 파일의 내용을 미리 확인합니다. 원본 파일은 변경하지 않습니다.',btn('파일 선택','import','upload','primary')+btn('CSV 양식','template','download'))}
+ ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',btn('백업 저장','backup','download','primary'))}
+ ${card('refresh','장부 복원','금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
+ ${card('clock','변경 이력','최근 등록, 수정 및 취소 내역과 작업한 PC를 확인합니다. 취소한 거래는 잔액에서 제외됩니다.',btn('이력 보기','audit','clock'))}
+ </div><p class="hint">${S.status.demo?'현재 연습 장부입니다. 실제 자료를 가져오지 마세요.':'저장 위치 · 이 PC의 사용자 폴더 안에 있는 KeumkangDesk 장부입니다. Windows 알림 영역의 연꽃 아이콘에서 자료 폴더를 열 수 있습니다.'}</p>`
+}
+function networkView(){
+ const net=S.status.network;
+ let s=pageHeading('PC 연결','한 대를 주 PC로 지정하면 다른 PC도 같은 장부에 접속할 수 있습니다.',btn('새로 고침','refresh','refresh'));
+ if(S.status.demo)return s+empty('연습 모드에서는 다른 PC에 연결하지 않습니다.','screen');
+ if(net.issue)s+=`<p class="note warn">${esc(net.issue)}${btn('공유 설정 해제','stopShare')}</p>`;
+ if(net.client)return s+`<div class="panel pad"><h2>${esc(S.status.operatorName)} · 연결된 PC</h2><p>주 PC 주소 ${esc(net.address)} · 이 PC는 주 PC의 장부를 사용합니다. 연결을 해제하면 이 컴퓨터의 별도 장부로 돌아갑니다.</p>${btn('연결 해제','disconnect','x','dangerText')}</div>`;
+ if(net.hosting)return s+`<div class="panel pad"><div class="heading"><div><h2>주 PC에서 장부 공유 중</h2><p>${esc(net.address)} · TCP ${net.port} · 등록된 PC ${net.peers.length}대</p></div><div class="actions">${btn('공유 중지','stopShare')}${btn('초대 파일 만들기','invite','plus','primary')}</div></div>
+ <p class="note">PC마다 별도의 초대 파일을 만들어 안전하게 전달하세요. 초대 파일은 15분 동안 한 번만 쓸 수 있습니다. 주 PC의 프로그램은 계속 실행해야 합니다.</p>
+ ${net.peers.length?`<table><thead><tr><th>PC 이름</th><th>등록 일시</th><th>관리</th></tr></thead><tbody>${net.peers.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.date)}</td><td>${btn('등록 취소','revoke','','mini',p.id)}</td></tr>`).join('')}</tbody></table>`:empty('아직 연결된 PC가 없습니다.','screen')}</div>`;
+ return s+`<div class="supportGrid">${card('db','이 PC를 주 PC로 사용','이 컴퓨터의 장부를 다른 직원과 공유합니다. 자료를 보관할 컴퓨터 한 대에서만 시작하세요.',btn('공유 시작','startShare','link','primary'))}
+ ${card('screen','다른 주 PC에 연결','주 PC가 만든 초대 파일을 여세요. 연결 중에는 주 PC의 자료만 보입니다. 각 PC의 별도 장부는 자동으로 합쳐지지 않습니다.',btn('초대 파일 열기','connect','upload'))}</div>
+ <div class="panel pad"><h2>여러 PC에서 사용하기</h2><ol><li>신뢰할 수 있는 사내 네트워크에서 주 PC 한 대만 공유를 켭니다.</li><li>주 PC에서 창구별로 초대 파일을 만들고 해당 직원에게만 전달합니다.</li><li>각 PC에서 프로그램을 실행하고 <b>PC 연결 → 초대 파일 열기</b>를 선택합니다.</li><li>연결 후에는 주 PC에서만 전체 백업과 회계 내역 취소가 가능합니다. 모든 등록 PC에서 개인정보와 거래 내역을 볼 수 있습니다.</li></ol><p class="hint">포트 ${net.port}를 인터넷에 공개하지 마세요. 공유를 중지하면 다른 PC는 이 장부에 접근할 수 없습니다.</p></div>`
+}
+function formLayer(title,body,button,action,cl='narrow'){
+ showLayer(title,body,submitButtons(button),cl,'utility');
+ $('#utility').onsubmit=async e=>{
+  e.preventDefault();const form=e.currentTarget,el=form.querySelector('[type=submit]');if(el.disabled)return;el.disabled=true;
+  try{await action(new FormData(form),form)}catch(err){problem(err)}finally{el.disabled=false}
+ }
+}
+const filePick=(label,ext)=>`<label class="field"><span>${label}</span><input type="file" accept="${ext}" name="file" required></label>`;
+const passwordField=(label,key)=>field(label,key,'','password',{required:true,limit:200,attr:'minlength="8" autocomplete="new-password"'});
+actions.backup=()=>formLayer('장부 백업',`<p class="note">비밀번호가 없으면 복원할 수 없습니다. 파일과 비밀번호를 따로 보관하세요.</p>${passwordField('백업 비밀번호 · 8자 이상','password')}${passwordField('비밀번호 확인','again')}`,'백업 내려받기',async d=>{
+ if(d.get('password')!==d.get('again'))throw Error('비밀번호가 일치하지 않습니다.');
+ const blob=await api('backup',{password:d.get('password')},true);
+ download(blob,filename('장부')+'.kdb');closeLayer(true);toast('다운로드 폴더에서 백업 파일을 확인해 주세요.')
+});
+function transfer(op){
+ const restoring=op==='restore';
+ if(S.status.demo&&!confirm('연습 장부입니다. 실제 개인정보를 가져오지 마세요. 연습을 계속할까요?'))return;
+ const desc=restoring?'빈 장부에만 복원할 수 있습니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 미리 보기에서 주요 항목과 건수를 확인하세요. 100MB 이하의 파일을 사용하세요.';
+ formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${filePick('파일 선택',restoring?'.kdb':'.sql,.csv,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):''}`,'미리 보기',async data=>{
+   const preview=await api(op,data),counts=preview.added||preview.counts||{};
+   const can=restoring?preview.empty:preview.total>0;
+   let html=`<p class="note">${esc(preview.format||preview.at)} · ${fmt(preview.total)}건 ${preview.skip?' · 중복 '+preview.skip+'건 제외':''}</p>
+    <dl class="fields">${Object.entries(counts).map(([k,v])=>`<div><dt>${esc(labels[k]||k)}</dt><dd>${fmt(v)}건</dd></div>`).join('')}</dl>
+    ${(preview.warnings||[]).map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
+    ${preview.example?.length?`<table><thead><tr><th>구분</th><th>이름 / 항목</th><th>불명</th><th>날짜</th></tr></thead><tbody>${preview.example.map(x=>`<tr>${cell(labels[x.kind])}${cell(x.name)}${cell(x.dharma)}${cell(x.day)}</tr>`).join('')}</tbody></table>`:''}`;
+   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'현재 장부에 자료가 있어 복원할 수 없습니다.':'추가할 새 자료가 없습니다.'}</p>`);return}
+   html+=`<label class="agree"><input type="checkbox" required>${restoring?'이 백업을 빈 장부에 복원합니다.':'현재 장부에 표시된 자료를 추가합니다. 원본과 건수를 확인했습니다.'}</label>`;
+   formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async()=>{
+    data.set('confirm','yes');data.set('fingerprint',preview.fingerprint||'');data.set('version',preview.version??0);
+    const result=await api(op,data);closeLayer(true);await sync(true);draw();toast(fmt(result.total)+'건을 반영했습니다.')
+   },'')
+ })
+}
+actions.import=()=>transfer('import');actions.restore=()=>transfer('restore');
+actions.audit=async()=>{
+ const log=await api('history');
+ showLayer('최근 변경 이력',log.length?`<p class="hint">최근 250건까지 표시합니다.</p><div class="scroll"><table><thead><tr><th>일시</th><th>PC</th><th>작업</th><th>번호</th><th>사유</th></tr></thead><tbody>${log.map(x=>`<tr>${cell(x.when)}${cell(x.who)}${cell(labels[x.kind]+' '+x.action)}${cell(x.code)}${cell(x.reason,'limit')}</tr>`).join('')}</tbody></table></div>`:empty('아직 변경 내역이 없습니다.'),'','broad')
+};
+async function changeNetwork(payload){
+ const data=await api('network',payload);closeLayer(true);
+ if(['connect','disconnect'].includes(payload.op)){location.reload();return}
+ S.status=await api('status');draw();return data
+}
+actions.startShare=()=>{
+ const net=S.status.network;
+ if(!net.addresses.length)throw Error('사용 가능한 사내 네트워크 주소가 없습니다.');
+ formLayer('주 PC 공유 시작',`<p class="note">선택한 네트워크의 ${net.port}번 포트에서 등록한 PC의 연결을 받습니다. Windows 방화벽은 자동 변경하지 않습니다.</p>${select('사내 네트워크 주소','address',net.addresses[0],net.addresses)}
+ <label class="agree"><input type="checkbox" required>신뢰하는 내부망이며 다른 PC의 장부 열람과 입력을 허용합니다.</label>`,'공유 시작',d=>changeNetwork({op:'start',address:d.get('address')}))
+};
+actions.invite=()=>formLayer('새 PC 초대',field('직원 또는 창구 이름','name','','text',{required:true,limit:30,placeholder:'예: 접수 2번 창구'})+'<p class="hint">초대 파일은 한 번만 사용할 수 있습니다. 등록 후에는 파일을 폐기하세요.</p>','초대 파일 저장',async d=>{
+ const data=await changeNetwork({op:'invite',name:d.get('name')});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
+});
+actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk)','.kdesk')+'<label class="agree"><input type="checkbox" required>주 PC에서 직접 전달받은 파일입니다. 이 PC의 장부는 따로 유지됩니다.</label>','연결',async d=>{
+ if(d.get('file').size>4096)throw Error('올바른 초대 파일을 선택하세요.');
+ await changeNetwork({op:'connect',data:await d.get('file').text()})
+});
+actions.revoke=id=>{if(confirm('이 PC의 등록을 취소할까요? 다시 연결하려면 새 초대 파일이 필요합니다.'))return changeNetwork({op:'revoke',id})};
+actions.stopShare=()=>{if(confirm('공유를 중지하면 다른 PC는 장부에 연결할 수 없습니다. 중지할까요?'))return changeNetwork({op:'stop'})};
+actions.disconnect=()=>{if(confirm('주 PC 연결을 해제하고 이 PC의 별도 장부로 돌아갈까요? 다시 연결하려면 주 PC에서 등록 취소 후 새 초대가 필요합니다.'))return changeNetwork({op:'disconnect'})};
+function paper(title,body,klass=''){
+ const org=office();
+ $('#paper').innerHTML=`<article class="${klass}">${S.status.demo?'<b>연습용 · 실제 증빙으로 사용할 수 없습니다.</b>':''}<h1>${esc(title)}</h1>${body}${klass==='tablet'?'':`<footer>${esc([org.name,org.address,org.phone].filter(Boolean).join('  ·  '))}</footer>`}</article>`;
+ document.body.classList.add('printing');window.print()
+}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');$('#paper').replaceChildren()});
+function gridPrint(headers,values){
+ return `<table><thead><tr>${headers.map(k=>'<th>'+esc(k)+'</th>').join('')}</tr></thead><tbody>${values.map(v=>'<tr>'+v.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')}</tbody></table>`
+}
+actions.printList=()=>{
+ const [cols,...lines]=exportRows();
+ if(!lines.length)throw Error('인쇄할 항목이 없습니다.');
+ if(lines.length>1000)throw Error('기간이나 검색 조건으로 인쇄 범위를 1,000건 이하로 줄여 주세요.');
+ const hide=['메모','비고','이전번호','우편번호','축원 내용','집전화','접수번호','영가명','성별','음양','처리자'];
+ const project=list=>list.filter((_,i)=>!hide.includes(cols[i])||S.page==='spirit'&&cols[i]==='영가명');
+ const totals=S.page==='ledger'?`<p>수입 ${won(sum(filtered().filter(r=>r.flow==='in')))} · 지출 ${won(sum(filtered().filter(r=>r.flow==='out')))}</p>`:'';
+ paper(listDefs[S.page][0],`<p>${esc([S.when,S.start,S.end].filter(Boolean).join(' ~ '))} · 총 ${lines.length}건</p>${totals}${gridPrint(project(cols),lines.map(project))}`,'listprint')
+};
+actions.print=id=>{
+ const r=find(id);
+ if(r.kind==='spirit')return paper('위패',`<div class="tabletborder"><div>${esc([r.category,r.name,'영가'].filter(Boolean).join(' '))}</div><small>복위 ${esc(person(r))}</small></div>`,'tablet');
+ if(r.kind==='request'){
+   const applicant=find(r.link),spirit=find(r.spiritId);
+   const family=applicant?rows('member').filter(p=>p.id===(applicant.link||applicant.id)||p.link===(applicant.link||applicant.id)).sort((a,b)=>Number(!!a.link)-Number(!!b.link)):[];
+   return paper('축원문',`<div class="prayer"><p>${esc(r.day)} ${esc(r.end?' ~ '+r.end:'')}</p><h2>${esc(r.name)}</h2><p>${esc(applicant?.address)}</p><h3>신청자　${esc(person(r))}</h3>
+   ${spirit?'<p>영가　'+esc(spirit.name)+'</p>':''}${family.map(p=>`<p>${esc([p.relation,p.name,p.dharma,p.calendar,p.day].filter(Boolean).join('　'))}</p>`).join('')}<div>${esc(r.intention)}</div></div>`)
+ }
+ if(r.kind==='ledger')return paper(r.flow==='in'?'입금 확인증':'지출 확인증',`<p>${esc(r.code)}　${esc(r.day)}</p>${gridPrint(['항목','내용'],[['신도 / 거래처',person(r)],['내역',r.name],['구분',r.category],['금액',won(r.amount)],['결제 수단',r.method]])}<p>내부 확인용입니다. 세액공제용 기부금영수증으로 사용할 수 없습니다.</p>`);
+ if(r.kind==='member'){
+  const family=rows('member').filter(p=>p.id===(r.link||r.id)||p.link===(r.link||r.id)).sort((a,b)=>Number(!!a.link)-Number(!!b.link));
+  return paper('신도 가족 명부',gridPrint(['관계','이름','불명','생년월일','연락처'],family.map(p=>[p.relation,p.name,p.dharma,p.day,p.phone||p.land])))
+ }
+ if(r.kind==='event')return paper(r.name+' · 접수 명단',gridPrint(['신청자','접수일','등번호','동참금','미납금'],rows('request').filter(x=>x.eventId===id).map(x=>[person(x),x.day,x.place,won(x.amount),won(balance(x))])))
+};

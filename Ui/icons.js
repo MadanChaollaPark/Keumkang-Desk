@@ -1,0 +1,32 @@
+'use strict';
+const glyphs={
+help:'M12 21a9 9 0 1 0 0-18a9 9 0 1 0 0 18M9 9a3 3 0 1 1 4 3c-.8.4-1 1-1 2M12 17h.1',
+home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+people:'M15 21v-2a6 5 0 0 0-6-5H8a6 5 0 0 0-6 5v2M8.5 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M16 4a4 4 0 0 1 0 7.4M17 14a6 5 0 0 1 5 5v2',
+person:'M19 21v-2a7 5 0 0 0-14 0v2M12 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8',
+addUser:'M16 21v-2a7 5 0 0 0-14 0v2M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M19 8v7m-3.5-3.5h7',
+lotus:'M12 20Q2 12 12 2Q22 12 12 20ZM12 20Q2 19 2 7L7 9M12 20Q22 19 22 7L17 9M2 20Q7 23 12 20Q17 23 22 20',
+flame:'M7 21v-8h10v8M5 21h14M12 2c-4 4-4 8 0 8s5-4 0-8ZM11 16h2',
+file:'M6 3H18a2 2 0 0 1 2 2v15H4V5a2 2 0 0 1 2-2ZM8 8h8M8 12h8M8 16h4',
+book:'M4 5a2 2 0 0 1 2-2H20v18H6a2 2 0 0 1-2-2ZM4 19a2 2 0 0 1 2-2h14M9 3v14M13 8h3',
+calendar:'M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM7 2v4M17 2v4M3 9h18M7 13h1M12 13h1M17 13h.1M7 17h1M12 17h1',
+wallet:'M20 6H5a2 2 0 0 1 0-4h12v4M3 4v14q0 2 2 2h15V6M22 10h-6a3 3 0 0 0 0 6h6ZM17 13h.1',
+coins:'M12 21a9 9 0 1 0 0-18a9 9 0 1 0 0 18M6 11h12M7 8l2.5 8L12 8l2.5 8L17 8',
+clock:'M12 21a9 9 0 1 0 0-18a9 9 0 1 0 0 18M12 7v5l3 2',
+up:'m5 16 5-5 4 3 6-8M15 6h5v5',down:'m5 8 5 5 4-3 6 8M15 18h5v-5',
+settings:'M12 15a3 3 0 1 0 0-6a3 3 0 1 0 0 6M10 2h4l.7 2.4 2.2 1.1 2.3-.6 2 3.4-1.6 2v3.4l1.6 2-2 3.4-2.3-.6-2.2 1.1L14 22h-4l-.7-2.4-2.2-1.1-2.3.6-2-3.4 1.6-2v-3.4l-1.6-2 2-3.4 2.3.6 2.2-1.1Z',
+db:'M3 6c0-5 18-5 18 0s-18 5-18 0v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0',
+screen:'M3 4H21v13H3ZM8 21h8M12 17v4',
+search:'M17 10a7 7 0 1 0-14 0a7 7 0 1 0 14 0ZM15 15l6 6',
+right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',arrow:'M4 12h16m-6-6 6 6-6 6',
+plus:'M12 4v16M4 12h16',x:'M6 6l12 12M18 6 6 18',check:'m4 12 5 5L20 6',
+checklist:'M9 5H5v16h14V5h-4M9 3h6v4H9Z M9 14l2 2 4-5',
+edit:'m16 4 4 4m-2-6 4 4L8 20l-6 2 2-6ZM14 21h8',
+print:'M6 9V3h12v6M6 18H3v-8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v8h-3M6 14h12v8H6ZM17 12h1',
+upload:'M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5',download:'M4 15v5h16v-5M12 3v13m-5-5 5 5 5-5',
+grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',classic:'M3 4h18v16H3ZM3 9h18M9 9v11',
+warn:'M12 3 2 21h20ZM12 9v5m0 3v.1',link:'M9 15l6-6m-5-3 2-2a6 6 0 0 1 8 8l-3 3m-3 3-2 2a6 6 0 0 1-8-8l3-3',
+refresh:'M4 6v6h6M4 12a8 8 0 1 1 2 6',menu:'M3 6h18M3 12h18M3 18h18',filter:'M3 6h11m3 0h4M3 12h4m4 0h10M3 18h11m3 0h4M14 4v4M10 10v4M15 16v4',
+trash:'M4 6h16M10 3h4M6 6l1 15h10l1-15M10 10v7M14 10v7',heart:'M12 21 3 12C-2 4 8 0 12 7C16 0 26 4 21 12Z'
+};
+function ico(name,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]||glyphs.file}"/></svg>`}

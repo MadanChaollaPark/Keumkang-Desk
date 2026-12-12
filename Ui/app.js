@@ -1,0 +1,201 @@
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+const fmt=n=>Number(n||0).toLocaleString('ko-KR'),won=n=>fmt(n)+'원';
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const localDate=d=>new Date(d+'T12:00:00'),offset=(d,n)=>{let x=localDate(d);x.setDate(x.getDate()+n);return iso(x)};
+const koreanDate=day=>localDate(day).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+const smDate=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'—';
+const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료'};
+const sections=[
+ ['home','home','오늘의 종무'],['member','people','신도 · 가족'],['spirit','lotus','영가 관리'],
+ ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
+ ['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
+];
+const actions={},db=new Map(),groups={},received=new Map();
+const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
+const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',paid=r=>received.get(r.id)||0,balance=r=>Math.max(0,r.amount-paid(r));
+const val=(v,other='—')=>v?esc(v):other;
+const nonce=()=>crypto.randomUUID().replaceAll('-','');
+const badge=(v,color='')=>`<span class="badge ${color}">${esc(v)}</span>`;
+const empty=(title,icon='file',msg='')=>`<div class="empty">${ico(icon,30)}<b>${esc(title)}</b>${msg?`<small>${esc(msg)}</small>`:''}</div>`;
+function btn(title,action,icon='',cl='',arg=''){return `<button type="button" class="btn ${cl}" data-fn="${action}" data-arg="${esc(arg)}">${icon?ico(icon):''}${esc(title)}</button>`}
+function tool(title,action,icon,arg=''){return `<button type="button" class="tool" title="${esc(title)}" aria-label="${esc(title)}" data-fn="${action}" data-arg="${esc(arg)}">${ico(icon)}</button>`}
+function goLink(title,p){return `<button type="button" class="textbtn" data-go="${p}">${esc(title)}${ico('right',14)}</button>`}
+function statusMark(text){let el=$('#live');if(el){el.textContent=text;el.closest('.live').classList.toggle('off',!S.connected)}}
+const token=location.hash.slice(1)||sessionStorage.getItem('deskSession')||'';
+history.replaceState(null,'',location.pathname);
+if(token)sessionStorage.setItem('deskSession',token);
+let mood='kg.ui',toastTimer;
+try{S.layout=localStorage.getItem(mood)==='classic'?'classic':'modern'}catch{}
+async function api(path,data,blob=false){
+ const headers={Authorization:'Bearer '+token,'X-Desk-Instance':S.instance};let body=data;
+ if(data && !(data instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(data)}
+ let res;
+ try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(path.startsWith('import')?180000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
+ if(!res.ok){let err;try{err=await res.json()}catch{}throw Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.')}
+ return blob?res.blob():res.json()
+}
+function toast(text,error=false){
+ const el=$('#message');el.textContent=text;el.className=error?'show error':'show';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',error?5500:3000);
+}
+function problem(e){
+ const dialog=$('#layer .alert');
+ if(dialog){dialog.innerText=e.message;dialog.hidden=false;dialog.scrollIntoView({block:'nearest'})}
+ else toast(e.message||String(e),true)
+}
+function indexRows(){
+ for(const k of Object.keys(groups))delete groups[k];received.clear();
+ for(const r of db.values()){
+  (groups[r.kind]??=[]).push(r);
+  if(r.kind==='ledger' && r.requestId)received.set(r.requestId,(received.get(r.requestId)||0)+r.amount)
+ }
+ for(let k in groups)groups[k].sort((a,b)=>b.rev-a.rev)
+}
+function includes(row,needle,direct=false){
+ if(!needle)return true;
+ const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
+ const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.category,row.place,row.note,row.intention,l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
+ return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
+}
+function matchPeople(kind,q,limit,ok=()=>true){
+ const primary=[],others=[];
+ for(const r of rows(kind)){
+  if(!ok(r))continue;
+  if(includes(r,q,true)){
+   const exact=[r.name,r.code,r.dharma,r.phone].some(v=>v&&v.replace(/[\s-]/g,'').toLowerCase()===q.replace(/[\s-]/g,'').toLowerCase());
+   if(exact)primary.unshift(r);else if(primary.length<limit)primary.push(r)
+  }else if(others.length<limit&&includes(r,q))others.push(r)
+ }
+ return [...primary,...others].slice(0,limit)
+}
+let queue=Promise.resolve();
+function sync(force=false){
+ const next=async()=>{
+  let response;
+  try{response=await api('state?since='+S.version+'&instance='+encodeURIComponent(S.instance))}
+  catch(e){S.connected=false;statusMark('연결 끊김');throw e}
+  let changed=force||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  S.connected=true;
+  if(response.reset)db.clear();
+  for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
+  S.instance=response.instance;S.version=response.version;S.today=response.today;S.lunar=response.lunar;
+  if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today}
+  statusMark(S.status.network.client?'주 PC 연결됨':S.status.network.hosting?'공유 중':'이 PC에 저장');
+  return changed
+ };
+ queue=queue.catch(()=>{}).then(next);return queue;
+}
+function layoutButtons(){
+ return `<div class="switcher" role="group" aria-label="화면 전환">
+  <button type="button" data-fn="layout" data-arg="classic" aria-pressed="${S.layout==='classic'}">${ico('classic',15)}클래식</button>
+  <button type="button" data-fn="layout" data-arg="modern" aria-pressed="${S.layout==='modern'}">${ico('grid',15)}모던</button></div>`
+}
+actions.layout=next=>{
+ S.layout=next;document.documentElement.dataset.layout=next;
+ try{localStorage.setItem(mood,next)}catch{}
+ api('layout',{layout:next}).catch(()=>toast('화면 설정을 저장하지 못했습니다.',true));
+ $$('.switcher button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.arg===next));
+ document.body.classList.remove('menu-open');
+};
+function frame(){
+ document.documentElement.dataset.layout=S.layout;
+ const net=S.status.network;
+ const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${S.page===k?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
+ $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
+ $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
+ $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
+ statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
+ $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
+ document.documentElement.classList.toggle('practice',!!S.status.demo);
+}
+function draw(){
+ frame();paintPage();
+ document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||'')+' · 금강 종무실';
+}
+function paintPage(){
+ const body=$('#page');
+ if(S.page==='home')body.innerHTML=homeView();
+ else if(S.page==='plan')body.innerHTML=calendarView();
+ else if(S.page==='data')body.innerHTML=dataView();
+ else if(S.page==='network')body.innerHTML=networkView();
+ else body.innerHTML=listView();
+ if(S.detail && !find(S.detail))S.detail=null;
+}
+function go(p,opt={}){
+ if(!sections.some(v=>v[0]===p))return;
+ if(!closeLayer())return;
+ document.body.classList.remove('menu-open');
+ Object.assign(S,{page:p,pageIndex:0,filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
+ draw();window.scrollTo(0,0);$('#page').focus({preventScroll:true})
+}
+function globalResults(input){
+ const needle=input.value.trim(),out=$('#hits');out.hidden=!needle;
+ if(needle)out.innerHTML=matchPeople('member',needle,7).map(r=>`<button type="button" data-fn="detail" data-arg="${r.id}"><b>${esc(r.name)}</b><span>${esc([r.dharma,r.phone||r.code,r.link?person(r)+'의 가족':''].filter(Boolean).join(' · '))}</span></button>`).join('')||`<p>검색 결과가 없습니다.</p>${btn('새 신도 등록','new','plus','soft','member')}`
+}
+actions.refresh=async()=>{S.status=await api('status');await sync(true);draw();toast('최신 자료를 불러왔습니다.')};
+actions.menu=()=>document.body.classList.toggle('menu-open');
+actions.office=()=>S.status.admin?edit('office',office()):toast('사찰 정보는 주 PC에서 변경합니다.');
+actions.filter=k=>{S.filter=k;S.pageIndex=0;paintPage()};
+actions.pager=k=>{S.pageIndex=Math.max(0,+k);listBody();$('#page').scrollIntoView({block:'start'})};
+actions.pickDay=k=>{S.picked=k;paintPage()};
+actions.month=k=>{let d=localDate(S.month+'-01');d.setMonth(d.getMonth()+Number(k));S.month=k==='0'?S.today.slice(0,7):iso(d).slice(0,7);S.picked=S.month===S.today.slice(0,7)?S.today:S.month+'-01';paintPage()};
+actions.todayRequests=()=>go('request',{when:S.today});
+actions.todayLedger=()=>go('ledger',{start:S.today,end:S.today});
+actions.outstanding=()=>go('request',{filter:'due'});
+actions.monthLedger=()=>{S.start=S.today.slice(0,7)+'-01';S.end=S.today;S.pageIndex=0;paintPage()};
+actions.clearFilters=()=>go(S.page);
+actions.retry=async()=>{S.status=await api('status');await sync(true);draw()};
+actions.new=(kind)=>edit(kind);
+actions.pay=id=>{const r=find(id);edit('ledger',{requestId:id,name:r.name,link:r.link,guest:r.guest,category:r.category,amount:balance(r),flow:'in'})};
+actions.void=id=>voidForm(find(id));
+actions.complete=async id=>{
+ const r=find(id);await api('save',{op:'save',nonce:nonce(),row:{...r,state:r.state==='done'?'open':'done'}});
+ await sync(true);closeLayer(true);draw();toast(r.state==='done'?'진행 중으로 변경했습니다.':'완료했습니다.')
+};
+document.addEventListener('click',async e=>{
+ let el=e.target.closest('button,[data-go],[data-fn]');
+ if(!e.target.closest('.global')||el?.dataset.fn==='detail'){const p=$('#hits');if(p)p.hidden=true}
+ if(!e.target.closest('#rail,.mobilemenu'))document.body.classList.remove('menu-open');
+ if(!el||el.disabled)return;
+ if(el.dataset.go){go(el.dataset.go);return}
+ const fn=actions[el.dataset.fn];if(!fn)return;
+ try{const p=fn(el.dataset.arg,el);if(p instanceof Promise){el.disabled=true;try{await p}finally{el.disabled=false}}}catch(err){problem(err)}
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='lookup')globalResults(t);
+ if(t.id==='filterTerm'){S.search=t.value;S.pageIndex=0;listBody()}
+ if(t.closest('#layer form'))S.dirty=true;
+ if(t.dataset.picker!==undefined)pickerInput(t)
+});
+document.addEventListener('change',e=>{
+ const t=e.target;if(t.dataset.range){S[t.dataset.range]=t.value;S.pageIndex=0;listBody()}
+ if(t.id==='eventInput')selectEvent(t.value);
+ if(t.name==='flow')ledgerCategories(t.value);
+ if(t.name==='link' && t.closest('select'))S.dirty=true;
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if($('#layer').childElementCount){e.preventDefault();closeLayer()}else{let hits=$('#hits');if(hits)hits.hidden=true;document.body.classList.remove('menu-open')}}
+ if(e.key==='F2' && !$('#layer').childElementCount){e.preventDefault();$('#lookup')?.focus()}
+ if(e.key==='Enter' && e.target.id==='lookup'){e.preventDefault();if(e.target.value.trim())go('member',{search:e.target.value.trim()})}
+ if(e.key==='Tab' && $('#layer').childElementCount){
+   let nodes=$$('#layer input:not([type=hidden]),#layer button,#layer textarea,#layer select').filter(x=>!x.disabled && x.offsetParent);
+   if(e.shiftKey && e.target===nodes[0]){e.preventDefault();nodes.at(-1)?.focus()}
+   if(!e.shiftKey && e.target===nodes.at(-1)){e.preventDefault();nodes[0]?.focus()}
+ }
+});
+window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('DOMContentLoaded',async()=>{
+ try{
+  S.status=await api('status');S.layout=S.status.layout||'modern';await sync();draw()
+ }catch(e){
+  frame();
+  $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
+ }
+ setInterval(async()=>{
+   if(document.hidden||S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea'))return;
+   S.loading=true;
+   try{if(await sync())draw()}catch{}finally{S.loading=false}
+ },12000)
+});
