@@ -1,67 +1,105 @@
-# 해주 종무실 · Haeju
+# 해주 종무실 · Haeju 2.0
 
-A standalone Korean temple desk application for 64-bit Windows. It has a local SQLite ledger, a modern light interface, a compact classic view and optional sharing between trusted office PCs. The app runs without a USB license key, a vendor login or a vendor database connection.
+해주보살, 해주새요! 해주는 64비트 Windows에서 사찰의 신도, 접수, 수납, 일정과 회계를 관리합니다. USB 인증키나 금강 서버 없이 독립적으로 실행됩니다. 금강장사 설치 폴더와 기존 장부는 변경하지 않습니다.
 
-[Windows releases](../../releases) · [Korean quick start](Guide/start.html) · [Classic view](Guide/classic.png)
+[Windows 다운로드](../../releases) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office)
 
-![Modern home screen with practice data](Guide/modern.png)
+![연습 자료를 표시한 해주의 모던 화면](Guide/modern.png)
 
-## 처음 사용할 때
+## 첫날 준비
 
-1. Windows 64비트 PC에서 `Haeju.exe`를 두 번 누릅니다. 별도 설치 없이 기본 브라우저가 열립니다. 브라우저가 열리지 않으면 Windows 알림 영역의 연꽃 아이콘을 두 번 누릅니다.
-2. 오른쪽 위 **? → 연습 장부 열기**로 예시 자료를 확인합니다. 실제 장부는 빈 상태로 시작합니다. **클래식 / 모던**은 입력 중에도 전환할 수 있습니다.
-3. 여러 대가 함께 사용한다면 주 PC 한 대를 정합니다. 각 PC의 **전환 모드 → 장부 코드 확인**에서 12자리 코드를 비교합니다. 서버 주소와 포트, 장부 이름으로 만든 코드입니다. 코드가 다른 장부는 합치지 마세요. 같은 코드가 실제 장부 내용의 일치를 보장하지는 않습니다. 주 PC의 **전환 모드**에서 기존 자료의 복사본만 미리 확인합니다. 기존 금강장사에 입력한 내용은 자동으로 동기화되지 않습니다.
-4. 주 PC에서 **PC 연결 → 공유 시작 → 초대 파일 만들기**를 선택합니다. 각 직원 PC에서 실행 파일을 열고 **PC 연결 → 초대 파일 열기**를 누릅니다. 등록된 모든 PC는 장부를 볼 수 있으므로 신뢰하는 직원에게만 초대 파일을 전달합니다.
-5. 하루를 마치면 **자료 관리 → 백업 저장**으로 외부 저장 장치에 백업합니다. 비밀번호를 잃어버리면 복원할 수 없습니다. 브라우저만 닫으면 프로그램은 계속 작동합니다. 종료는 알림 영역의 연꽃 아이콘을 우클릭합니다.
+1. **기존 자료를 지킵니다.** 금강장사가 열리는 PC, USB 인증키, 원본 백업을 보관합니다. 기존 프로그램에서 익숙한 두 가구, 마지막 접수 날짜와 금액, 미납 한 건을 적습니다.
+2. **장부를 구분합니다.** 각 PC에서 `Haeju.exe` → **전환 모드 → 장부 코드 확인**을 선택합니다. 코드는 서버 주소, 포트, 장부 이름으로 만듭니다. 같은 코드라도 실제 가구와 금액을 대조하세요. 다른 사무실의 자료는 **장부 관리 → 빈 장부 만들기**로 분리합니다.
+3. **주 PC 한 대에서만 가져옵니다.** 금강 SQL 백업의 복사본이 있으면 **전환 모드 → SQL 백업 열기**로 엽니다. 위치가 불분명하면 **외장 백업 찾기**에서 폴더를 선택합니다. 허가된 서버에 검증된 보안 연결이 가능하면 **금강 DB 연결**에서 읽기 전용으로 확인합니다. 미리 보기에서 건수, 날짜, 가구와 금액을 확인한 다음 **해주에 반영**을 누릅니다.
+4. **원본을 확인할 수 없을 때** 빈 해주 장부 한 곳에 새 업무만 기록하세요. 대조 전에는 기존 미납을 임의로 생성하거나 수납하지 마세요. 나중에 원본을 불러올 때 같은 이름과 전화번호로 등록한 신도를 다시 확인합니다.
+5. **나머지 창구를 연결합니다.** 주 PC의 **PC 연결 → 공유 시작 → 여러 대 초대**에서 2번부터 19개를 발급하면 20대입니다. 압축 파일은 주 PC에서만 풉니다. 각 PC에 해주와 지정된 `.kdesk` 한 개만 전달합니다. **초대 파일 열기**에서 연결한 후 같은 신도와 금액이 보이는지 확인합니다. 창구별로 장부를 다시 불러오지 마세요.
+6. **직원은 간편 창구에서 시작합니다.** 이름, 초성, 전화번호 끝 네 자리로 찾고 가족을 대조합니다. 접수할 때 받은 돈을 함께 기록하면 회계에 한 번 반영됩니다. 같은 금액을 다시 수입으로 입력하지 마세요. **바로가기**를 누르면 현재 Windows 계정에 실행 파일을 저장하고 선택한 장부와 화면을 여는 아이콘을 만듭니다.
+7. **백업을 검증합니다.** 주 PC의 **자료 관리 → 백업 저장**에서 암호화된 `.kdb` 파일을 만듭니다. 별도 저장 장치에 복사하고 비밀번호는 따로 보관합니다. **백업 파일 확인**에서 일자와 건수를 확인하고, 별도 빈 장부에 시험 복원합니다. 공유를 끄고 빈 장부에서만 복원할 수 있습니다.
 
-## Scope
+문제가 생기면 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
 
-This is an independent implementation. It contains no vendor program files, recovered source, account credentials, legacy report binaries or live records. It does not modify or activate another product.
+## 지원 업무
 
-| Workflow | Included |
+| 메뉴 | 주요 기능 |
 | --- | --- |
-| 신도 · 가족 | Name, Dharma name, contact details, member number, household links, birth dates and notes. Find by name, contact number or code with F2. |
-| 영가 관리 | Memorial records, related applicants and a printable vertical tablet. |
-| 기도 · 행사 접수 | Events, prayer requests, lamp / tablet numbers, partial and subsequent payments, outstanding balances, completion and cancellation. |
-| 시주 · 회계 | Income, expenses, payment types, date filters, transaction cancellation with audit reason, CSV downloads and internal confirmation slips. |
-| 일정 관리 | Monthly calendar, events, daily schedule, completion status and the Korean lunar date on the dashboard. |
-| 운영 | Local encrypted backups, previewable imports, recent changes and optional one-host operation on a trusted private network. |
+| 신도 · 가족 | F2 검색, 대주 변경, 분가, 가족 이동, 영가 연결, 모임, 연락 동의, 사찰 내부 상담 기록, 개인·가족 납부 내역 |
+| 영가 관리 · 일정 | 기일, 49재 일정, 양력·음력과 윤달, 행사와 일정 관리, 위패 |
+| 기도 · 행사 접수 | 번호별 현황, 가족 동참, 연등, 축원문과 명부, 생축·망축 낭독, 정기 납부, 미납 이월과 대조 |
+| 시주 · 회계 | 수입·지출, 분할 납부, 창구별·과목별·월별 집계, 현금 점검, 마감과 재개, 내부 수납 확인서와 취소 이력 |
+| 전환 모드 | 금강 DB 읽기, SQL·ZIP·GZip 백업 미리 보기, 가구 찾기, 변경 사항 대조, 원본 자료 조회, 선택한 행사와 미납 인수 |
+| 자료 관리 | 신도 XLSX·CSV, 사찰 정보, 장부 분리, 암호화 백업과 시험 복원, 작업 이력 |
+| PC 연결 | 주 PC에서 공유, 창구별 초대, 조회 전용, 최근 연결 확인, 주소 변경, 등록 취소와 20대 점검표 |
 
-This release does not replicate all features of the old desktop software. It does not file tax forms, issue official donation certificates, send SMS, reproduce custom Crystal Reports or automatically reconcile the original ledger. Print a test page before using real forms. Imported historical transactions are read-only and excluded from the new totals.
+공식 기부금영수증 발급, 세무 신고, 외부 문자·우편 발송, 금강 전용 보고서와 동일한 출력은 지원하지 않습니다. 내부 수납 확인서는 세무 증빙용이 아닙니다. 금강의 모든 표와 개별 사찰의 업무 양식을 그대로 재현하지 않습니다.
 
-## Import and backup
+## Running the office
 
-- Work on a copy. Before committing, compare the preview counts, people, dates and family links to a known source. Test with synthetic or de-identified data first. Keep the original database backup separately. A machine image, a copied program folder and a MySQL dump serve different purposes.
-- Member CSV files support UTF-8 and CP949. Excel support reads simple cell values in `xl/worksheets/sheet1.xml` from an unlocked .xlsx file. Use the CSV template for column names. Store phone numbers as text, and convert formulas to values first. Flat sheets do not reconstruct family links.
-- The data-only parser recognizes common MySQL dump statements for `sindo1`, `sindo2`, `youngga`, `hmaster`, `haengsa` and `suib`. It maps selected fields, never executes the SQL and skips unrelated tables. It reads column names from CREATE TABLE or an explicit INSERT column list. Family, lunar calendar and memorial mappings must be checked. No unverified accounting balance is transferred to the new ledger.
-- Import a single site’s backup only once. The same file is rejected on repeat and matching external IDs are skipped. There is no two-way sync, merge guarantee, undo for an entire import or incremental migration from subsequent dumps. Preview and verify before applying. Limits include 100 MiB input and 200,000 selected SQL rows or 150,000 spreadsheet rows. The legacy importer has only been tested with synthetic data.
-- The local Windows account controls access to the app. SQLite records and exported CSV files are not encrypted by the app. Secure the Windows account, disk and export destination. The .kdb export uses password-based AES-GCM encryption and includes the change history. Backups do not transfer network permissions. Restore is allowed only into a blank profile with sharing off. Periodically verify a restore into a separate, restricted folder.
-- Live data stays at `%LOCALAPPDATA%\KeumkangDesk\office`. Practice mode uses `%LOCALAPPDATA%\KeumkangDesk\practice`. To test a restore, start the executable with `--data "D:\SeparateEmptyFolder"` in a new, protected folder. Do not place the live SQLite file on a shared drive or sync it between PCs. Do not put personal data in this Git repository.
+Extract the Windows x64 release and run `Haeju.exe`. The app opens a local page in the default browser. Closing the page leaves the tray application running. Use the lotus icon to reopen or quit. The package is unsigned and self-contained. The Windows account should have access to its own protected local profile.
 
-## Shared operation
+| Launch option | Opens |
+| --- | --- |
+| `--demo` | Separate practice book populated with invented data. Never enter real records there. |
+| `--setup` | Primary and counter checklists, paper fallback and desktop shortcut creation. |
+| `--transition` | The transition screen for comparing source codes and previewing an import. |
+| `--connect` | Registration on a separate workstation using its one-time invitation. |
+| `--counter` | Simplified search, registration and payment workflow. |
+| `--restore` | Backup inspection and recovery on the primary PC. |
 
-Sharing is off by default. The primary PC must stay awake and running. The client process and the browser communicate over loopback. The desktop client forwards state reads and writes to the selected host over pinned HTTPS. A named one-time .kdesk invitation expires in 15 minutes, or on host restart. Host identity and registered peer settings are protected by Windows DPAPI. The desktop does not change firewall rules. Use a trusted private LAN, an internally stable address and TCP 47831. Do not expose this service to the public internet. An address change may require re-pairing.
+Use **클래식**, **모던** or **큰 글씨** during entry without losing the form. Each desk remembers its own display preferences.
 
-Every invited workstation can see and edit shared business records. Backup, imports, change history, account configuration and financial cancellation are host functions. Staff identity is per paired workstation, not individual logins. Revocation blocks future requests but cannot retract information already viewed, printed or copied. The main computer is a single point of availability. There is no offline queue when a connection fails. Check for the original transaction before retrying a failed save.
+### Moving records safely
+
+Use the latest verified export. The original application may offer **자료백업 → 외부백업** on a designated computer. An example filename is `backup_2026년12월12일.sql`. A PC image or copy of the application folder may lack the remote database. Work from a copy, preserve the original export and avoid running its SQL. The external finder looks for `backup_*` SQL, SQL.GZ and ZIP candidates under one selected local directory, skipping links and hidden/system locations. It returns up to 30 recent files and reports when coverage is incomplete. Use the ordinary file picker for renamed files.
+
+The transition reader extracts selected fields from these 14 source tables. It never executes uploaded SQL.
+
+| Data | Source tables |
+| --- | --- |
+| Households, family members, memorials and groups | `sindo1`, `sindo2`, `youngga`, `modum` |
+| Events, registrations, numbered places and memorial participation | `hmaster`, `haengsa`, `hsjeobsu`, `yghs` |
+| Prior finances, account codes, collections and subscriptions | `suib`, `sujicd`, `sunab`, `jeonggi_hs` |
+| Calendar and prayer notes | `keumcld`, `chuck_memo` |
+
+- **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If connection checks fail, use a verified export. A successful schema check alone says nothing about record accuracy.
+- **Review.** Check source, household relationships, date range, payment direction, known amounts, missing rows and unresolved names. A file identifier is different from a verified database code. Only associate an export with the installed database when its origin has been independently confirmed.
+- **Refresh.** Saved settings are optional. Verified consistent live sources can be read every 5, 15, 30 or 60 minutes while the main process runs. Changed records are matched by their original identifiers. Simultaneous edits and mismatches require review. Missing rows are retained. An older or incomplete dated export requires extra confirmation. Haeju writes new work to its own ledger only. There is no reverse synchronization.
+- **Accounting.** Historic income stays separate. Carry an outstanding registration once after checking its previous balance. Previously collected money is credited toward the balance without entering it as new income. Record only new collections in Haeju. Check held, deleted and unclassified historical amounts against the original.
+- **Limits.** Use the transition screen for larger exports. It supports UTF-8 and CP949 SQL, `.sql.gz` and ZIP containing one SQL file. Limits include 512 MiB per archive, 32 MiB per SQL line or statement, and 200,000 selected rows. Choose people only when appropriate. The separate member importer accepts UTF-8/CP949 CSV and simple unlocked XLSX data from the first worksheet. Start from the provided template and preserve leading zeros as text. This importer has a 100 MiB file limit and a 150,000 row CSV limit.
+
+### Sharing and recovery
+
+A single primary PC serves each shared book over a trusted private IPv4 network on TCP 47831. Keep that computer awake. The desktop client forwards requests to the enrolled host over HTTPS with its certificate fingerprint pinned. No firewall or router settings are changed. Do not expose the service to the public internet. Single invitations last 15 minutes. A batch supports 15, 60 or 120 minutes. Unused invitations expire on host restart. Treat each invitation like a temporary credential. Distribute only one to its intended computer and remove used copies.
+
+An enrolled workstation sees shared records and amounts. A read-only role blocks writes on the server. Counseling records and receipt administration remain on the primary PC. Staff attribution identifies the workstation. Revocation blocks subsequent requests. If the same host changes its address, use **PC 연결 → 주 PC 주소 변경**. Matching the pinned host identity and existing registration is required. A replacement computer requires new invitations.
+
+| Storage | Purpose |
+| --- | --- |
+| `%LOCALAPPDATA%\KeumkangDesk\office` | Default SQLite data and local settings. Named books use separate subdirectories. |
+| `%LOCALAPPDATA%\KeumkangDesk\practice` | Isolated practice data. |
+| `%LOCALAPPDATA%\KeumkangDesk\apps` | Copies of the published executable created only by the desktop shortcut action. |
+| `.hsafe` | Local protection copies bound to this Windows account. Optional daily retention keeps seven daily copies. |
+| `.kdb` | Portable, password-encrypted backup with change history. Keep a copy off the main computer. |
+
+Use **자료 관리 → 장부 관리 → 빈 장부 만들기** for a recovery drill. Backup restores exclude workstation authorizations and connection credentials. Windows DPAPI protects saved connection settings and local recovery copies. The live SQLite file and exported reports are readable by anyone with file access. Restrict the Windows account, disk and export directories. Keep databases off shared or synchronized folders. Never commit production records, settings, invitations or backups.
+
+When upgrading, save a portable backup, close the old tray process on every affected PC, and launch the new release. Recreate any desktop shortcuts from the new release. The earlier Keumkang Desk app used the same default data folder. Test old-format recovery in a blank book. Keep earlier releases and backups until the results are reconciled.
 
 ## Build and verify
 
-Use Windows, the .NET 10 SDK and NuGet access for the initial restore. The runtime and the web UI ship inside one executable. No system-wide .NET install is required for the published release. Desktop execution requires a current local web browser. The portable build is unsigned.
+Use the .NET 10 SDK on Windows x64. The functional suite needs Node 24. The browser tests use an installed Chrome browser and `playwright-core@1.65.1`. The optional database suite uses the Windows MariaDB 11.4.8 tools, PowerShell 7 and a new loopback-only database with synthetic records. The print checks require `pdfinfo`. No production server address or account is accepted by the fixtures.
 
 ```powershell
 dotnet restore -r win-x64 --locked-mode
 dotnet publish -c Release -r win-x64 --self-contained true --no-restore -o dist
-node Tests/smoke.mjs dist/Haeju.exe
+./Tests/Verify.ps1 -Executable dist/Haeju.exe
 ```
-
-The smoke test uses Node 24, temporary data folders and loopback only. It checks duplicate writes, revisions, ledger consistency, SQL and CSV import, backup and restore, paired client behavior and 20 concurrent writers, including 19 simulated clients. It never opens a LAN interface. Run from a private working folder and retain no production data in tests.
-
-For the optional Chrome UI suite, install `playwright-core@1.65.1` as a local development dependency and run the commands below. The test creates synthetic PDFs and data under ignored `artifacts/`.
 
 ```powershell
-$env:EXE = (Resolve-Path 'dist\Haeju.exe').Path
-node Tests/flow.mjs
-node Tests/bridge-ui.mjs
+npm install --no-save --package-lock=false --ignore-scripts playwright-core@1.65.1
+$env:MARIADB_BIN = 'D:\test-tools\mariadb-11.4.8-winx64\bin'
+./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -Database -Printing
 ```
 
-The executable bundles the .NET and ASP.NET Core Windows runtimes, Microsoft.Data.Sqlite and SQLitePCLRaw. See [third-party notices](Notices/README.md).
+Use `-List` to inspect the selected suite, `-Scale` for large fixtures, `-Endurance` for timed runs, or `-PriorExecutable` to check an upgrade from the previous standalone app. Test results in one machine's loopback environment do not establish the actual LAN, vendor schema or printer compatibility. Verify at a pilot counter before connecting the others.
+
+The distributed application uses .NET, ASP.NET Core, Windows Desktop, Microsoft.Data.Sqlite, SQLitePCLRaw and MySqlConnector. See the [component notices](Notices/README.md).
