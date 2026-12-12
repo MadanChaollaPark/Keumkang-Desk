@@ -100,6 +100,7 @@ internal sealed partial class Store
             if(bridge?.DatabaseTag!=null&&source.Plan.DatabaseTag!=null&&bridge.DatabaseTag!=source.Plan.DatabaseTag)
                 throw new DeskError("SQL에 기록된 장부 이름이 앞서 불러온 백업과 다릅니다. 다른 사무실 자료는 새 장부에서 확인하세요.",409);
             var current=rows.Values.Where(r=>r.External!=null).ToDictionary(r=>r.External!,StringComparer.Ordinal);
+            AlignSerialNumbers(source.Plan,current);
             var incoming=new HashSet<string>(StringComparer.Ordinal);
             var ids=new Dictionary<string,string>();
             var add=new List<Row>();var update=new List<Row>();var problems=new List<Difference>();
@@ -174,6 +175,12 @@ internal sealed partial class Store
                     continue;
                 }
                 if(old.Kind!=r.Kind)throw new DeskError("금강 원본 번호가 기존 자료와 충돌합니다.",409);
+                if(old.Kind=="history"&&old.Link!=r.Link&&SerialTable(key)!=null&&takeSource?.Contains(key)!=true){
+                    problems.Add(new(key,r.Kind,"금강 일련번호가 같지만 연결할 신도가 바뀌었습니다. 명단과 금액을 대조하세요.",
+                        SummaryOf(old)+" · "+(old.Link==null?"미연결":Find(old.Link)?.Code),
+                        SummaryOf(r)+" · "+(r.Link==null?"미연결":Find(r.Link)?.Code??"새 신도"),true,old.Code));
+                    continue;
+                }
                 // A locally edited record is deliberately left alone until the source also changes.
                 if(old.SourceHash==r.SourceHash){same++;continue;}
                 r=KeepSupplements(r,old);
@@ -194,8 +201,8 @@ internal sealed partial class Store
                 }else update.Add(r);
             }
             if(matchCount!=matches.Count)throw new DeskError("연결 대상 가구를 반영할 수 없습니다. 대주부터 확인하세요.",409);
-            var absent=current.Values.Where(r=>!r.Deleted&&r.SourceHash!=null&&!incoming.Contains(r.External!)&&
-                    (source.Scope=="all"||r.Kind is "member" or "spirit")).ToArray();
+            var absent=current.Where(kv=>!kv.Value.Deleted&&kv.Value.SourceHash!=null&&!incoming.Contains(kv.Key)&&
+                    (source.Scope=="all"||kv.Value.Kind is "member" or "spirit")).Select(kv=>kv.Value).ToArray();
             var changes=add.Concat(update).ToDictionary(x=>x.Id);
             Row? Final(string id)=>changes.GetValueOrDefault(id)??Find(id);
             foreach(var r in rows.Values.Where(x=>!x.Deleted&&!changes.ContainsKey(x.Id)).Concat(changes.Values)){

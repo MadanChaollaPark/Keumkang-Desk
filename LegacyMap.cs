@@ -156,6 +156,22 @@ internal static partial class Import
             if(table is "suib" or "youngga" && primary.Trim('/')!="")throw new DeskError($"{table}의 고유 번호가 중복됩니다. 장부 범위를 확인해 주세요.");
             missing++;return v+"/copy/"+n;
         }
+        var priorKeys=new Dictionary<string,string>(StringComparer.Ordinal);
+        string ReferenceKey(string table,string primary,Dict fields)
+        {
+            // A place, date or note can change. Prefer the original record serial
+            // when the table actually exposes it. Also compute the pre-serial
+            // projection once, solely to reconcile a previous import in place.
+            if(table is not ("haengsa" or "keumcld" or "chuck_memo"))return Unique(table,primary,fields);
+            string column=table=="haengsa"?"num":"no";
+            string serial=V(fields,column).TrimStart('0');
+            if(serial==""||serial.Length>30||!serial.All(char.IsAsciiDigit))return Unique(table,primary,fields);
+            string key=table+":id/"+(table=="haengsa"?Part(V(fields,"hnum"))+"/":"")+serial;
+            string prior=primary.Trim('/')!=""?table+":"+primary:
+                "kg:"+table+"/row/"+Fingerprint(fields.Where(x=>x.Key!=column).ToDictionary(x=>x.Key,x=>x.Value));
+            if(!priorKeys.TryAdd(key,prior))throw new DeskError($"{table} 표의 일련번호가 중복됩니다. 한 장부의 원본 백업인지 확인하세요.");
+            return key;
+        }
         foreach(var d in tables["youngga"]){
             if(V(d,"yirum")==""){skipped++;continue;}
             var link=Match(d,V(d,"birum"));
@@ -208,7 +224,7 @@ internal static partial class Import
                 records.Add(new Row{Kind="history",Id=Util.Id(),Link=link,Category=category,
                     Flow=flow,ReviewNote=issue,LegacyAccount=table=="suib"?V(d,"ghm"):null,
                     LegacyClose=table=="suib"?V(d,"settle") switch{"O"=>"결산","X"=>"미결산",_=>null}:null,
-                    External=Unique(table,primary,d),Guest=V(d,"irum"),Name=string.IsNullOrWhiteSpace(title)?category:title,
+                    External=ReferenceKey(table,primary,d),Guest=V(d,"irum"),Name=string.IsNullOrWhiteSpace(title)?category:title,
                     LegacyEventNo=V(d,"hnum"),Intention=table=="haengsa"&&V(d,"gido").Length<=1200?V(d,"gido"):null,
                     Day=dayValue,End=string.CompareOrdinal(endValue,dayValue)>=0?endValue:null,Amount=price??0,LegacyDue=due,Place=V(d,"hcode"),Method=method,
                     Note=Join(V(d,"bigo","memo"),V(d,"gido"),amount==""?"":"이전 금액 "+amount,misu==""?"":"미납 "+misu,
@@ -223,6 +239,6 @@ internal static partial class Import
         if(uncertain>0)warnings.Add($"이름이 일치하지 않거나 동명이인인 {uncertain}건은 자동으로 연결하지 않았습니다.");
         if(partial>0)warnings.Add($"생일을 확인해야 하는 신도 {partial}명은 원본 표기를 메모에 보관합니다.");
         warnings.Add("신도·가족·영가의 주요 항목을 변환합니다. 생일 구분과 복위 관계를 확인하세요. 이전 내역은 조회용이며 새 결산에 합산하지 않습니다.");
-        return new ImportPlan(format,digest,records.ToArray(),counts,warnings){HeadReview=headReview};
+        return new ImportPlan(format,digest,records.ToArray(),counts,warnings){HeadReview=headReview,PriorKeys=priorKeys};
     }
 }

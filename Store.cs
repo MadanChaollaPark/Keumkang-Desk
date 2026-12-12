@@ -224,7 +224,9 @@ internal sealed partial class Store : IDisposable
                 throw new DeskError("금강 자료가 연결되어 있습니다. 전환 모드에서 SQL 백업을 갱신하세요.",409);
             using var q=db.CreateCommand();q.CommandText="SELECT 1 FROM imports WHERE digest=$key";q.Parameters.AddWithValue("$key",plan.Fingerprint);
             if(q.ExecuteScalar()!=null)throw new DeskError("이미 가져온 파일입니다. 중복 반영하지 않았습니다.");
-            var oldExt=rows.Values.Where(x=>x.External!=null).ToDictionary(x=>x.External!,x=>x.Id);
+            var existing=rows.Values.Where(x=>x.External!=null).ToDictionary(x=>x.External!,StringComparer.Ordinal);
+            AlignSerialNumbers(plan,existing);
+            var oldExt=existing.ToDictionary(x=>x.Key,x=>x.Value.Id,StringComparer.Ordinal);
             var byKey=new Dictionary<string,string>();
             static string MemberKey(Row x)=> (x.Name??"").Trim()+"|"+new string((x.Phone??"").Where(char.IsDigit).ToArray());
             foreach(var r in rows.Values)if(!r.Deleted && r.Kind=="member" && r.Phone!=null)byKey.TryAdd(MemberKey(r),r.Id);

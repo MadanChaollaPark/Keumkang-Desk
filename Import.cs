@@ -18,10 +18,10 @@ internal static partial class Import
         ["sujicd"]=new("ghm suji gcd_1 hcd_1 mcd bigo".Split()),
         ["hsjeobsu"]=new("hsjsno hnum mcode sname sny keum misu".Split()),
         ["yghs"]=new("hnum mcode ycode ygyy hcode rcode num yirum birum bon bgwoan ygwoan mang mangend s_date e_date".Split()),
-        ["haengsa"]=new("mcode rcode hnum hcode s_date e_date hsjsno irum keum misu ibkeum gido bigo hsyy".Split()),
+        ["haengsa"]=new("num mcode rcode hnum hcode s_date e_date hsjsno irum keum misu ibkeum gido bigo hsyy".Split()),
         ["suib"]=new("mcode rcode nalja ghm snm mcd suji settle irum bigo keum num si_gb hnum del_gb".Split()),
-        ["keumcld"]=new("nalja head memo".Split()),
-        ["chuck_memo"]=new("mcode nalja memo".Split()),
+        ["keumcld"]=new("no nalja head memo".Split()),
+        ["chuck_memo"]=new("no mcode nalja memo".Split()),
         ["jeonggi_hs"]=new("mcode rcode hnum irum keum misu sname hsjsno sny ibkeum m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12".Split()),
         ["sunab"]=new("mcode rcode hnum irum keum misu sname hsjsno sny ibkeum".Split())
     };

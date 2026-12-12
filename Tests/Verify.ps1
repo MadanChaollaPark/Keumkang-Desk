@@ -40,7 +40,7 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
+    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
@@ -53,6 +53,7 @@ try {
     if ($Database) {
         Register-DeskTest mysql
         Register-DeskTest tls-dump
+        Register-DeskTest serial-live
         if ($Browser) { foreach ($name in 'mysql-ui','catalog','legacy-voids') { Register-DeskTest $name } }
     }
     if ($Scale) {
