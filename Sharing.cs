@@ -10,7 +10,7 @@ internal sealed record NetAction(string Op,string? Address=null,string? Name=nul
     int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false,bool Confirm=false);
 internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false,bool MaskContacts=false);
 internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false,string? Release=null,bool MaskContacts=false,string? Until=null);
-internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false);
+internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false,string? SourceCode=null);
 internal sealed record Access(string Name,string Token,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false);
 internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false,bool MaskContacts=false);
 internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client,string? LocalId=null);
@@ -72,7 +72,7 @@ internal sealed partial class Sharing
         if(ticket.Release!=ReleaseInfo.Version)throw ReleaseInfo.Different();
         return ticket;
     }
-    internal bool AcceptsSeat=>!IsClient&&!IsHosting&&config.Address==null;
+    internal bool AcceptsSeat {get{lock(gate)return config.Client==null&&host==null&&config.Address==null;}}
     bool IsPrivate(IPAddress ip){
         if(test)return ip.Equals(IPAddress.Loopback)||ip.ToString()=="127.0.0.2";
         var b=ip.GetAddressBytes();
@@ -151,15 +151,18 @@ internal sealed partial class Sharing
                     if(config.Peers.Any(x=>x.Name==name))throw new DeskError("이미 등록된 이름입니다.");
                     if(config.Peers.Length+invites.Count>=50)throw new DeskError("먼저 사용하지 않는 연결을 정리하세요.");
                     var token=Util.Secret();
-                    invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15),a.ViewOnly,a.CounterOnly,a.MaskContacts);
+                    invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15),a.ViewOnly,a.CounterOnly,a.MaskContacts,sourceCode);
                     return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token,name,sourceCode,a.ViewOnly,a.CounterOnly,ReleaseInfo.Version,a.MaskContacts),Util.Json)};
                 }
             case "withdraw":
                 lock(gate){invites.Clear();}break;
             case "revoke":
                 lock(gate){Change(config with{Peers=config.Peers.Where(p=>p.Id!=a.Id).ToArray()});}break;
+            case "test-invitation":
+                if(!a.Confirm||!AcceptsSeat)throw new DeskError("연결 전의 창구에서만 점검할 수 있습니다. 담당자에게 받은 초대 파일을 먼저 확인하세요.",409);
+                return await TestInvitation(CheckTicket(JsonSerializer.Deserialize<Ticket>(a.Data??"",Util.Json)));
             case "connect":
-                if(IsHosting || IsClient || config.Address!=null)throw new DeskError("기존 공유 또는 연결을 먼저 중지해 주세요.");
+                if(!AcceptsSeat)throw new DeskError("기존 공유 또는 연결을 먼저 중지해 주세요.");
                 var ticket=CheckTicket(JsonSerializer.Deserialize<Ticket>(a.Data??"",Util.Json));
                 using(var enroll=CreateClient(ticket.Address,ticket.Thumbprint,ticket.Secret)){
                     var check=ticket.SourceCode==null||ticket.SourceCode.StartsWith("FILE",StringComparison.Ordinal)||sourceCode==null?"unknown":

@@ -39,3 +39,6 @@
 #preparedDesk p,#kitResult p,#preparedDesk .agree{margin:0}
 #kitResult ol{padding-inline-start:1.45em;display:grid;gap:8px}
 #kitResult li::marker{font-weight:700;color:var(--primary)}
+
+.invitationTest{display:grid;gap:8px;align-items:start;justify-items:start;margin-top:6px}
+.invitationTest p{margin:0;word-break:keep-all;overflow-wrap:anywhere}

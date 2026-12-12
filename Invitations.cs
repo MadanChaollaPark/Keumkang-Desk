@@ -46,7 +46,7 @@ internal sealed partial class Sharing
                     if(config.Peers.Length+invites.Count-prior.Length+names.Length>50)
                         throw new DeskError("초대 수가 달라졌습니다. 남은 초대를 확인하세요.",409);
                     foreach(var k in prior)invites.Remove(k);
-                    foreach(var t in tickets)invites.Add(Util.Dig(t.Secret),new(t.Name!,expiry,a.ViewOnly,a.CounterOnly,a.MaskContacts));
+                    foreach(var t in tickets)invites.Add(Util.Dig(t.Secret),new(t.Name!,expiry,a.ViewOnly,a.CounterOnly,a.MaskContacts,t.SourceCode));
                 }
             }
             return new(tickets,expiry,Activate);

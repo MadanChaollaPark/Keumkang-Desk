@@ -123,7 +123,7 @@ actions.startShare=()=>{
 actions.invite=()=>formLayer('새 PC 초대',field('직원 또는 창구 이름','name','','text',{required:true,limit:30,placeholder:'예: 접수 2번 창구'})+inviteRole()+'<p class="hint">초대 파일은 한 번만 사용할 수 있습니다. 등록 후에는 파일을 폐기하세요.</p>','초대 파일 저장',async d=>{
  const data=await changeNetwork({op:'invite',name:d.get('name'),...selectedRole(d)});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
 });
-actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk)','.kdesk')+'<p class="hint">한 창구에 배정된 .kdesk 파일 하나만 사용하세요. 사용을 마친 파일은 폐기하세요.</p><label class="agree"><input type="checkbox" required>주 PC에서 직접 전달받은 파일입니다. 이 PC의 장부는 따로 유지됩니다.</label>','연결',async d=>{
+actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk)','.kdesk')+'<p class="hint">한 창구에 배정된 .kdesk 파일 하나만 사용하세요. 사용을 마친 파일은 폐기하세요.</p><label class="agree"><input type="checkbox" required name="approved">주 PC에서 직접 전달받은 파일입니다. 이 PC의 장부는 따로 유지됩니다.</label>'+invitationTestButton('file'),'연결',async d=>{
  if(d.get('file').size>4096)throw Error('올바른 초대 파일을 선택하세요.');
  const text=await d.get('file').text();let ticket;
  try{ticket=JSON.parse(text)}catch{throw Error('초대 파일을 다시 선택하세요.')}

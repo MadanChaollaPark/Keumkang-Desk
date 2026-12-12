@@ -54,7 +54,10 @@ await launch(async(page,errors,root)=>{
   await submit();assert.equal((await status()).network.peers.length,0);
   await client.click('#layer footer [data-fn=close]');await action('preparedDesk');
   await client.screenshot({path:'artifacts/desk-kit.png'});
-  await client.check('#preparedDesk [name=approved]');await submit();
+  await client.check('#preparedDesk [name=approved]');await action('checkInvitation');
+  await client.locator('#invitationProbe').filter({hasText:await page.evaluate(()=>bookNumber())}).waitFor();
+  assert.equal((await status()).network.waiting,2);
+  await submit();
   await client.locator('#counterFind').waitFor();
   assert((await client.evaluate(()=>S.status.network.maskContacts)));
   assert(fs.existsSync(dir+'/shortcut-test/Desktop/해주 간편 창구.lnk'));

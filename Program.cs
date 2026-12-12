@@ -282,9 +282,10 @@ internal sealed class DeskServer
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
-                    if(cmd.Op=="seat"){
+                    if(cmd.Op is "seat" or "test-seat"){
                         if(!ClientSetup())throw new DeskError("기본 장부에서 창구 폴더를 확인하세요.",403);
-                        cmd=kits.Resolve(cmd);
+                        var seat=kits.Resolve(cmd);
+                        cmd=cmd.Op=="test-seat"?seat with {Op="test-invitation",Confirm=true}:seat;
                     }
                     string? comparison=cmd.Op switch{
                         "connect"=>source.LocalCode(),"batch" or "invite"=>ShareCode(),_=>null
@@ -440,6 +441,8 @@ internal sealed class DeskServer
             throw ReleaseInfo.Different();
         }
         ctx.Request.Path=route;
+        if(ctx.Request.Path=="/api/invitation" && HttpMethods.IsPost(ctx.Request.Method))
+            return Json(net.InspectInvitation(ctx.Request.Headers.Authorization.ToString()));
         if(ctx.Request.Path=="/api/enroll" && HttpMethods.IsPost(ctx.Request.Method))
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString(),pending:ctx.Request.Headers["X-Haeju-Pending"].ToString());
