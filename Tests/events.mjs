@@ -11,14 +11,20 @@ await deskTest(async({state,save,command})=>{
  const same=await Promise.allSettled([save(req('03')),save(req('3'))]);
  assert.equal(same.filter(r=>r.status==='fulfilled').length,1);assert.match(same.find(r=>r.status==='rejected').reason.message,/409/);
  await save(req('300'),{},400);
- const writes=await Promise.all(Array.from({length:19},()=>save(req(''))));
+ const first=(await state()).rows.find(x=>x.eventId===ev.id);
+ const repeat=await save(req(''),{},409);assert.match(repeat.error,/기존 내역/);
+ // One verified second registration for the same family, plus eighteen
+ // different applicants, all requesting the next available lantern number.
+ const writes=await Promise.all([save(req(''),{similarRev:first.rev}),
+  ...Array.from({length:18},(_,i)=>save({...req(''),link:null,guest:'연습 방문자 '+i}))]);
  const slots=(await state()).rows.filter(x=>x.eventId===ev.id);
  assert.equal(new Set(slots.map(x=>x.place)).size,20);assert(slots.some(x=>x.place==='20'));
  await save(req(''),{},409);
  const byId=async id=>(await state()).rows.find(x=>x.id===id);
  await save({...await byId(ev.id),numberTo:17},{},409);
  const freed=await byId(writes[0].id);await save(freed,{op:'void',reason:'취소'});
- const reopened=await save(req(''));assert.equal((await byId(reopened.id)).place,freed.place);
+ await save(req(''),{similarRev:freed.rev},409);
+ const reopened=await save(req(''),{similarRev:first.rev});assert.equal((await byId(reopened.id)).place,freed.place);
  console.log('PASS simultaneous 3 and 03 claim, 20 unique numbers, full capacity, protected range and reallocation after cancellation');
  const [all,small,large]=await Promise.all([4,2,20].map((n,i)=>save({kind:'event',name:'모의 행사'+i,day,numberFrom:1,numberTo:n})));
  const picks=async arr=>Promise.all(arr.map(async x=>({id:x.id,rev:(await byId(x.id)).rev})));
