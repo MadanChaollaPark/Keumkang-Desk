@@ -45,7 +45,7 @@ try {
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
     if ($Browser) {
-        foreach ($name in 'flow','bridge-ui','books','external','dated','issues','busy-transition','invitations-ui','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
+        foreach ($name in 'flow','bridge-ui','guide-images','books','external','dated','issues','busy-transition','invitations-ui','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
             Register-DeskTest $name
         }
     }
