@@ -153,6 +153,8 @@ internal sealed partial class Store : IDisposable
             string fingerprint=Fingerprint("save",input);
             if(Repeated(input.Nonce!,fingerprint) is {} prior)return prior;
             var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
+            if(input.WorkingDay!=null&&input.WorkingDay!=Util.Today)
+                throw new DeskError("주 PC의 날짜가 바뀌었습니다. 입력한 날짜와 입금일을 다시 확인하세요. 아직 저장하지 않았습니다.",412);
             if(r.Kind is "history" or "account" or "closing" or "receipt" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
             var old=Find(r.Id);
             if(r.Id!="" && (old==null || r.Rev!=old.Rev || old.Kind!=r.Kind))throw new DeskError("다른 PC에서 변경한 내역입니다. 창을 닫고 새로 고침 후 다시 확인해 주세요.",409);

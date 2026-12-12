@@ -134,7 +134,7 @@ function edit(kind,v={}){
   '<p class="wide hint">사찰 정보는 인쇄물에 사용됩니다.</p>';
  if(kind==='ledger'&&latestClosing())html='<p class="note wide">'+esc(latestClosing().day)+'까지 마감했습니다. 이후 날짜만 입력할 수 있습니다.</p>'+html;
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
- const form=$('#record');let requestNonce=nonce();
+ const form=$('#record'),requestNonce=nonce();let workingDay=S.today;
  if(kind==='member')reviewContactChanges(form,!isNew);
  if(req)updateSlotHint(find(r.eventId));
  form.addEventListener('submit',async e=>{
@@ -167,8 +167,9 @@ function edit(kind,v={}){
       if(!allowDuplicate)return;
     }
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
-    const operation={op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today,...observed};
     const tracked=isNew&&(req||kind==='ledger');
+    const operation={op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,
+      day:tracked?workingDay:S.today,workingDay:tracked?workingDay:undefined,...observed};
     const result=tracked?await verifiedEntry(form,operation):await api('save',operation);
     if(!result)return;
     if(!form.isConnected){toast('저장을 확인했습니다. '+result.code);return}
@@ -178,7 +179,15 @@ function edit(kind,v={}){
     if(result.voided)return;
     if(kind==='member'&&isNew&&S.page==='counter')actions.counterChoose(result.id);
     else if(kind!=='office')details(result.id)
-  }catch(e){problem(e)}finally{submit.disabled=false}
+  }catch(e){
+   if(e.status===412&&form.isConnected){
+    try{
+     await sync(true);
+     if(form.isConnected){workingDay=S.today;reviewNewDay(form,workingDay,req)}
+    }catch{problem(Error('주 PC에서 오늘 날짜를 확인할 수 없습니다. 연결 후 다시 확인하세요.'));return}
+   }
+   problem(e)
+  }finally{submit.disabled=false}
  })
 }
 function voidForm(r){
@@ -313,7 +322,7 @@ async function verifiedEntry(form,operation){
  let result;
  try{result=await api('save',operation)}
  catch(e){
-  if([400,403,409,413,422].includes(e.status)){
+  if([400,403,409,412,413,422].includes(e.status)){
    try{await updateCounterWatch('dismiss',key,true)}catch{}
    throw e
   }
@@ -327,4 +336,17 @@ async function verifiedEntry(form,operation){
  try{await updateCounterWatch('confirmed',key)}catch{}
  if(result.repeated&&form.isConnected){await actions.lastCounter();return null}
  return result
+}
+
+function reviewNewDay(form,day,request){
+ form.querySelector('#dayReview')?.remove();
+ form.querySelector('.formgrid').insertAdjacentHTML('afterbegin',`<div class="note warn wide" id="dayReview">
+  <b>주 PC 기준 오늘　${esc(day)}</b>
+  <p>${request?'접수일은 입력한 날짜를 유지합니다. 지금 받은 금액은 오늘 입금으로 기록합니다.':'현재 입력한 거래일은 그대로입니다. 실제 거래일을 확인하세요.'}</p>
+  <button type="button" class="btn" id="useCurrentDay">${request?'접수일':'거래일'}을 오늘로 맞추기</button>
+  <label class="agree"><input type="checkbox" id="confirmWorkingDay" required>기록할 날짜를 확인했습니다.</label>
+ </div>`);
+ const dayField=form.elements.day,checked=$('#confirmWorkingDay');
+ $('#useCurrentDay').onclick=()=>{dayField.value=day;checked.checked=false};
+ dayField.addEventListener('input',()=>{checked.checked=false})
 }
