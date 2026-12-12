@@ -111,3 +111,14 @@ actions.copies=async()=>{
   download(blob,filename('복구사본')+'.kdb');closeLayer(true);toast('복구 사본을 백업 파일로 저장했습니다.')
  })
 };
+
+actions.checkInstalled=async()=>{
+ showLayer('금강 연결 점검','<p class="note" id="probe">보안 연결과 표 구성을 확인합니다. 신도와 거래 내역은 불러오지 않습니다.</p>');
+ const area=$('#probe');
+ const check=await api('bridge/check',{installed:true});
+ if(!area.isConnected)return;
+ const content=`<p class="note ${check.ready?'':'warn'}">${esc(check.message)}</p>
+  ${check.tables.length?`<p><b>인식한 표　${check.tables.length}개</b></p><p>${check.tables.map(x=>esc(sourceNames[x]||x)).join(' · ')}</p>`:''}
+  <p class="hint">${esc(check.at)} 기준 · 실제 자료와 금액은 아직 확인하지 않았습니다. 금강과 해주 모두 장부를 변경하지 않았습니다.</p>`;
+ showLayer('금강 연결 점검',content,btn('닫기','close')+(check.ready?btn('금강 DB 연결','bridgeConnect','db','primary'):btn('SQL 백업 열기','bridgeFile','upload','primary')),'narrow')
+};

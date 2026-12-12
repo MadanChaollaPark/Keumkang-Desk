@@ -15,6 +15,11 @@ await withMaria(async({client,query,seed})=>{
    const first=await save({kind:'member',name:'해주 자체 등록'});
    const original=await state();
    const id=(await api('source-id',{})).code;
+   const ready=await api('bridge/check',installed);
+   assert(ready.ready&&ready.consistent);assert(ready.tables.includes('sindo2'));assert(!ready.tables.includes('outside_scope'));
+   const info=JSON.stringify(ready);
+   for(const x of [client.password,client.server,client.database,client.user,'연습구름','연습동'])assert(!info.includes(x));
+   assert.deepEqual(await state(),original);
    const p=await api('bridge/preview',installed);
    assert.equal(p.code,id);assert.equal(p.total,5);assert.equal(p.added,5);
    assert.equal(p.live,true);assert.equal(p.consistent,true);
@@ -93,6 +98,7 @@ await withMaria(async({client,query,seed})=>{
  await deskTest(async({api})=>{await api('bridge/preview',installed,403)},{demo:true});
 });
 await deskTest(async({api,state,save})=>{
+ assert.equal((await api('bridge/check',installed)).ready,false);
  await api('bridge/refresh',{},503);assert.deepEqual((await state()).rows,retained.rows);
  await save({kind:'plan',name:'서버 중단 후 업무',day:'2026-12-14'});
  assert.equal((await state()).rows.length,retained.rows.length+1);

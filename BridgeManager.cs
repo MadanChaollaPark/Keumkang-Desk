@@ -108,6 +108,10 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
         if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
             throw new DeskError("해주 장부가 변경되었습니다. 새로 고침해 주세요.",409);
         switch(path){
+            case "/api/bridge/check":{
+                var input=await DeskServer.Body<SourceInput>(ctx,8192);
+                return await Readiness.Check(input,locator,ctx.RequestAborted);
+            }
             case "/api/bridge/preview":
             case "/api/bridge/refresh":{
                 pending=null;

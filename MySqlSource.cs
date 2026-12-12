@@ -56,12 +56,12 @@ internal static class MySqlSource
         ["keumcld"]=["nalja","memo"],["chuck_memo"]=["mcode","memo"],
         ["sunab"]=["hnum","mcode"],["jeonggi_hs"]=["mcode","hnum"]
     };
-    internal static async Task<LegacySnapshot> Read(SourceInput input,CancellationToken cancel)
+    internal static async Task<LegacySnapshot> Read(SourceInput input,CancellationToken cancel,bool schemaOnly=false)
     {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         deadline.CancelAfter(TimeSpan.FromSeconds(165));
         try{
-            return await Run(input,deadline.Token);
+            return await Run(input,deadline.Token,schemaOnly);
         }catch(DeskError){throw;}
         catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
         catch(MySqlException ex) when(ex.Number is 1044 or 1045 or 1142 or 1143 or 1227 or 1698){
@@ -72,11 +72,21 @@ internal static class MySqlSource
             throw new DeskError("이 서버는 읽기 전용 전환 방식을 지원하지 않습니다. 금강에서 만든 SQL 백업을 사용하세요.");
         }catch(OperationCanceledException){
             throw new DeskError("읽기 시간이 초과되었습니다. 신도·영가만 불러오거나 백업 파일을 사용하세요.",504);
+        }catch(Exception ex) when(TransportIssue(ex)){
+            throw new DeskError("금강 서버의 보안 연결 또는 인증서를 확인할 수 없습니다. 보안 확인을 생략하지 말고 금강 SQL 백업을 사용하세요.",503);
         }catch(Exception){
             throw new DeskError("금강 서버와 연결하지 못했습니다. 서버 상태와 인증서를 확인하세요. SQL 백업을 열어도 됩니다. 해주 장부는 유지됩니다.",503);
         }
     }
-    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct)
+    static bool TransportIssue(Exception ex)
+    {
+        for(Exception? e=ex;e!=null;e=e.InnerException){
+            if(e is System.Security.Authentication.AuthenticationException||e.Message.Contains("ssl",StringComparison.OrdinalIgnoreCase)||
+                e.Message.Contains("tls",StringComparison.OrdinalIgnoreCase)||e.Message.Contains("certificate",StringComparison.OrdinalIgnoreCase))return true;
+        }
+        return false;
+    }
+    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct,bool schemaOnly)
     {
         bool pinned=!string.IsNullOrEmpty(input.Pin);
         var config=new MySqlConnectionStringBuilder{
@@ -120,6 +130,16 @@ internal static class MySqlSource
         if(!schema.ContainsKey("sindo1")&&!schema.ContainsKey("sindo2"))
             throw new DeskError("금강 신도 장부를 찾지 못했습니다. 장부와 읽기 권한을 확인하세요.");
         if(!consistent)notes.Add("일부 표는 읽는 도중 바뀔 수 있습니다. 금강 입력을 멈춘 뒤 건수를 대조하세요. 자동 반영은 중지됩니다.");
+        if(schemaOnly){
+            var match=new Dictionary<string,int>();
+            foreach(var key in wanted){
+                if(!schema.TryGetValue(key,out var fields)||!Necessary[key].All(fields.Fields.Contains))continue;
+                match[key]=Import.Fields[key].Count(fields.Fields.Contains);
+            }
+            await tx.RollbackAsync(ct);
+            if(!match.ContainsKey("sindo1")&&!match.ContainsKey("sindo2"))throw new DeskError("신도 자료에 필요한 열을 찾지 못했습니다.");
+            return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent);
+        }
         int total=0;long length=0;
         foreach(var t in wanted){
             if(!schema.TryGetValue(t,out var table)){

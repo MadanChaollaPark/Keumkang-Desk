@@ -17,6 +17,10 @@ internal static class Program
         string? Arg(string flag){var i=Array.IndexOf(args,flag);return i>=0 && i+1<args.Length ? args[i+1]:null;}
         string? endpoint=Arg("--endpoint");
         bool demo=args.Contains("--demo");
+        if(args.Contains("--check-source")){
+            if(demo||quiet&&Arg("--data")==null)return 2;
+            return Readiness.Report(new SourceLocator(quiet?Arg("--data"):null),Arg("--report")).GetAwaiter().GetResult();
+        }
         string folder=Path.GetFullPath(Arg("--data")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KeumkangDesk",demo?"practice":"office"));
         if((quiet && (endpoint==null || Arg("--data")==null)) || (demo && !quiet && Arg("--data")!=null))return 2;
         var key=Util.Dig(folder.ToUpperInvariant())[..26];

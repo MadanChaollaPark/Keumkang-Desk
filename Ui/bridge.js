@@ -12,7 +12,7 @@ function sourcePanel(){
   <span class="chip green">${ico('screen',22)}</span><div class="grow"><h2>이 PC의 금강 장부</h2>
   <p>${S.status.installed?'각 창구의 코드를 비교하세요. 코드가 다르면 같은 장부인지 먼저 확인하세요.':'표준 설치 폴더에서 금강 설정을 찾지 못했습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.'}</p></div>
   ${sourceCode?`<output class="sourceCode">${esc(sourceCode)}</output>`:''}
-  ${S.status.installed?btn(sourceCode?'다시 확인':'장부 코드 확인','compareSource','refresh'):''}</div>`
+  ${S.status.installed?btn(sourceCode?'코드 다시 확인':'장부 코드 확인','compareSource','refresh'):''}${S.status.admin&&S.status.installed?btn('연결만 점검','checkInstalled','db','soft'):''}</div>`
 }
 function legacyCounts(){
  const stats=[['member','금강 신도','명','people'],['spirit','금강 영가','위','lotus'],['history','이전 내역','건','book']];
