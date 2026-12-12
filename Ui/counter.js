@@ -17,7 +17,7 @@ function counterPage(){
  if(!S.counter||S.counter.instance!==S.instance)resetCounter();
  const c=S.counter,r=counterPerson(),read=S.status.network.viewOnly;
  const stage=c.done?3:r?2:1;
- const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1>${S.status.network.counterOnly?'<p class="hint">신규 신도와 접수·수납을 등록합니다. 수정과 취소는 담당자에게 문의하세요.</p>':''}</div>
+ const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1>${S.status.network.counterOnly?'<p class="hint">신규 신도와 접수·수납을 등록합니다. 수정과 취소는 담당자에게 문의하세요.</p>':''}${S.status.network.maskContacts?'<p class="hint">연락처 가림 · 전화 끝 네 자리와 신도번호로 확인하세요. 동명이인은 주 PC에 문의하세요.</p>':''}</div>
  <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${S.status.counterWatch&&!S.status.counterWatch.pending&&stage===1?btn('마지막 저장 확인','lastCounter','book'):''}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
  const wrap=body=>`<div class="counterPage">${top}${paperWork()}${lessonGuide(r,c.done)}${body}</div>`;

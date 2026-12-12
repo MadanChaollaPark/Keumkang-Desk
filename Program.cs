@@ -397,13 +397,13 @@ internal sealed class DeskServer
         }));
         return app;
     }
-    async Task<IResult> Data(HttpContext ctx,string actor,bool admin,bool counterOnly=false)
+    async Task<IResult> Data(HttpContext ctx,string actor,bool admin,bool counterOnly=false,bool maskContacts=false)
     {
         var r=ctx.Request;
         if(r.Path=="/api/state" && HttpMethods.IsGet(r.Method)){
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
-            if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit));
-            return Json(store.State(since,r.Query["instance"],admin));
+            if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit,maskContacts));
+            return Json(store.State(since,r.Query["instance"],admin,maskContacts));
         }
         if(r.Path=="/api/work" && HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
@@ -433,8 +433,8 @@ internal sealed class DeskServer
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString(),pending:ctx.Request.Headers["X-Haeju-Pending"].ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
-        if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly));
+        if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly,who.MaskContacts));
         if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
-        return await Data(ctx,who.Name,false,who.CounterOnly);
+        return await Data(ctx,who.Name,false,who.CounterOnly,who.MaskContacts);
     });
 }

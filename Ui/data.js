@@ -121,7 +121,7 @@ actions.startShare=()=>{
  <label class="agree"><input type="checkbox" required>신뢰하는 내부망이며 다른 PC의 장부 열람과 입력을 허용합니다.</label>`,'공유 시작',d=>changeNetwork({op:'start',address:d.get('address')}))
 };
 actions.invite=()=>formLayer('새 PC 초대',field('직원 또는 창구 이름','name','','text',{required:true,limit:30,placeholder:'예: 접수 2번 창구'})+inviteRole()+'<p class="hint">초대 파일은 한 번만 사용할 수 있습니다. 등록 후에는 파일을 폐기하세요.</p>','초대 파일 저장',async d=>{
- const data=await changeNetwork({op:'invite',name:d.get('name'),viewOnly:d.get('access')==='view',counterOnly:d.get('access')==='counter'});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
+ const data=await changeNetwork({op:'invite',name:d.get('name'),...selectedRole(d)});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
 });
 actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk)','.kdesk')+'<p class="hint">한 창구에 배정된 .kdesk 파일 하나만 사용하세요. 사용을 마친 파일은 폐기하세요.</p><label class="agree"><input type="checkbox" required>주 PC에서 직접 전달받은 파일입니다. 이 PC의 장부는 따로 유지됩니다.</label>','연결',async d=>{
  if(d.get('file').size>4096)throw Error('올바른 초대 파일을 선택하세요.');
@@ -175,10 +175,15 @@ actions.print=id=>{
  if(r.kind==='event')return paper(r.name+' · 접수 명단',gridPrint(['신청자','접수일','등번호','동참금','남은 금액'],sortByPlace(rows('request').filter(x=>x.eventId===id)).map(x=>[person(x),x.day,x.place,won(x.amount),won(balance(x))])))
 };
 
-function deskRole(peer){return peer.viewOnly?'조회 전용':peer.counterOnly?'간편 접수 입력':'조회 및 입력'}
+function deskRole(peer){return peer.viewOnly?'조회 전용':peer.maskContacts?'간편 접수 입력 · 연락처 가림':peer.counterOnly?'간편 접수 입력':'조회 및 입력'}
+function selectedRole(form){
+ const v=form.get('access');
+ if(!['write','counter','masked','view'].includes(v))throw Error('창구 권한을 선택하세요.');
+ return {viewOnly:v==='view',counterOnly:v==='counter'||v==='masked',maskContacts:v==='masked'}
+}
 function inviteRole(){
- return select('창구 권한','access','write',[['write','조회 및 입력'],['counter','간편 접수 입력'],['view','조회 전용']])+
- '<p class="hint wide">모든 창구에서 공유 장부를 볼 수 있습니다. ‘간편 접수 입력’은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 기존 내역을 수정하거나 취소할 수 없습니다.</p>'
+ return select('창구 권한','access','write',[['write','조회 및 입력'],['counter','간편 접수 입력'],['masked','간편 접수 입력 · 연락처 가림'],['view','조회 전용']])+
+ '<p class="hint wide">모든 창구에 이름과 가족 관계, 거래 금액이 보입니다. 간편 접수 입력은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 연락처 가림을 선택하면 전화 끝 네 자리만 공유하고 주소·이메일·생일·기일·메모·축원 내용은 보내지 않습니다.</p>'
 }
 actions.batchInvite=()=>{
  formLayer('여러 대 초대',`<p class="note">압축 파일에는 PC마다 한 번씩만 사용할 수 있는 초대 파일이 들어 있습니다. 주 PC를 1번으로 정했다면 2번부터 19개를 만들면 됩니다.</p>
@@ -189,7 +194,7 @@ actions.batchInvite=()=>{
   </div><p id="batchRange" class="hint"></p>
   <label class="agree"><input type="checkbox" required>주 PC에서만 압축을 풉니다. 각 창구에는 그 PC의 파일 하나만 전달합니다. 같은 이름으로 다시 만들면 이전의 미사용 초대가 취소됩니다.</label>`,
   '초대 파일 만들기',async d=>{
-   const payload={op:'batch',name:d.get('name'),minutes:Number(d.get('minutes')),start:Number(d.get('start')),count:Number(d.get('count')),viewOnly:d.get('access')==='view',counterOnly:d.get('access')==='counter'};
+   const payload={op:'batch',name:d.get('name'),minutes:Number(d.get('minutes')),start:Number(d.get('start')),count:Number(d.get('count')),...selectedRole(d)};
    const blob=await api('network',payload,true);
    download(blob,filename('창구초대')+'.zip');closeLayer(true);S.status=await api('status');draw();
    toast('초대 파일 '+payload.count+'개를 압축해 저장했습니다.')

@@ -7,9 +7,13 @@ internal sealed partial class Store
     // up on a subsequent page. A client publishes the result after the final page.
     Row[]? ordered;
     static bool Visible(Row row,bool admin)=>admin||row.Kind is not ("memo" or "receipt");
-    static Row ForDesk(Row row,bool admin)=>admin||!row.Deleted?row:
-        new Row{Id=row.Id,Kind=row.Kind,Rev=row.Rev,Deleted=true};
-    public object SyncPage(long since,string? from,bool admin,int limit)
+    static Row ForDesk(Row row,bool admin,bool maskContacts)
+    {
+        if(admin)return row;
+        if(row.Deleted)return new Row{Id=row.Id,Kind=row.Kind,Rev=row.Rev,Deleted=true};
+        return maskContacts?CounterView(row):row;
+    }
+    public object SyncPage(long since,string? from,bool admin,int limit,bool maskContacts=false)
     {
         if(limit is <1 or >4000)throw new DeskError("한 번에 읽을 수 있는 양은 1 ~ 4,000건입니다.");
         lock(gate){
@@ -30,7 +34,7 @@ internal sealed partial class Store
                     var row=ordered[i];
                     if(!Visible(row,admin)||reset&&row.Deleted)continue;
                     if(list.Count==limit){more=true;break;}
-                    list.Add(ForDesk(row,admin));
+                    list.Add(ForDesk(row,admin,maskContacts));
                 }
             }
             return new {instance,version=more?list[^1].Rev:version,through=version,reset,more,bridge,rows=list,
