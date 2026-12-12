@@ -107,6 +107,10 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         string site=store.SourceInfo?.Site??"FILE"+Util.Dig(store.Instance);
         if(link){
             var source=locator.ReadAddress();
+            var expected=Import.DatabaseIdentity(source.Database);
+            if(plan.DatabaseTag!=null&&!Util.Eq(expected,plan.DatabaseTag))
+                throw new DeskError("백업에 기록된 장부 이름이 설치된 금강 설정과 다릅니다. 여러 PC 대조를 확인하고 별도 장부에서 검토하세요.",409);
+            plan=plan with {DatabaseTag=expected};
             site=SourceLocator.SourceId(source.Server,source.Port,source.Database);
         }
         plan.Warnings.Insert(0,"파일은 금강 서버의 현재 상태와 다를 수 있습니다. 원본 장부와 백업 일자를 확인하세요.");

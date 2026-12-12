@@ -258,6 +258,7 @@ internal sealed partial class Store : IDisposable
     public object Import(ImportPlan plan,string actor,bool confirm,long expected)
     {
         lock(gate){
+            if(plan.Incomplete&&confirm)throw new DeskError("완료 표시가 없는 백업입니다. 전환 모드에서 날짜와 자료를 대조한 다음 확인하세요.",409);
             if(plan.HeadReview.Count>0)throw new DeskError("금강 대주 표시를 확인해야 합니다. 전환 모드에서 가구를 대조한 뒤 반영하세요.",409);
             if(bridge!=null&&plan.Format.StartsWith("SQL",StringComparison.Ordinal))
                 throw new DeskError("금강 자료가 연결되어 있습니다. 전환 모드에서 SQL 백업을 갱신하세요.",409);

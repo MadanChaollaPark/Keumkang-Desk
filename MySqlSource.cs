@@ -184,7 +184,8 @@ internal static class MySqlSource
         await tx.RollbackAsync(ct);
         ct.ThrowIfCancellationRequested();
         var site=input.Site();
-        var plan=Import.MapLegacy(tables,"금강 DB · 읽기 전용",Util.Dig(site+"|"+date+"|"+Util.Id()),notes);
+        var plan=Import.MapLegacy(tables,"금강 DB · 읽기 전용",Util.Dig(site+"|"+date+"|"+Util.Id()),notes)
+            with {DatabaseTag=Import.DatabaseIdentity(input.Database)};
         return new LegacySnapshot(plan,site,input.Scope,date,true,consistent);
     }
 }

@@ -12,16 +12,40 @@ internal static partial class Import
     internal const long ArchiveLimit=512L*1024*1024;
     const int LineLimit=32*1024*1024;
     static readonly Regex UseDb=new(@"(?i)^\s*USE\s+\x60?(?<db>[\w-]+)\x60?\s*;\s*$",RegexOptions.CultureInvariant);
+    internal static string DatabaseIdentity(string name)=>Util.Dig("haeju-db:"+name.Trim().ToLowerInvariant());
     sealed class DumpStats(string scope)
     {
         string? owner;
-        public string? DatabaseTag=>owner==null?null:Util.Dig("haeju-db:"+owner.ToLowerInvariant());
+        public string? DatabaseTag=>owner==null?null:DatabaseIdentity(owner);
         public string Scope=>scope;
         public string? Year {get;}=SourceScope.Year(scope);
         public int Rows;
         public bool HasHeader;
         public bool Complete;
         public string? When;
+        public static DeskError Mixed()=>new("완료 표시 뒤에 다른 자료가 있거나 백업이 여러 개입니다. 장부별로 한 번에 만든 사본을 선택하세요.");
+        public void Comment(string line)
+        {
+            if(line.StartsWith("-- MySQL dump")||line.StartsWith("-- MariaDB dump")){
+                if(HasHeader||Complete||Rows>0)throw Mixed();
+                HasHeader=true;
+            }
+            const string current="-- Current Database:";
+            if(line.StartsWith(current,StringComparison.OrdinalIgnoreCase))Owner(line[current.Length..].Trim().Trim('\x60'));
+            if(line.StartsWith("-- Host:",StringComparison.OrdinalIgnoreCase)){
+                const string key="Database:";
+                int start=line.LastIndexOf(key,StringComparison.OrdinalIgnoreCase);
+                if(start>=0)Owner(line[(start+key.Length)..].Trim().Trim('\x60'));
+            }
+            const string done="-- Dump completed on ";
+            if(line.StartsWith(done,StringComparison.Ordinal)||line.TrimEnd()=="-- Dump completed"){
+                if(Complete)throw Mixed();
+                Complete=true;
+                if(line.Length>done.Length&&DateTime.TryParseExact(line[done.Length..].Trim(),"yyyy-MM-dd HH:mm:ss",
+                    CultureInfo.InvariantCulture,DateTimeStyles.None,out var stamp))
+                    When=stamp.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture);
+            }
+        }
         public void Owner(string name)
         {
             if(name.Length==0)return;
@@ -62,6 +86,7 @@ internal static partial class Import
                 using var reader=new StreamReader(payload??input,encoding,true,32768,true);
                 var columns=new Dictionary<string,string[]>();var tables=NewTables();var stats=new DumpStats(scope);
                 foreach(var statement in Statements(reader,stats)){
+                    if(stats.Complete)throw DumpStats.Mixed();
                     if(statement.StartsWith("USE",StringComparison.OrdinalIgnoreCase)){
                         var used=UseDb.Match(statement);
                         if(!used.Success)throw new DeskError("백업에 있는 장부 이름을 구분하지 못했습니다.");
@@ -75,7 +100,7 @@ internal static partial class Import
                 if(stats.When!=null)notes.Add($"SQL에 기록된 백업 완료 시각　{stats.When}");
                 if(!tables["sindo1"].Any()&&!tables["sindo2"].Any())notes.Add("신도 원본이 없는 자료입니다. 신도와의 연결을 확인하세요.");
                 if(SourceScope.Description(scope) is { } scopeNote)notes.Add(scopeNote);
-                if(reader.CurrentEncoding.CodePage is 1200 or 1201)label="UTF-16";
+                label=reader.CurrentEncoding.CodePage switch{1200 or 1201=>"UTF-16",12000 or 12001=>"UTF-32",65001=>"UTF-8",_=>label};
                 return MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes) with {
                     DumpedAt=stats.When,Incomplete=stats.HasHeader&&!stats.Complete,DatabaseTag=stats.DatabaseTag
                 };
@@ -93,19 +118,24 @@ internal static partial class Import
 
     static IEnumerable<string> Lines(TextReader reader)
     {
-        char[] chars=new char[32768];var b=new StringBuilder();long total=0;
+        char[] chars=new char[32768];var b=new StringBuilder();long total=0;bool afterCr=false;
         while(true){
             int count=reader.Read(chars,0,chars.Length);
             if(count==0)break;
             if((total+=count)>ArchiveLimit)throw new DeskError("압축을 푼 자료가 너무 큽니다. 장부를 나누어 주세요.");
             if(Array.IndexOf(chars,'\0',0,count)>=0)throw new DeskError("금강 SQL 텍스트 파일을 선택하세요.");
+            if(Array.IndexOf(chars,'\ufffd',0,count)>=0)throw new DeskError("한글을 복원할 수 없는 문자가 있습니다. 원본 백업의 문자 인코딩을 확인하세요.");
             int offset=0;
             while(offset<count){
-                var split=Array.IndexOf(chars,'\n',offset,count-offset);
-                int end=split<0?count:split;
+                if(afterCr){
+                    afterCr=false;
+                    if(chars[offset]=='\n'&&++offset==count)break;
+                }
+                int split=chars.AsSpan(offset,count-offset).IndexOfAny('\n','\r');
+                int end=split<0?count:offset+split;
                 if(b.Length+end-offset>LineLimit)throw new DeskError("한 줄이 32MB를 넘습니다. SQL 백업을 작은 단위로 나누세요.");
                 b.Append(chars,offset,end-offset);
-                if(split>=0){yield return b.ToString().TrimEnd('\r');b.Clear();}
+                if(split>=0){afterCr=chars[end]=='\r';yield return b.ToString();b.Clear();}
                 offset=end+1;
             }
         }
@@ -124,13 +154,7 @@ internal static partial class Import
                 }
                 if(custom)continue;
                 if(left.StartsWith("-- ")){
-                    if(left.StartsWith("-- MySQL dump")||left.StartsWith("-- MariaDB dump"))stats.HasHeader=true;
-                    const string done="-- Dump completed on ";
-                    if(left.StartsWith(done,StringComparison.Ordinal)){
-                        stats.Complete=true;
-                        if(DateTime.TryParseExact(left[done.Length..].Trim(),"yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture,DateTimeStyles.None,out var stamp))
-                            stats.When=stamp.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture);
-                    }
+                    stats.Comment(left);
                     continue;
                 }
             }
