@@ -64,3 +64,28 @@
 .budgetRows td:nth-child(3){min-width:107px;white-space:normal;overflow-wrap:anywhere}
 .budgetRows tr:not([data-fn]){cursor:default}
 @media(max-width:500px){.budgetHead .field{flex:1;min-width:96px}}
+
+.cashBar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.cashLine{display:grid;grid-template-columns:minmax(156px,2fr) minmax(110px,1fr) minmax(120px,1.1fr) minmax(105px,.95fr);gap:14px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cashLine small,.cashLine label span{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 4px}
+.cashLine input{display:block;text-align:right;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.cashLine>div:last-child{text-align:right}
+#cashSummary{background:var(--light);color:var(--active);border-radius:10px;padding:12px;font-weight:700;line-height:1.6}
+#cashDesk .hint{line-height:1.7}
+@media(max-width:770px){
+ .cashLine{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .cashLine>div:first-child{grid-column:1/-1}
+ .cashLine>div:last-child{grid-column:1/-1;text-align:left}
+ .cashLine>div:last-child small{display:inline;margin-right:8px}
+}
+@media print{
+ #paper .cashReport h1{margin-bottom:5mm;font-size:19pt}
+ #paper .cashReport h3,#paper .cashReport p{margin:2mm 0}
+ #paper .cashReport p{font-size:9pt}
+ #paper .cashReport footer{margin-top:4mm;padding-top:2mm}
+ #paper .cashReport table{table-layout:fixed;font-size:9pt;width:100%;margin:4mm 0}
+ #paper .cashReport td,#paper .cashReport th{padding:1.3mm 1mm;text-align:right;overflow-wrap:anywhere;white-space:normal}
+ #paper .cashReport td:first-child,#paper .cashReport th:first-child{text-align:left;width:16%}
+ #paper .cashReport th:nth-child(2),#paper .cashReport th:last-child{width:8%}
+ #paper .cashReport tr{break-inside:avoid}
+}

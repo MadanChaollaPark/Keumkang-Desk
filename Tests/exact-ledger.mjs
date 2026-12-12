@@ -36,6 +36,7 @@ await launch(async(page,errors,root,url)=>{
  const counts={count:10002,income:String(received),expense:'87',cashIn:String(received),cashOut:'0'};
  closing=await api('work',{nonce:nonce(),op:'closeLedger',day,rev:out.version,totals:counts});
  await page.evaluate(async()=>{await sync(true);draw()});
+ const cash=await api('handover',{day});assert.equal(cash.totals.cashIn,String(received));assert.equal(cash.closedThrough,day);
  const home=await page.locator('.stat[data-fn=todayLedger] strong').textContent();
  assert.equal(home,display(received));
  await page.click('#nav [data-go=ledger]');

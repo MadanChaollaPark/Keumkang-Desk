@@ -164,7 +164,8 @@ function frame(){
  }else $('#rail').hidden=false;
 }
 function draw(){
- frame();paintPage();
+ const query=searchAtRedraw();if(query===false)return;
+ frame();paintPage();resumeSearch(query);
  document.title=(S.status.seat?'[창구 연결 대기] ':S.status.demo?'[연습] ':otherBook()?'['+S.status.book.name+'] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||subPages[S.page]?.[0]||'')+' · 해주 종무실 '+S.status.release;
 }
 function paintPage(){
@@ -185,6 +186,7 @@ function paintPage(){
  if(otherBook())body.insertAdjacentHTML('afterbegin',bookBanner());
  if(S.positionWarning)body.insertAdjacentHTML('afterbegin',`<p role="alert" class="note warn">${esc(S.positionWarning)}</p>`);
  if(S.detail && !find(S.detail))S.detail=null;
+ tagSearchFields();
 }
 function go(p,opt={}){
  if(!sections.some(v=>v[0]===p)&&!Object.hasOwn(subPages,p))return;

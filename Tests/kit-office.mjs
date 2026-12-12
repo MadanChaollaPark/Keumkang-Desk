@@ -53,7 +53,10 @@ await deskTest(async host=>{
  assert.equal(network.waiting,0);assert.equal(network.peers.length,n-1);
  assert(network.peers.every(p=>p.counterOnly&&p.maskContacts));
  assert.equal(new Set(network.peers.map(p=>p.name)).size,n-1);
- const rows=(await host.state()).rows;
+ const received=await host.state(),rows=received.rows;
+ const worksheet=await host.api('handover',{day:received.today});
+ assert.equal(worksheet.desks.length,n);assert.equal(worksheet.totals.cashIn,String((n*(n+1)/2-1)*1000));
+ for(const s of data)assert.equal(worksheet.desks.find(d=>d.name==='창구 '+s.code).totals.cashIn,String(s.i*1000));
  for(const kind of ['member','request','ledger'])assert.equal(rows.filter(r=>r.kind===kind).length,n-1);
  assert.equal(rows.filter(r=>r.kind==='ledger').reduce((a,r)=>a+r.amount,0),(n*(n+1)/2-1)*1000);
  await deskTest(async d=>{

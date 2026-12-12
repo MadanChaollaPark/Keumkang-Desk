@@ -69,7 +69,7 @@ function financeReport(){
 function financeView(){
  const prior=isPriorBook(),report=financeReport(),{start,end,title,caption,headers,list,summary:t,review,removed}=report;
  const right=btn('거래 목록','bookReturn','wallet')+btn('예산 대비 실적','budgets','book')+btn('계정과목','accounts','grid')+btn('마감표','closeHistory','book')+
-  (!prior&&S.status.admin?btn('마감하기','closeBook','check','primary'):'');
+  (!prior&&S.status.admin?btn('창구별 현금 대조','handover','coins','soft')+btn('마감하기','closeBook','check','primary'):'');
  const source=`<select data-book="source" aria-label="결산 장부">${opts([['haeju','해주 장부'],['previous','금강 이전 회계']],book.source)}</select>`;
  const period=`<div class="tabs">${[['day','일 결산'],['month','월 결산'],['year','연 결산'],['range','기간 지정']].map(([value,label])=>`<button type="button" class="${value===book.period?'selected':''}" data-fn="bookPeriod" data-arg="${value}">${label}</button>`).join('')}</div>`;
  const date=(key,label,value)=>`<input type="date" data-book="${key}" aria-label="${label}" value="${esc(value)}">`;

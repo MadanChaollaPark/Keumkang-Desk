@@ -166,6 +166,26 @@ try{
   assert.equal(visible.rows.filter(r=>r.kind==='ledger').reduce((n,x)=>n+x.amount,0),total)
  });
  log('PASS one winner for one shared balance. Every desk sees the same final total',{postings:postings.length,paid:total,competing:count,blocked:count-1});
+ const office=await browser.newPage({locale:'ko-KR',timezoneId:'Asia/Seoul',viewport:{width:1300,height:810}});
+ await office.route('**/*',r=>new URL(r.request().url()).origin===main.url.origin?r.continue():r.abort());
+ await office.goto(main.url.href);
+ await office.click('#nav [data-go=ledger]');await office.click('[data-fn=finance]');await office.click('[data-fn=handover]');
+ await office.locator('.cashLine').first().waitFor();
+ assert.equal(await office.locator('.cashLine').count(),count);
+ for(let i=0;i<count;i++){
+  const row=office.locator('.cashLine').nth(i),name=await row.locator('b').first().textContent();
+  const posted=postings.filter(p=>p.author===name&&p.method==='현금');
+  assert(posted.length>=2);
+  await row.locator('[data-amount=actual]').fill(String(posted.reduce((a,p)=>a+p.amount,0)));
+  assert.equal(await row.locator('#cashDiff'+i).innerText(),'일치');
+ }
+ assert((await office.innerText('#cashSummary')).includes('일치 '+count+'곳'));
+ await office.evaluate(()=>window.print=()=>{});await office.click('#cashPrint');
+ await office.locator('#paper .cashReport').waitFor({state:'attached'});
+ assert(!(await office.locator('#paper').textContent()).includes('연습신도'));
+ await office.pdf({path:'artifacts/office-cash.pdf',format:'A4',printBackground:true});
+ assert.equal((await main.state()).version,final.version);
+ log('PASS printed cash worksheet for every desk without changing the book',{desksChecked:count});
 }finally{
  if(browser)await browser.close();
  await Promise.allSettled(seats.slice(1).map(s=>s.desk?.stop()));

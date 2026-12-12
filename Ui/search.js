@@ -135,3 +135,52 @@ function keyboardLookup(event){
  input.setAttribute('aria-activedescendant',items[n].id);
  items[n].scrollIntoView({block:'nearest'});return true
 }
+
+/* A read started when the desk was idle can finish while a name is being typed.
+   Keep the query only in this book, page and customer session. Rebuild matches
+   from the new rows rather than replaying a selection by position. */
+const searchOwners=new WeakMap();
+function tagSearchFields(){
+ for(const el of document.querySelectorAll('#lookup,#counterFind,#filterTerm')){
+  if(!searchOwners.has(el))searchOwners.set(el,{instance:S.instance,page:S.page,customer:S.counter})
+ }
+}
+function sameSearch(el){
+ const owner=searchOwners.get(el);
+ return owner&&owner.instance===S.instance&&owner.page===S.page&&owner.customer===S.counter&&
+  S.connected&&!S.revoked&&!S.status.seat&&!screenEnded
+}
+let composingSearch=null,redrawSearch=false;
+document.addEventListener('compositionstart',e=>{
+ if(searchOwners.has(e.target)){composingSearch=e.target;redrawSearch=false}
+});
+function endSearchInput(e){
+ if(e.target!==composingSearch)return;
+ const el=composingSearch;composingSearch=null;
+ if(redrawSearch){
+  redrawSearch=false;
+  setTimeout(()=>{if(el.isConnected&&sameSearch(el))draw()},0)
+ }
+}
+document.addEventListener('compositionend',endSearchInput);
+document.addEventListener('focusout',endSearchInput);
+function searchAtRedraw(){
+ const el=searchOwners.has(document.activeElement)?document.activeElement:$('#counterFind');
+ if(!el||!sameSearch(el))return;
+ if(el===composingSearch){redrawSearch=true;return false}
+ const box=el.id==='filterTerm'?null:suggestions(el);
+ return {id:el.id,value:el.value,start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection,
+  active:el===document.activeElement,hidden:box?.hidden}
+}
+function resumeSearch(q){
+ if(!q)return;
+ const el=document.getElementById(q.id);if(!el||!sameSearch(el))return;
+ if(q.id!=='filterTerm'){
+  el.value=q.value;
+  if(q.id==='counterFind')findCounterPerson(el);else globalResults(el);
+  if(q.hidden)hideSuggestions(el)
+ }
+ if(!q.active||$('#layer').childElementCount)return;
+ el.focus({preventScroll:true});
+ if(q.start!=null)el.setSelectionRange(q.start,q.end,q.direction||'none')
+}
