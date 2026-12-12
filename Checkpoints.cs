@@ -18,11 +18,15 @@ internal sealed partial class Store
     }
     internal object CopiesList()
     {
-        lock(gate){
-            if(!Directory.Exists(Copies))return Array.Empty<object>();
-            return new DirectoryInfo(Copies).EnumerateFiles("*.hsafe").Where(x=>ValidCopy.IsMatch(x.Name)&&!x.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                .OrderByDescending(x=>x.Name).Take(100).Select(x=>new {name=x.Name,bytes=x.Length}).ToArray();
-        }
+        lock(gate)return ListCopies(Copies);
+    }
+    internal static object ListCopies(string folder)
+    {
+        if(!Directory.Exists(folder))return Array.Empty<object>();
+        var root=new DirectoryInfo(folder);
+        if(root.Attributes.HasFlag(FileAttributes.ReparsePoint))throw BookSafety.Corrupt();
+        return root.EnumerateFiles("*.hsafe").Where(x=>ValidCopy.IsMatch(x.Name)&&!x.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            .OrderByDescending(x=>x.Name,StringComparer.Ordinal).Take(100).Select(x=>new {name=x.Name,bytes=x.Length}).ToArray();
     }
     internal string Checkpoint(string type,bool once=false)
     {

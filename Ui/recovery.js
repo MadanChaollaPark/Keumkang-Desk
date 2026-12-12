@@ -33,3 +33,36 @@ actions.dailyCopies=async op=>{
  if(op==='enable'&&!confirm('매일 자동으로 사본을 만들까요? 하루 사본이 7개를 넘으면 오래된 하루 사본부터 교체합니다.'))return;
  await api('recovery',{op});S.status=await api('status');await actions.recoverySettings();draw()
 };
+
+function rescueBanner(){
+ return `<section class="stepBox"><h3>${esc(S.status.rescue.name)}의 복구 사본</h3>
+ <p>이 PC의 같은 Windows 계정에 남은 사본을 찾을 수 있습니다. 원래 장부는 그대로 둡니다.</p>
+ ${btn('이 PC의 사본 찾기','rescueList','book','soft')}
+ <h3>다른 드라이브의 백업 파일</h3></section>`
+}
+actions.rescueList=async()=>{
+ const files=await api('recover-copy');
+ if(!files.length){
+  showLayer('저장된 사본이 없습니다','<p class="note">다른 드라이브에 저장한 해주 백업 파일(.kdb)을 확인하세요. 연결 창구라면 주 PC에서 복구하세요.</p>',btn('백업 파일 선택','restore','refresh','primary'));
+  return
+ }
+ const types={manual:'직접 저장',day:'하루 사본',auto:'자동 갱신 전',bridge:'전환 전',import:'가져오기 전',upgrade:'버전 갱신 전'};
+ const choices=files.map(({name,bytes})=>{
+  const [d,t,type]=name.split('-');
+  return [name,`${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6)}　${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4)}　${types[type]} · ${fmt(Math.ceil(bytes/1024))} KB`]
+ });
+ formLayer('이 PC의 복구 사본',`<p class="note">${esc(S.status.rescue.name)}의 최근 사본 ${fmt(files.length)}개입니다. 먼저 저장 시각과 금액을 확인하세요.</p>${select('저장 시각 · 사본 종류','name',files[0].name,choices,true)}`,'사본 확인',async d=>{
+  const name=d.get('name'),proof=await api('recover-copy',{name});
+  if(!proof.empty)throw Error('빈 복구 장부에서만 복원하세요.');
+  formLayer('사본 복원 전 확인',`<p class="note">${esc(proof.at)} · ${fmt(proof.total)}건 → ${esc(S.status.book.name)}</p>
+   ${backupProof(proof)}
+   <p class="note warn">저장 시각 이후의 접수와 입금은 포함되지 않습니다. 모든 창구의 입력을 멈추고 원장과 수납 기록을 대조하세요. 복구 후에는 창구를 새로 연결해야 합니다.</p>
+   <label class="agree"><input type="checkbox" required>사찰과 금액을 확인했습니다. 이 사본을 새 장부에 복원합니다.</label>`,'새 장부에 복원',async()=>{
+   const result=await api('recover-copy',{name,confirm:true,fingerprint:proof.fingerprint});
+   closeLayer(true);S.status=await api('status');await sync(true);draw();
+   showLayer('새 장부에 복원했습니다',`<p class="note">${esc(S.status.book.name)} · ${fmt(result.total)}건</p>
+   <ol><li>사본을 저장한 시각 이후의 입금과 취소를 대조하세요.</li><li>백업을 다른 드라이브에 저장하고 새 장부의 바로가기를 만드세요.</li><li>주 PC에서 새 초대를 발급해 창구를 한 대씩 연결하세요.</li></ol>`,
+   btn('닫기','close')+btn('백업 저장','backup','download','primary'))
+  },'')
+ },'')
+};

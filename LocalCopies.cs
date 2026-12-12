@@ -64,13 +64,13 @@ internal sealed partial class Store
         VerifyContents(b);
         CheckOperations(b);
     }
-    static object BackupSummary(Bundle b,byte[] data,bool empty)
+    static object BackupSummary(Bundle b,string fingerprint,bool empty)
     {
         var items=b.Rows.Where(x=>!x.Deleted).ToList();
         var ledger=items.Where(x=>x.Kind=="ledger").ToList();
         return new{b.At,b.Version,total=b.Rows.Length,empty,
             protectedRequests=b.Operations?.Length,counterProofs=b.Operations?.Count(s=>s.Counter!=null),
-            fingerprint=Convert.ToHexString(SHA256.HashData(data)),
+            fingerprint,
             counts=items.GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),
             name=items.SingleOrDefault(x=>x.Kind=="office")?.Name,
             closing=items.Where(x=>x.Kind=="closing").Select(x=>x.Day).Max(StringComparer.Ordinal),

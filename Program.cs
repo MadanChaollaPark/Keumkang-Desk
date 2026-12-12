@@ -25,21 +25,31 @@ internal static class Program
         }
         string folder=Path.GetFullPath(Arg("--data")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KeumkangDesk",demo?"practice":"office"));
         if((quiet && (endpoint==null || Arg("--data")==null)) || (demo && !quiet && Arg("--data")!=null))return 2;
-        if(demo&&args.Contains("--book"))return 2;
+        bool rescue=args.Contains("--rescue");
+        if(demo&&(args.Contains("--book")||rescue))return 2;
         Books books;
-        try{books=new Books(folder,Arg("--book"),quiet);folder=books.Folder;}
+        try{
+            books=new Books(folder,Arg("--book"),quiet);
+            if(rescue){
+                var choice=books.Rescue();
+                if(choice==null)return 0;
+                books=choice;
+            }
+            folder=books.Folder;
+        }
         catch{
             if(!quiet)System.Windows.Forms.MessageBox.Show("별도 장부를 열 수 없습니다. 기본 장부에서 다시 확인하세요.","해주 종무실");
             return 2;
         }
         var key=Util.Dig(folder.ToUpperInvariant())[..26];
+        bool starting=true;
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-"+key,out bool first);
         using var toSetup=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-setup-"+key);
         using var toTransition=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-transfer-"+key);
         using var toJoin=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-join-"+key);
         using var toCounter=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-counter-"+key);
         using var toRestore=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-restore-"+key);
-        string entry=args.Contains("--counter")?"counter":demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
+        string entry=books.RecoverySource!=null?"restore":args.Contains("--counter")?"counter":demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
         if(!first){
             if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,"restore"=>toRestore,"counter"=>toCounter,_=>signal}).Set();
             return 0;
@@ -53,6 +63,7 @@ internal static class Program
             using var cancel=new CancellationTokenSource();
             int testPort=quiet&&int.TryParse(Arg("--test-port"),out var tcp)&&tcp is >=49152 and <=65535?tcp:48571;
             var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"),testPort);
+            starting=false;
             var web=desk.Local(session,cancel,quiet,books);
             web.StartAsync().GetAwaiter().GetResult();
             string Url(string target)=>web.Urls.Single()+"/"+(target==""?"":"?open="+target)+"#"+session.Open();
@@ -105,6 +116,7 @@ internal static class Program
         }catch(Exception e){
             var explanation=e is DeskError?e.Message:"실행할 수 없습니다. 폴더 권한과 디스크 여유 공간을 확인해 주세요. 원본 장부는 지우지 마세요.";
             if(quiet && endpoint!=null)File.WriteAllText(endpoint+".error",e.GetType().Name+" "+explanation+"\n"+e.StackTrace);
+            else if(starting&&!demo&&!rescue&&e is DeskError {Status:not 409})books.OfferRecovery(explanation);
             else System.Windows.Forms.MessageBox.Show(explanation,"해주 종무실",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
@@ -225,7 +237,7 @@ internal sealed class DeskServer
                     return Json(shift.Change(cmd.Hours));
                 }finally{manage.Release();}
             }
-            if(p=="/api/status")return Json(new {demo,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
@@ -292,6 +304,18 @@ internal sealed class DeskServer
                     if(net.IsClient)throw new DeskError("주 PC에서만 가능합니다.",403);
                     if(HttpMethods.IsGet(r.Method))return Json(books.ListBooks());
                     if(HttpMethods.IsPost(r.Method))return Json(books.Handle(await Body<BookAction>(ctx,2048)));
+                    return Results.NotFound();
+                }finally{manage.Release();}
+            }
+            if(p=="/api/recover-copy"&&!demo){
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient||net.IsHosting||books.RecoverySource==null)throw new DeskError("공유하지 않는 새 복구 장부에서만 가능합니다.",403);
+                    if(HttpMethods.IsGet(r.Method))return Json(books.Recover(store,null));
+                    if(HttpMethods.IsPost(r.Method)){
+                        if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("복구할 장부를 다시 확인하세요.",409);
+                        return Json(books.Recover(store,await Body<RescueChoice>(ctx,1024)));
+                    }
                     return Results.NotFound();
                 }finally{manage.Release();}
             }

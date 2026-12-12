@@ -296,10 +296,14 @@ internal sealed partial class Store : IDisposable
     public object Restore(byte[] data,string password,bool confirm)
     {
         Bundle b=Vault.Read(data,password);
+        return RestoreBundle(b,Convert.ToHexString(SHA256.HashData(data)),confirm);
+    }
+    object RestoreBundle(Bundle b,string fingerprint,bool confirm)
+    {
         CheckBundle(b);
-        if(!confirm)return BackupSummary(b,data,Empty);
+        if(!confirm)return BackupSummary(b,fingerprint,Restorable);
         lock(gate){
-            if(!Empty)throw new DeskError("이미 자료가 있는 장부에는 복원할 수 없습니다. 빈 장부를 사용해 주세요.",409);
+            if(!Restorable)throw new DeskError("이미 자료가 있는 장부에는 복원할 수 없습니다. 빈 장부를 사용해 주세요.",409);
             using var tx=db.BeginTransaction();
             using var c=db.CreateCommand();c.Transaction=tx;
             c.CommandText="INSERT INTO item(id,rev,body) VALUES($id,$rev,$body)";

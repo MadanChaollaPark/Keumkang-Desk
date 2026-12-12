@@ -45,13 +45,13 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','payment-race','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','storage-safety','retry-restore','sync-pages') {
+    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','payment-race','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','storage-safety','rescue','retry-restore','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
     if ($Haeju20Executable) { Register-DeskTest upgrade-2 @($Haeju20Executable) }
     if ($Browser) {
-        foreach ($name in 'flow','payment-race-ui','bridge-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui') {
+        foreach ($name in 'flow','payment-race-ui','bridge-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui') {
             Register-DeskTest $name
         }
     }

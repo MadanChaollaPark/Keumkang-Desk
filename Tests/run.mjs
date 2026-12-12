@@ -24,7 +24,7 @@ export async function launch(action,{demo=true,width=1440,height=960,seed=null,l
   await page.goto(url.href);
   try{
    if(offline)await page.locator('.offlineDesk').waitFor({timeout:16000});
-   else await page.locator(entry==='--setup'?'.setupGuide':entry==='--connect'?'.setupClient':entry==='--transition'?'.bridgeFlow':entry==='--restore'?'#utility':entry==='--counter'?'.counterPage':'.hero').waitFor();
+   else await page.locator(entry==='--setup'?'.setupGuide':entry==='--connect'?'.setupClient':entry==='--transition'?'.bridgeFlow':(entry==='--restore'||entry==='--rescue')?'#utility':entry==='--counter'?'.counterPage':'.hero').waitFor();
    await page.evaluate(()=>document.fonts.ready);
    await action(page,errors,root,url);
    if(errors.length)throw Error(JSON.stringify(errors));
