@@ -285,6 +285,7 @@ internal sealed partial class Store : IDisposable
             c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
             foreach(var a in b.Audit){c.Parameters["$rev"].Value=a.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(a,Util.Json);c.ExecuteNonQuery();}
             MarkCurrent(tx);
+            RestoreOperations(tx,b.Operations);
             if(b.Bridge!=null)WriteBridge(tx,b.Bridge);
             if(b.Imports!=null){
                 c.Parameters.Clear();c.CommandText="INSERT OR IGNORE INTO imports VALUES($digest)";c.Parameters.Add("$digest",SqliteType.Text);

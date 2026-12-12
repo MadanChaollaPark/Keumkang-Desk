@@ -57,17 +57,19 @@ internal sealed partial class Store
     }
     internal static void CheckBundle(Bundle b)
     {
-        if(b.Format is not (1 or 2)||b.Rows==null||b.Audit==null||b.Rows.Length>500000||b.Audit.LongLength!=b.Version||
-            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version||x.Code==null)||
+        if(b.Format is not (1 or 2 or 3)||b.Rows==null||b.Audit==null||b.Rows.Length>500000||b.Audit.LongLength!=b.Version||
+            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||x.Kind==null||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version||x.Code==null)||
             b.Rows.Select(r=>r.Id).Distinct().Count()!=b.Rows.Length||b.Rows.Select(r=>r.Code).Distinct().Count()!=b.Rows.Length)
             throw new DeskError("백업의 형식이나 크기를 확인하세요. 복원은 50만 건까지 지원합니다.");
         VerifyContents(b);
+        CheckOperations(b);
     }
     static object BackupSummary(Bundle b,byte[] data,bool empty)
     {
         var items=b.Rows.Where(x=>!x.Deleted).ToList();
         var ledger=items.Where(x=>x.Kind=="ledger").ToList();
         return new{b.At,b.Version,total=b.Rows.Length,empty,
+            protectedRequests=b.Operations?.Length,counterProofs=b.Operations?.Count(s=>s.Counter!=null),
             fingerprint=Convert.ToHexString(SHA256.HashData(data)),
             counts=items.GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),
             name=items.SingleOrDefault(x=>x.Kind=="office")?.Name,

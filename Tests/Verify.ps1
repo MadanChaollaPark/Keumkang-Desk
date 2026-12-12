@@ -3,6 +3,7 @@
 param(
     [string] $Executable = 'dist\Haeju.exe',
     [string] $PriorExecutable,
+    [string] $Haeju20Executable,
     [switch] $Browser,
     [switch] $Database,
     [switch] $Printing,
@@ -30,6 +31,7 @@ try {
         $env:EXE = (Resolve-Path -LiteralPath $Executable).Path
         if (!(Test-Path -LiteralPath $env:EXE -PathType Leaf)) { throw 'Haeju executable missing' }
         if ($PriorExecutable) { $PriorExecutable = (Resolve-Path -LiteralPath $PriorExecutable).Path }
+        if ($Haeju20Executable) { $Haeju20Executable = (Resolve-Path -LiteralPath $Haeju20Executable).Path }
         if ($Database -and (!$env:MARIADB_BIN -or !(Test-Path -LiteralPath (Join-Path $env:MARIADB_BIN 'mariadb-dump.exe')))) {
             throw 'Set MARIADB_BIN to the private MariaDB test bin directory'
         }
@@ -43,10 +45,11 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','sync-pages') {
+    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','retry-restore','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
+    if ($Haeju20Executable) { Register-DeskTest upgrade-2 @($Haeju20Executable) }
     if ($Browser) {
         foreach ($name in 'flow','bridge-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui') {
             Register-DeskTest $name

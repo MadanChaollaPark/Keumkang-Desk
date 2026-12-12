@@ -14,7 +14,7 @@ internal sealed partial class Store
         var digests=new List<string>();
         using var q=db.CreateCommand();q.CommandText="SELECT digest FROM imports";
         using(var reader=q.ExecuteReader())while(reader.Read())digests.Add(reader.GetString(0));
-        return new Bundle(2,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1),bridge,digests.ToArray());
+        return new Bundle(3,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1),bridge,digests.ToArray(),ReadOperations());
     }
     internal object CopiesList()
     {

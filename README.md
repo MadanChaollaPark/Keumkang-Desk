@@ -1,4 +1,4 @@
-# 해주 종무실 · Haeju 2.0
+# 해주 종무실 · Haeju 2.1
 
 해주보살, 해주새요! 해주는 64비트 Windows에서 사찰의 신도, 접수, 수납, 일정과 회계를 관리합니다. USB 인증키나 금강 서버 없이 독립적으로 실행됩니다. 금강장사 설치 폴더와 기존 장부는 변경하지 않습니다.
 
@@ -48,7 +48,11 @@
 
 공식 기부금영수증 발급, 세무 신고, 외부 문자·우편 발송, 금강 전용 보고서와 동일한 출력은 지원하지 않습니다. 내부 수납 확인서는 세무 증빙용이 아닙니다. 금강의 모든 표와 개별 사찰의 업무 양식을 그대로 재현하지 않습니다.
 
+**2.1 백업 호환성**　해주 2.1에서 새로 저장한 백업에는 중복 처리를 막는 저장 확인 번호와 간편 창구 수납 근거도 들어갑니다. 해주 2.0 및 이전 버전의 백업은 2.1에서 복원할 수 있습니다. 과거 파일에 없던 확인 번호는 복구할 수 없으므로 원장과 영수증을 대조하세요. 새 백업을 복원할 때는 2.1 이상을 사용합니다. 전환 전에 원본과 이전 백업을 따로 보관하세요.
+
 ## Running the office
+
+Version 2.1 includes completed operation identifiers and counter evidence in newly created encrypted backups. Opening an existing 2.0 working book in 2.1 preserves the evidence it contains. Archives produced by 2.0 or earlier omit those identifiers. Compare receipts and the ledger manually when a payment is uncertain. Use 2.1 or later to restore a new archive. Keep a pre-upgrade backup separately. The local pending marker, invitations, workstation identity and database credentials stay outside the portable book.
 
 Extract the Windows x64 release and run `Haeju.exe`. Use x64 for the primary and large imports. The smaller address space of the optional x86 build makes it most useful on counter PCs that require a 32-bit program. Mixed editions have been exercised on a 64-bit Windows host. Try the practice book on the actual older system before relying on it. The app opens a local page in the default browser. Closing the page leaves the tray application running. Use the lotus icon to reopen or quit. The package is unsigned and self-contained. The Windows account should have access to its own protected local profile.
 
