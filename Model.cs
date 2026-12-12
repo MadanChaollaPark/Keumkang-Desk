@@ -99,7 +99,7 @@ internal sealed partial record Row
         Flow=Util.Clean(Flow,15);Method=Util.Clean(Method,25);State=Util.Clean(State,15);
         Day=Util.Clean(Day,10);End=Util.Clean(End,10);
         if(Amount<0 || Amount>999999999999)throw new DeskError("금액은 0원 이상 1조 원 미만의 정수로 입력해 주세요.");
-        if(Kind is not ("member" or "spirit" or "event" or "request" or "ledger" or "plan" or "office" or "history" or "memo" or "account" or "closing"))throw new DeskError("지원하지 않는 항목입니다.");
+        if(Kind is not ("member" or "spirit" or "event" or "request" or "ledger" or "plan" or "office" or "history" or "memo" or "account" or "closing" or "receipt"))throw new DeskError("지원하지 않는 항목입니다.");
         if(Kind!="history" && Name==null)throw new DeskError("이름 또는 제목을 입력해 주세요.");
         if(Kind is "event" or "request" or "plan" or "ledger" or "memo" && !Util.Date(Day))throw new DeskError("날짜를 입력해 주세요.");
         if(Kind is "member" or "spirit" && Day!=null && !Util.Date(Day)){
@@ -116,7 +116,7 @@ internal sealed partial record Row
         if(Kind!="history"){LegacyDue=null;LegacyAccount=null;LegacyClose=null;}
         else{LegacyAccount=Util.Clean(LegacyAccount,80);LegacyClose=Util.Clean(LegacyClose,20);}
         if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
-        AnnualDates();MemberDetails();EventFields();FinanceFields();
+        AnnualDates();MemberDetails();EventFields();FinanceFields();ReceiptFields();
         if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }

@@ -39,6 +39,7 @@ internal sealed partial class Store
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var (list,action)=cmd.Op switch{
+                "issueReceipt" or "printReceipt" or "cancelReceipt"=>Receipt(cmd,admin),
                 "closeLedger"=>CloseLedger(cmd,admin),
                 "reopenLedger"=>ReopenLedger(cmd,admin),
                 "createAccount"=>CreateAccount(cmd,admin),

@@ -133,7 +133,7 @@ actions.stopShare=()=>{if(confirm('공유를 중지하면 다른 PC는 장부에
 actions.disconnect=()=>{if(confirm('주 PC 연결을 해제하고 이 PC의 별도 장부로 돌아갈까요? 다시 연결하려면 주 PC에서 등록 취소 후 새 초대가 필요합니다.'))return changeNetwork({op:'disconnect'})};
 function paper(title,body,klass=''){
  const org=office();
- $('#paper').innerHTML=`<article class="${klass}">${S.status.demo?'<b>연습용 · 실제 증빙으로 사용할 수 없습니다.</b>':''}<h1>${esc(title)}</h1>${body}${klass==='tablet'?'':`<footer>${esc([org.name,org.address,org.phone].filter(Boolean).join('  ·  '))}</footer>`}</article>`;
+ $('#paper').innerHTML=`<article class="${klass}">${S.status.demo?'<b>연습용 · 실제 증빙으로 사용할 수 없습니다.</b>':''}<h1>${esc(title)}</h1>${body}${['tablet','receiptDoc'].includes(klass)?'':`<footer>${esc([org.name,org.address,org.phone].filter(Boolean).join('  ·  '))}</footer>`}</article>`;
  document.body.classList.add('printing');window.print()
 }
 window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');$('#paper').replaceChildren()});

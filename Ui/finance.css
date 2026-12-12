@@ -13,3 +13,20 @@
 #closeTotals h3{font-size:16px;margin:18px 0 8px}
 @media(max-width:1240px){.stats.moneyStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:610px){.financeFilter{padding:11px 13px}.financeFilter .grow,.moneyStats .chip{display:none}.moneyStats .stat{padding:14px}}
+
+#docRows{max-height:230px;overflow:auto}
+#docRows label{padding:12px 15px;border-bottom:1px solid var(--line)}
+#docRows label:has(:checked){background:var(--light)}
+#docRows small{color:var(--muted)}
+.docHead,.docPay{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:8px 0 19px}
+.docPay{padding:16px 19px;background:var(--hint);border-radius:12px;color:var(--primary)}
+.docPay h3{font-size:16px;margin:0}
+.docPay strong{font-size:21px}
+.docNote{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}
+.docIssuer{margin:18px 0;font-weight:650}
+@media print{
+ #paper .receiptDoc .docPay{border:1px solid #888;color:black}
+ #paper .receiptDoc .scroll{overflow:visible}
+ #paper .receiptDoc .docIssuer{text-align:center;font-size:15pt}
+ #paper .receiptDoc .hint{color:#111}
+}

@@ -6,7 +6,7 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const localDate=d=>new Date(d+'T12:00:00'),offset=(d,n)=>{let x=localDate(d);x.setDate(x.getDate()+n);return iso(x)};
 const koreanDate=day=>localDate(day).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
 const smDate=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'—';
-const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료',memo:'상담 기록',account:'계정과목',closing:'회계 마감'};
+const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료',memo:'상담 기록',account:'계정과목',closing:'회계 마감',receipt:'수납 확인서'};
 const sections=[
  ['home','home','오늘의 종무'],['member','people','신도 · 가족'],['spirit','lotus','영가 관리'],
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],

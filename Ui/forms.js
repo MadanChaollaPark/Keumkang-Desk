@@ -193,6 +193,7 @@ function details(id){
     named('수신 동의',[r.allowPost?'우편':'',r.allowText?'문자':'',r.allowMail?'이메일':''].filter(Boolean).join(' · ')||'선택 없음');
     if(S.status.admin){
       if(household(r).length>1)commands.push(btn('가족 정리','household','people','',id));
+      if(rows('ledger').some(x=>x.link===id&&x.flow==='in'))commands.push(btn('수납 확인서','memberReceipt','file','',id));
       commands.push(btn('상담 추가','newMemo','book','',id));
       relate('상담 기록',rows('memo').filter(x=>x.link===id));
     }
@@ -232,6 +233,7 @@ function details(id){
    if(r.kind==='plan'&&r.spiritId)relate('연결 영가',[find(r.spiritId)].filter(Boolean));
    if(r.kind==='ledger'){
     named('계정 코드',r.accountNumber);named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
+    if(S.status.admin&&r.flow==='in')commands.push(receiptLink(id));
     if(r.requestId)relate('접수 내역',[find(r.requestId)].filter(Boolean))
    }
    if(r.kind==='history'){

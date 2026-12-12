@@ -19,7 +19,7 @@ internal sealed partial class Store : IDisposable
     string instance;
     public string Folder {get;}
     internal static readonly Dictionary<string,string> Prefixes = new(){
-        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M",["account"]="K",["closing"]="C"
+        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M",["account"]="K",["closing"]="C",["receipt"]="G"
     };
     public Store(string folder)
     {
@@ -73,7 +73,7 @@ internal sealed partial class Store : IDisposable
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
             IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
-            if(!admin)data=data.Where(x=>x.Kind!="memo");
+            if(!admin)data=data.Where(x=>x.Kind is not ("memo" or "receipt"));
             return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
@@ -127,13 +127,15 @@ internal sealed partial class Store : IDisposable
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
-            if(r.Kind is "history" or "account" or "closing" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
+            if(r.Kind is "history" or "account" or "closing" or "receipt" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
             var old=Find(r.Id);
             if(r.Id!="" && (old==null || r.Rev!=old.Rev || old.Kind!=r.Kind))throw new DeskError("다른 PC에서 변경한 내역입니다. 창을 닫고 새로 고침 후 다시 확인해 주세요.",409);
             var list=new List<Row>();
             if(input.Op=="void"){
                 if(old==null || old.Kind=="office")throw new DeskError("취소할 수 없습니다.");
                 if(Monthly(old)&&!admin)throw new DeskError("정기 접수 취소는 주 PC에서만 가능합니다.",403);
+                if(old.Kind=="ledger"&&admin&&IssuedFor(old.Id) is { } receipt)
+                    throw new DeskError("수납 확인서 "+receipt.Code+"에 포함된 거래입니다. 먼저 발급대장에서 확인서를 취소하세요.",409);
                 if(old.Kind=="ledger" && !admin)throw new DeskError("회계 내역 취소는 주 PC에서만 가능합니다.",403);
                 if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id || x.OriginId==r.Id || x.Participants?.Contains(r.Id)==true || x.RenewedFrom==r.Id)))
                     throw new DeskError("연결된 가족, 영가, 접수 또는 입금 내역이 있습니다. 연결 내역부터 확인해 주세요.");

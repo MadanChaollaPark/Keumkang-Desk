@@ -77,6 +77,7 @@ function listView(){
  let right=btn('목록 인쇄','printList','print')+(S.status.admin?btn('CSV','csv','download'):'');
  if(S.page==='request')right+=btn('정기 접수','subscribe','calendar');
  if(S.page==='member'&&S.status.admin)right+=btn('상담 기록','memoList','book');
+ if(S.page==='ledger'&&S.status.admin)right+=btn('확인서 대장','receiptBook','file');
  if(S.page==='ledger')right+=btn('결산 · 계표','finance','book','soft')+btn('지출 입력','new','down','','expense');
  if(action)right+=btn(action,'new','plus','primary',kind);
  let date=S.page==='member'?groupFilter():'';
