@@ -45,6 +45,7 @@ internal sealed partial class Store
                 "createAccount"=>CreateAccount(cmd,admin),
                 "setAccount"=>SetAccount(cmd,admin),
                 "prayers"=>PrayerUpdate(cmd,admin),
+                "counter"=>Counter(cmd),
                 "openPreviousEvent"=>OpenPreviousEvent(cmd,admin),
                 "continueRoster"=>ContinueRoster(cmd,admin),
                 "enroll"=>Enroll(cmd),
