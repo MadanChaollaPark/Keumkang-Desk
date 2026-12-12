@@ -1,0 +1,87 @@
+# Run from a private working copy on 64-bit Windows. Only test folders are used.
+[CmdletBinding()]
+param(
+    [string] $Executable = 'dist\Haeju.exe',
+    [string] $PriorExecutable,
+    [switch] $Browser,
+    [switch] $Database,
+    [switch] $Printing,
+    [switch] $Scale,
+    [switch] $Endurance,
+    [switch] $List
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$previous = $env:EXE
+$beforePrint = $env:PRINT_CHECK
+$initial = Get-Location
+try {
+    Set-Location -LiteralPath $root
+    if ($Printing) { $Browser = $true }
+    $suite = [Collections.Generic.List[object]]::new()
+    function Register-DeskTest([string] $Name, [string[]] $Values = @()) {
+        $suite.Add(@{ Name = $Name; Arguments = $Values })
+    }
+    if (!$List) {
+        $env:EXE = (Resolve-Path -LiteralPath $Executable).Path
+        if (!(Test-Path -LiteralPath $env:EXE -PathType Leaf)) { throw 'Haeju executable missing' }
+        if ($PriorExecutable) { $PriorExecutable = (Resolve-Path -LiteralPath $PriorExecutable).Path }
+        if ($Database -and (!$env:MARIADB_BIN -or !(Test-Path -LiteralPath (Join-Path $env:MARIADB_BIN 'mariadb-dump.exe')))) {
+            throw 'Set MARIADB_BIN to the private MariaDB test bin directory'
+        }
+        if ($Printing) {
+            Get-Command -Name pdfinfo -ErrorAction Stop | Out-Null
+            $env:PRINT_CHECK = '1'
+        } else { $env:PRINT_CHECK = $null }
+        if ($Browser) {
+            & node --input-type=module -e "await import('playwright-core')"
+            if ($LASTEXITCODE) { throw 'Playwright Core is required for the browser suite' }
+        }
+    }
+    Register-DeskTest smoke @($env:EXE)
+    foreach ($name in 'archives','legacy-map','proof','carry','supplements','households','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
+        Register-DeskTest $name
+    }
+    if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
+    if ($Browser) {
+        foreach ($name in 'flow','bridge-ui','books','external','dated','issues','busy-transition','invitations-ui','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
+            Register-DeskTest $name
+        }
+    }
+    if ($Database) {
+        Register-DeskTest mysql
+        Register-DeskTest tls-dump
+        if ($Browser) { foreach ($name in 'mysql-ui','catalog','legacy-voids') { Register-DeskTest $name } }
+    }
+    if ($Scale) {
+        Register-DeskTest scale @('17000')
+        Register-DeskTest sync-pages @('20000','19')
+        if ($Browser) { Register-DeskTest search-load @('50000') }
+    }
+    if ($Endurance) {
+        Register-DeskTest idle
+        Register-DeskTest cluster @('30','75')
+        if ($Database) { Register-DeskTest periodic; Register-DeskTest opening }
+        $soak = Join-Path $root ('artifacts\endurance-' + [guid]::NewGuid().ToString('N'))
+        if (!$List) { New-Item -ItemType Directory -Path $soak | Out-Null }
+        Register-DeskTest soak @($env:EXE,$soak,'30','90')
+    }
+    $i = 0
+    $wall = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($job in $suite) {
+        $i++
+        $script = Join-Path $PSScriptRoot ($job.Name + '.mjs')
+        if (!(Test-Path -LiteralPath $script -PathType Leaf)) { throw "Missing $script" }
+        Write-Output "[$i/$($suite.Count)] $($job.Name)"
+        if ($List) { continue }
+        $values = $job.Arguments
+        & node $script @values
+        if ($LASTEXITCODE -ne 0) { throw "Failed $($job.Name) (exit $LASTEXITCODE)" }
+    }
+    if (!$List) { Write-Output "PASS $i test runs in $([math]::Round($wall.Elapsed.TotalSeconds)) seconds" }
+} finally {
+    $env:EXE = $previous
+    $env:PRINT_CHECK = $beforePrint
+    Set-Location -LiteralPath $initial.Path
+}
