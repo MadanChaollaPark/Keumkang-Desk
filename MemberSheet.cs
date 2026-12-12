@@ -98,7 +98,7 @@ internal static partial class Import
         if(omitted.Count>0)warnings.Add($"내용이 있어도 반영하지 않는 열이 {omitted.Count}개 있습니다. 왼쪽부터 {string.Join(", ",omitted.Take(12))}번째 열{(omitted.Count>12?" 등":"")}입니다. CSV 양식과 원본을 대조하세요.");
         if(unclassified>0)warnings.Add($"음양 구분이 없거나 불명확한 {unclassified}건은 ‘미확인’으로 둡니다. 생일 명단을 만들기 전에 확인하세요.");
         if(possibleMissingZero>0)warnings.Add($"휴대전화 {possibleMissingZero}건은 앞자리 0이 누락됐을 수 있습니다. 원본과 대조하세요. 해주가 임의로 숫자를 붙이지 않습니다.");
-        warnings.Add("신도번호 또는 이름과 휴대전화가 같은 기존 신도는 건너뜁니다. 가족 관계는 등록 후 연결해 주세요.");
+        warnings.Add("기존 신도를 덮어쓰지 않습니다. 기존 번호가 없고 연락처를 확인할 수 없는 동명이인은 별도 등록됩니다. 가족 관계는 등록 후 연결해 주세요.");
         return new ImportPlan(label,digest,records.ToArray(),new(){{"csv",records.Count}},warnings){Sheet=lines.ToArray()};
     }
 

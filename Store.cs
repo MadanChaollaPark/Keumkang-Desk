@@ -274,7 +274,7 @@ internal sealed partial class Store : IDisposable
         if(transfer!=null){bridge=transfer;reference=null;}
         foreach(var r in list)AddToCache(r);
     }
-    public object Import(ImportPlan plan,string actor,bool confirm,long expected)
+    public object Import(ImportPlan plan,string actor,bool confirm,long expected,bool holdOthers)
     {
         lock(gate){
             if(plan.Directory!=null)throw new DeskError("임시 명부는 별도 조회로 열어 주세요.");
@@ -284,22 +284,18 @@ internal sealed partial class Store : IDisposable
                 throw new DeskError("금강 자료가 연결되어 있습니다. 전환 모드에서 SQL 백업을 갱신하세요.",409);
             using var q=db.CreateCommand();q.CommandText="SELECT 1 FROM imports WHERE digest=$key";q.Parameters.AddWithValue("$key",plan.Fingerprint);
             if(q.ExecuteScalar()!=null)throw new DeskError("이미 가져온 파일입니다. 중복 반영하지 않았습니다.");
+            if(plan.Sheet!=null)return ImportSheet(plan,actor,confirm,expected,holdOthers);
             var existing=rows.Values.Where(x=>x.External!=null).ToDictionary(x=>x.External!,StringComparer.Ordinal);
             AlignSerialNumbers(plan,existing);
             var oldExt=existing.ToDictionary(x=>x.Key,x=>x.Value.Id,StringComparer.Ordinal);
-            var byKey=new Dictionary<string,string>();
-            static string MemberKey(Row x)=> (x.Name??"").Trim()+"|"+new string((x.Phone??"").Where(char.IsDigit).ToArray());
-            foreach(var r in rows.Values)if(!r.Deleted && r.Kind=="member" && r.Phone!=null)byKey.TryAdd(MemberKey(r),r.Id);
             var add=new List<Row>();var ids=new Dictionary<string,string>();
             int skip=0;
             foreach(var r in plan.Rows){
                 string? id=null;
                 if(r.External!=null)oldExt.TryGetValue(r.External,out id);
-                if(id==null && r.Kind=="member" && r.Phone!=null && r.External?.StartsWith("csv:")==true)byKey.TryGetValue(MemberKey(r),out id);
                 if(id!=null){ids[r.Id]=id;skip++;continue;}
                 r.Normalize();add.Add(r);
                 if(r.External!=null)oldExt[r.External]=r.Id;
-                if(r.Kind=="member" && r.Phone!=null)byKey.TryAdd(MemberKey(r),r.Id);
             }
             var currentMembers=new HashSet<string>(rows.Values.Where(x=>!x.Deleted && x.Kind=="member").Select(x=>x.Id));
             foreach(var x in add)if(x.Kind=="member")currentMembers.Add(x.Id);

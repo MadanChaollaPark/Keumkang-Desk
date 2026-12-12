@@ -1,0 +1,30 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const conflict=['신도번호\t이름\t휴대전화','77\t시험앞\t01000000123','77\t시험뒤\t01000000123'].join('\r\n');
+const all=conflict+'\r\n22\t추가연습\t01000005678';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ const open=async data=>{
+  await click('#page [data-fn=import]');
+  await page.locator('#utility [type=file]').setInputFiles({name:'연습명단.txt',mimeType:'text/plain',buffer:Buffer.from('\ufeff'+data,'utf16le')});
+  await submit();await page.locator('#skipReview').waitFor();
+ };
+ await click('#bar [data-fn=menu]');await click('#nav [data-go=data]');await open(conflict);
+ assert.equal(await page.locator('#layer [type=submit]').count(),0);
+ assert.match(await page.locator('#skipReview').innerText(),/보류 2건/);
+ await click('#layer [data-fn=close]');await open(all);
+ const start=page.waitForEvent('download');await click('#skipList');const entry=await start;
+ await entry.saveAs(root+'/held.csv');const csv=fs.readFileSync(root+'/held.csv','utf8');
+ assert.equal(csv.split('\n').length,3);assert.match(csv,/"2","보류"/);assert.match(csv,/"3","보류"/);
+ assert.doesNotMatch(csv,/시험|추가연습|010|77/);
+ const checks=page.locator('#layer [type=checkbox]');assert.equal(await checks.count(),2);
+ await checks.last().check();await submit();
+ assert.equal((await state()).rows.length,0);await page.check('[name=holdOthers]');await submit();
+ await page.locator('#layer .modal').waitFor({state:'hidden'});
+ assert.deepEqual((await state()).rows.map(x=>x.name),['추가연습']);
+ await open(all+'\r\n');assert.match(await page.locator('#skipReview').innerText(),/중복 1건/);
+ assert.equal(await page.locator('#layer [type=submit]').count(),0);
+ console.log('PASS all-held, private reason download, two confirmations, one new row, follow-up review in a narrow screen');
+},{demo:false,width:440,height:780});

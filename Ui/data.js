@@ -84,6 +84,21 @@ actions.backup=()=>formLayer('장부 백업',`<p class="note">비밀번호가 �
  const blob=await api('backup',{password:d.get('password')},true);
  download(blob,filename('장부')+'.kdb');closeLayer(true);toast('다운로드 폴더에서 백업 파일을 확인해 주세요.')
 });
+function omittedRows(p){
+ if(!p.omitted?.length)return '';
+ return `<section id="skipReview" class="note ${p.held?'warn':''}">
+ <h3>전체 ${fmt(p.counts.csv)}행 중 ${fmt(p.total)}명 추가 · ${fmt(p.held)}행 보류 · ${fmt(p.skip)}행 중복</h3>
+ <p>원본의 제목 줄을 포함한 행 번호입니다. CSV에서 여러 줄인 칸은 한 행으로 셉니다. 보류한 자료는 저장하지 않습니다. 아래 목록을 받아 원본과 대조한 후 수정한 행만 다시 가져오세요.</p>
+ ${p.omitted.map(g=>`<p><b>${g.held?'보류':'중복'} ${fmt(g.lines.length)}건</b>　${esc(g.reason)}<br>${g.lines.slice(0,12).join(', ')}행${g.lines.length>12?' 외 '+fmt(g.lines.length-12)+'건':''}</p>`).join('')}
+ <button type="button" id="skipList" class="btn soft">${ico('download')}제외 목록 저장 · 행 번호와 사유</button></section>`
+}
+function bindOmitted(p){
+ const link=$('#skipList');if(!link)return;
+ link.onclick=()=>{
+  const lines=p.omitted.flatMap(g=>g.lines.map(n=>[n,g.held?'보류':'중복',g.reason])).sort((a,b)=>a[0]-b[0]);
+  textFile(csvText([['원본 행','처리','사유'],...lines]),filename('가져오기_제외')+'.csv','text/csv')
+ }
+}
 function transfer(op){
  const restoring=op==='restore',transition=!restoring&&!S.status.demo;
  const isBackup=file=>transition&&/\.(sql|zip|gz)$/i.test(file?.name||'');
@@ -95,19 +110,25 @@ function transfer(op){
     return submitBackup(data,form)
    }
    const preview=await api(op,data),counts=preview.added||preview.counts||{};
+   if(!form.isConnected)return;
    if(preview.directory){listPreview(preview,data);return}
    const can=restoring?preview.empty&&!S.status.network.hosting:preview.total>0;
    let html=`<p class="note">${esc(preview.format||preview.at)} · ${fmt(preview.total)}건 ${preview.skip?' · 중복 '+preview.skip+'건 제외':''}</p>
     <dl class="fields">${Object.entries(counts).map(([k,v])=>`<div><dt>${esc(labels[k]||k)}</dt><dd>${fmt(v)}건</dd></div>`).join('')}</dl>
+    ${omittedRows(preview)}
     ${(preview.warnings||[]).map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
-    ${preview.example?.length?`<table><thead><tr><th>구분</th><th>이름 / 항목</th><th>불명</th><th>날짜</th></tr></thead><tbody>${preview.example.map(x=>`<tr>${cell(labels[x.kind])}${cell(x.name)}${cell(x.dharma)}${cell(x.day)}</tr>`).join('')}</tbody></table>`:''}`;
+    ${preview.example?.length?`<table><thead><tr><th>구분</th><th>이름 / 항목</th><th>불명</th><th>날짜</th></tr></thead><tbody>${preview.example.map(x=>`<tr>${cell(labels[x.kind])}${cell(x.name)}${cell(x.dharma)}${cell(x.day?[x.day,x.calendar].filter(Boolean).join(' '):'')}</tr>`).join('')}</tbody></table>`:''}`;
    if(restoring)html+=backupProof(preview);
-   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'점검을 마쳤습니다. 이 장부에는 복원하지 않았습니다. 복원할 때는 공유하지 않는 빈 해주 장부를 사용하세요.':'추가할 새 자료가 없습니다.'}</p>`,btn('닫기','close')+(restoring&&!S.status.demo?btn('빈 장부 따로 열기','newBook','plus','primary','restore'):''));return}
+   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'점검을 마쳤습니다. 이 장부에는 복원하지 않았습니다. 복원할 때는 공유하지 않는 빈 해주 장부를 사용하세요.':'추가할 새 자료가 없습니다.'}</p>`,btn('닫기','close')+(restoring&&!S.status.demo?btn('빈 장부 따로 열기','newBook','plus','primary','restore'):''));bindOmitted(preview);return}
+   if(preview.held)html+=`<label class="agree"><input type="checkbox" required name="holdOthers">보류 ${fmt(preview.held)}행은 제외하고 신규 ${fmt(preview.total)}명만 반영합니다.</label>`;
    html+=`<label class="agree"><input type="checkbox" required>${restoring?'이 백업을 빈 장부에 복원합니다.':'현재 장부에 표시된 자료를 추가합니다. 원본과 건수를 확인했습니다.'}</label>`;
-   formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async()=>{
+   formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async(checked,confirmation)=>{
+    if(checked.has('holdOthers'))data.set('holdOthers','yes');else data.delete('holdOthers');
     data.set('confirm','yes');data.set('fingerprint',preview.fingerprint||'');data.set('version',preview.version??0);
-    const result=await api(op,data);closeLayer(true);await sync(true);draw();toast(fmt(result.total)+'건을 반영했습니다.')
-   },'')
+    const result=await api(op,data);if(confirmation.isConnected)closeLayer(true);await sync(true);draw();
+    toast(fmt(result.total)+'건을 반영했습니다.'+(result.held?' '+fmt(result.held)+'행은 보류했습니다.':''))
+   },'');
+   bindOmitted(preview)
  });
  if(transition){
   const picker=$('#utility input[type=file]'),options=$('#sqlOptions');

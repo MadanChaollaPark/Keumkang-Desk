@@ -443,7 +443,8 @@ internal sealed class DeskServer
                         return Json(store.OpenList(plan,confirm,expected,form["replace"].ToString(),form["shareList"]=="yes"));
                     }
                     if(form["reference"]=="yes"||form["onlyList"]=="yes")throw new DeskError("금강 신도 리스트 또는 축원문 리스트를 선택하세요. 일반 명부는 자료 관리에서 열어 주세요.");
-                    return Json(store.Import(plan,"주 PC",confirm,expected));
+                    if(plan.Sheet!=null&&r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+                    return Json(store.Import(plan,"주 PC",confirm,expected,form["holdOthers"]=="yes"));
                 }finally{manage.Release();}
             }
             return await Data(ctx,"주 PC",true);
