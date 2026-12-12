@@ -1,0 +1,20 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const nav=k=>click('#nav [data-go='+k+']'),action=k=>click('[data-fn='+k+']'),field=(k,v)=>page.locator('#field-'+k).fill(v);
+ const title=k=>page.locator('#window-title').filter({hasText:k}).waitFor();
+ await nav('ledger');await click('#page [data-fn=new][data-arg=income]');await field('name','모의 수입');await field('amount','35000');await submit();await title('회계 상세');await action('close');
+ await nav('data');await action('recoverySettings');await action('newCheckpoint');await page.locator('#message').filter({hasText:'사본을 저장'}).waitFor();
+ page.once('dialog',e=>e.accept());await action('dailyCopies');
+ await page.locator('#layer [data-arg=disable]').waitFor();await click('#layer [data-fn=copies]');
+ const password='프리뷰비밀번호123';await field('password',password);await field('again',password);
+ const completed=page.waitForEvent('download');await submit();
+ const file=path.join(root,'actual-test.kdb');await (await completed).saveAs(file);
+ await action('restore');await page.locator('#layer input[type=file]').setInputFiles(file);await field('password',password);
+ await submit();await title('파일 확인');const text=await page.locator('#layer').innerText();
+ assert.match(text,/35,000원/);assert.match(text,/검사를 통과/);assert.equal(await page.locator('#layer [type=submit]').count(),0);
+ await page.screenshot({path:'artifacts/backup-proof.png'});
+ console.log('PASS browser recovery creation, scheduling, encrypted export, local backup verification and non-empty ledger protection');
+},{demo:false,width:1366,height:860});

@@ -36,6 +36,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 if(!await manage.WaitAsync(0,ct))continue;
                 try{
                     Expire();
+                    if(primary()&&pending==null)store.DailyCopy();
                     if(pending!=null||minutes==0||DateTime.UtcNow<due||!primary())continue;
                     checking=true;
                     var input=Load();

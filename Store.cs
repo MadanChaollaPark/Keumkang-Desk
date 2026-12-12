@@ -248,6 +248,7 @@ internal sealed partial class Store : IDisposable
             if(!confirm)return preview;
             if(expected!=version)throw new DeskError("미리 보기 후 다른 변경이 생겼습니다. 다시 확인해 주세요.",409);
             if(add.Count==0)throw new DeskError("가져올 새 자료가 없습니다.");
+            if(rows.Count>0)Checkpoint("import");
             Commit(add,actor,"가져오기",digest:plan.Fingerprint);
             return new {total=add.Count,version,skip};
         }
@@ -256,17 +257,14 @@ internal sealed partial class Store : IDisposable
     {
         Bundle bundle;
         lock(gate)bundle=Snapshot();
+        CheckBundle(bundle);
         return Vault.Pack(bundle,password);
     }
     public object Restore(byte[] data,string password,bool confirm)
     {
         Bundle b=Vault.Read(data,password);
-        if(b.Format is not (1 or 2) || b.Rows==null || b.Audit==null || b.Rows.Length>500000 || b.Audit.LongLength!=b.Version ||
-            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version || x.Code==null) ||
-            b.Rows.Select(r=>r.Id).Distinct().Count()!=b.Rows.Length || b.Rows.Select(r=>r.Code).Distinct().Count()!=b.Rows.Length)
-            throw new DeskError("백업 자료 형식이 올바르지 않습니다.");
-        VerifyContents(b);
-        if(!confirm)return new {b.At,total=b.Rows.Length,counts=b.Rows.Where(x=>!x.Deleted).GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),empty=Empty};
+        CheckBundle(b);
+        if(!confirm)return BackupSummary(b,data,Empty);
         lock(gate){
             if(!Empty)throw new DeskError("이미 자료가 있는 장부에는 복원할 수 없습니다. 빈 장부를 사용해 주세요.",409);
             using var tx=db.BeginTransaction();

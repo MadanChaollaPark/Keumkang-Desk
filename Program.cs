@@ -195,7 +195,7 @@ internal sealed class DeskServer
                 return Json(session.Handle(header,await Body<ScreenCommand>(ctx,512)));
             string pref=Path.Combine(store.Folder,"layout.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
-            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
@@ -231,6 +231,15 @@ internal sealed class DeskServer
                     return Json(await transfer.Handle(p,ctx));
                 }finally{manage.Release();}
             }
+            if(p=="/api/recovery"&&HttpMethods.IsPost(r.Method)){
+                if(demo)throw new DeskError("연습 장부에서는 자동 복구 사본을 설정하지 않습니다.");
+                var option=await Body<CopyChoice>(ctx,512);
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient)throw new DeskError("주 PC에서만 가능합니다.",403);
+                    return Json(store.ChooseCopies(option));
+                }finally{manage.Release();}
+            }
             if(p=="/api/copies" && HttpMethods.IsGet(r.Method))return Json(store.CopiesList());
             if(p=="/api/copies" && HttpMethods.IsPost(r.Method)){
                 var copy=await Body<ExportCopy>(ctx,2048);
@@ -254,8 +263,15 @@ internal sealed class DeskServer
                 bool confirm=form["confirm"]=="yes";using var mem=new MemoryStream();
                 await file.CopyToAsync(mem,ctx.RequestAborted);var bytes=mem.ToArray();
                 if(p=="/api/restore"){
-                    if(net.IsHosting)throw new DeskError("자료 복원 전에 PC 공유를 중지해 주세요.");
-                    return Json(store.Restore(bytes,form["password"].ToString(),confirm));
+                    await manage.WaitAsync(ctx.RequestAborted);
+                    try{
+                        if(net.IsClient)throw new DeskError("주 PC에서만 가능합니다.",403);
+                        if(confirm&&net.IsHosting)throw new DeskError("자료 복원 전에 PC 공유를 중지해 주세요.");
+                        if(confirm&&form["fingerprint"].ToString() is {Length:>0} digest&&
+                            !Util.Eq(digest,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))))
+                            throw new DeskError("미리 보기한 백업과 다릅니다. 다시 확인하세요.",409);
+                        return Json(store.Restore(bytes,form["password"].ToString(),confirm));
+                    }finally{manage.Release();}
                 }
                 var plan=Import.Parse(bytes,Path.GetExtension(file.FileName).TrimStart('.').ToLowerInvariant());
                 if(confirm && plan.Fingerprint!=form["fingerprint"].ToString())throw new DeskError("미리 본 파일과 다릅니다. 다시 확인해 주세요.");

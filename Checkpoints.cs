@@ -31,7 +31,12 @@ internal sealed partial class Store
                 Directory.CreateDirectory(Copies);
                 if(File.GetAttributes(Copies).HasFlag(FileAttributes.ReparsePoint))throw new DeskError("복구 사본을 저장할 폴더를 확인하세요.");
                 var now=Util.Now;
-                if(once && Directory.EnumerateFiles(Copies,$"{now:yyyyMMdd}-*-{type}-*.hsafe").FirstOrDefault() is string already)return Path.GetFileName(already);
+                if(once){
+                    foreach(var prior in Directory.EnumerateFiles(Copies,$"{now:yyyyMMdd}-*-{type}-*.hsafe")){
+                        if(!ValidCopy.IsMatch(Path.GetFileName(prior)))continue;
+                        try{if(OpenCheckpoint(prior).Instance==instance)return Path.GetFileName(prior);}catch(DeskError){}
+                    }
+                }
                 var name=$"{now:yyyyMMdd-HHmmss}-{type}-{Util.Id()[..8]}.hsafe";
                 if(!ValidCopy.IsMatch(name))throw new DeskError("복구 사본 이름을 확인하세요.");
                 var path=Path.Combine(Copies,name);
@@ -44,6 +49,7 @@ internal sealed partial class Store
                 }
                 var verify=OpenCheckpoint(tmp);
                 if(verify.Instance!=instance||verify.Version!=version||verify.Rows.Length!=rows.Count)throw new DeskError("복구 사본 검증에 실패했습니다.");
+                CheckBundle(verify);
                 File.Move(tmp,path);
                 return name;
             }catch(DeskError){throw;}
@@ -73,6 +79,7 @@ internal sealed partial class Store
             throw new DeskError("복구 사본과 백업 비밀번호를 확인하세요.");
         var copy=OpenCheckpoint(Path.Combine(Copies,name));
         if(copy.Instance!=instance)throw new DeskError("다른 장부의 복구 사본입니다.");
+        CheckBundle(copy);
         return Vault.Pack(copy,password);
     }
 }

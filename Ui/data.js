@@ -41,12 +41,12 @@ function card(icon,title,body,actions){return `<div class="panel support"><span 
 function dataView(){
  const view=pageHeading('자료 관리','이 장부의 자료를 확인하고 별도 파일로 보관합니다.',S.status.admin?btn('사찰 정보','office','settings'):'');
  if(!S.status.admin)return view+empty('자료 가져오기와 백업은 주 PC에서 진행하세요.','screen');
- return view+stats([['신도',rows('member').length,'명','people','green'],['영가',rows('spirit').length,'위','lotus','blue'],['접수',rows('request').length,'건','checklist','sand'],['회계 기록',rows('ledger').length,'건','book','lilac']])+
+ return view+(S.status.copies?.warning?`<p class="note warn">${esc(S.status.copies.warning)}</p>`:'')+stats([['신도',rows('member').length,'명','people','green'],['영가',rows('spirit').length,'위','lotus','blue'],['접수',rows('request').length,'건','checklist','sand'],['회계 기록',rows('ledger').length,'건','book','lilac']])+
  `<div class="supportGrid">
  ${card('upload','신도 자료 가져오기','금강장사 SQL 백업 또는 신도 엑셀·CSV 파일의 내용을 미리 확인합니다. 원본 파일은 변경하지 않습니다.',btn('파일 선택','import','upload','primary')+btn('CSV 양식','template','download'))}
  ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',btn('백업 저장','backup','download','primary'))}
  ${card('refresh','장부 복원','해주 또는 금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
- ${card('book','복구 사본','금강 자료를 반영하기 전 해주의 기존 장부를 이 PC에 암호화해 보관합니다. 백업 파일로 변환해 빈 장부에서 확인할 수 있습니다.',btn('사본 보기','copies','book'))}
+ ${card('book','복구 사본','이 PC의 Windows 사용자 계정으로 보호합니다. 전환이나 가져오기 전 사본과 하루 사본을 별도 백업으로 바꿀 수 있습니다.',btn('사본 보기','copies','book')+(S.status.demo?'':btn('사본 관리','recoverySettings','settings')))}
  ${card('clock','변경 이력','최근 등록, 수정 및 취소 내역과 작업한 PC를 확인합니다. 취소한 거래는 잔액에서 제외됩니다.',btn('이력 보기','audit','clock'))}
  </div><p class="hint">${S.status.demo?'현재 연습 장부입니다. 실제 자료를 가져오지 마세요.':'저장 위치 · 이 PC의 사용자 폴더 안에 있는 KeumkangDesk 장부입니다. Windows 알림 영역의 연꽃 아이콘에서 자료 폴더를 열 수 있습니다.'}</p>`
 }
@@ -84,15 +84,16 @@ actions.backup=()=>formLayer('장부 백업',`<p class="note">비밀번호가 �
 function transfer(op){
  const restoring=op==='restore';
  if(S.status.demo&&!confirm('연습 장부입니다. 실제 개인정보를 가져오지 마세요. 연습을 계속할까요?'))return;
- const desc=restoring?'빈 장부에만 복원할 수 있습니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 미리 보기에서 주요 항목과 건수를 확인하세요. 100MB 이하의 파일을 사용하세요.';
+ const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 미리 보기에서 주요 항목과 건수를 확인하세요. 100MB 이하의 파일을 사용하세요.';
  formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${filePick('파일 선택',restoring?'.kdb':'.sql,.csv,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):''}`,'미리 보기',async data=>{
    const preview=await api(op,data),counts=preview.added||preview.counts||{};
-   const can=restoring?preview.empty:preview.total>0;
+   const can=restoring?preview.empty&&!S.status.network.hosting:preview.total>0;
    let html=`<p class="note">${esc(preview.format||preview.at)} · ${fmt(preview.total)}건 ${preview.skip?' · 중복 '+preview.skip+'건 제외':''}</p>
     <dl class="fields">${Object.entries(counts).map(([k,v])=>`<div><dt>${esc(labels[k]||k)}</dt><dd>${fmt(v)}건</dd></div>`).join('')}</dl>
     ${(preview.warnings||[]).map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
     ${preview.example?.length?`<table><thead><tr><th>구분</th><th>이름 / 항목</th><th>불명</th><th>날짜</th></tr></thead><tbody>${preview.example.map(x=>`<tr>${cell(labels[x.kind])}${cell(x.name)}${cell(x.dharma)}${cell(x.day)}</tr>`).join('')}</tbody></table>`:''}`;
-   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'현재 장부에 자료가 있어 복원할 수 없습니다.':'추가할 새 자료가 없습니다.'}</p>`);return}
+   if(restoring)html+=backupProof(preview);
+   if(!can){showLayer('파일 확인',html+`<p class="note warn">${restoring?'점검을 마쳤습니다. 이 장부에는 복원하지 않았습니다. 복원할 때는 공유하지 않는 빈 해주 장부를 사용하세요.':'추가할 새 자료가 없습니다.'}</p>`);return}
    html+=`<label class="agree"><input type="checkbox" required>${restoring?'이 백업을 빈 장부에 복원합니다.':'현재 장부에 표시된 자료를 추가합니다. 원본과 건수를 확인했습니다.'}</label>`;
    formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async()=>{
     data.set('confirm','yes');data.set('fingerprint',preview.fingerprint||'');data.set('version',preview.version??0);
