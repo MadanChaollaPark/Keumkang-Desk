@@ -52,6 +52,7 @@ internal static class MySqlSource
     const long TextLimit=80L*1024*1024;
     static readonly Dictionary<string,string[]> Necessary=new(){
         ["sindo1"]=["mcode","daeju"],["sindo2"]=["mcode","irum"],["youngga"]=["mcode","yirum"],["modum"]=["hnum","mdtit"],
+        ["sujicd"]=["ghm","suji","mcd"],["hsjeobsu"]=["hsjsno","hnum","mcode"],["yghs"]=["hnum","mcode","yirum"],
         ["hmaster"]=["hnum","h_title"],["haengsa"]=["mcode","hnum"],["suib"]=["nalja","keum"],
         ["keumcld"]=["nalja","memo"],["chuck_memo"]=["mcode","memo"],
         ["sunab"]=["hnum","mcode"],["jeonggi_hs"]=["mcode","hnum"]

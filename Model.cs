@@ -116,7 +116,7 @@ internal sealed partial record Row
         if(Kind!="history"){LegacyDue=null;LegacyAccount=null;LegacyClose=null;}
         else{LegacyAccount=Util.Clean(LegacyAccount,80);LegacyClose=Util.Clean(LegacyClose,20);}
         if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
-        AnnualDates();MemberDetails();EventFields();FinanceFields();ReceiptFields();
+        AnnualDates();MemberDetails();CatalogFields();EventFields();FinanceFields();ReceiptFields();
         if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }

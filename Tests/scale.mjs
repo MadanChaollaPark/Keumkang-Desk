@@ -31,18 +31,18 @@ try{
  write(block+'-- Dump completed on 2026-12-12 12:34:56\n');
 }finally{fs.closeSync(handle)}
 measures.bytes=fs.statSync(file).size;
-console.log('Starting',measures.bytes,'byte backup,',families*10,'projected rows');
+console.log('Starting',measures.bytes,'byte backup,',families*10+1,'projected rows');
 const pick=async api=>{
  const [{id}]=await api('bridge/backups');
  return api('bridge/pick',{id,scope:'all'})
 };
 const password='synthetic-test-copy';
 await deskTest(async({api,state,save})=>{
- const preview=await timed('preview',()=>pick(api));assert.equal(preview.total,families*10);
+ const preview=await timed('preview',()=>pick(api));assert.equal(preview.total,families*10+1);
  assert.equal((await state()).rows.length,0);
  await timed('apply',()=>api('bridge/apply',{ticket:preview.ticket}));
  const data=await timed('load',state);
- assert.equal(data.rows.length,families*10);assert.equal(data.rows.filter(x=>x.kind==='member').length,families*3);
+ assert.equal(data.rows.length,families*10+1);assert.equal(data.rows.filter(x=>x.kind==='member').length,families*3);
  const sample=data.rows.find(x=>x.external==='sindo:1/1');assert(sample);
  assert.equal(data.rows.filter(r=>r.link===sample.id).length,9);
  assert.equal(data.rows.filter(r=>r.kind==='ledger').length,0);
@@ -65,7 +65,7 @@ await deskTest(async({api,state,save})=>{
  });
 },{folder});
 await deskTest(async({state})=>{
- const s=await state();assert.equal(s.rows.length,families*10+40);
+ const s=await state();assert.equal(s.rows.length,families*10+1+40);
  assert.equal(s.rows.filter(r=>r.kind==='request').length,20);
 },{folder});
 console.log('PASS large import, family linkage, repeat preview, simultaneous writes, restore and restart',JSON.stringify(measures));

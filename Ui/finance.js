@@ -132,11 +132,11 @@ actions.accounts=()=>{
  <h3>기본 수입 과목</h3><p class="hint">${incomes.join(' · ')}</p><h3>기본 지출 과목</h3><p class="hint">${expenses.join(' · ')}</p>`,
  btn('닫기','close')+'<span class="grow"></span>'+(S.status.admin?btn('과목 등록','newAccount','plus','primary'):''),'largeModal')
 };
-actions.newAccount=()=>{
- const key=nonce();
- formLayer('계정과목 등록',select('구분','flow','in',[['in','수입'],['out','지출']])+
- field('계정 코드','accountNumber','','text',{required:true,limit:20,placeholder:'예: 101-01'})+
- field('계정과목 이름','name','','text',{required:true,limit:80,placeholder:'예: 대웅전 불사'}),
+actions.newAccount=id=>{
+ const key=nonce(),prior=find(id);
+ formLayer('계정과목 등록',(prior?'<p class="note">금강의 계정과목을 불러왔습니다. 구분, 코드와 이름을 확인한 뒤 해주 장부에 등록하세요.</p>':'')+select('구분','flow',prior?.flow||'in',[['in','수입'],['out','지출']])+
+ field('계정 코드','accountNumber',prior?.legacyAccount||'','text',{required:true,limit:20,placeholder:'예: 101-01'})+
+ field('계정과목 이름','name',prior?.name||'','text',{required:true,limit:80,placeholder:'예: 대웅전 불사'}),
  '등록',async d=>{
   await workDone({op:'createAccount',nonce:key,flow:d.get('flow'),name:d.get('name'),accountNumber:d.get('accountNumber')},'계정과목을 추가했습니다.',false);actions.accounts()
  })

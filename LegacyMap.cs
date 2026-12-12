@@ -136,7 +136,7 @@ internal static partial class Import
                     V(d,"ibil")==""?"":"[이전 사망일 "+V(d,"ibil")+"]",
                     V(d,"mm")==""?"":"[기일 "+V(d,"mm")+"월 "+V(d,"dd")+"일 "+V(d,"pm")+"]")});
         }
-        var events=tables["hmaster"].GroupBy(d=>V(d,"hnum")).ToDictionary(g=>g.Key,g=>V(g.First(),"h_title"));
+        var events=ReadEventCatalog(tables,records,warnings,Match,Unique);
         foreach(var table in new[]{"haengsa","suib","keumcld","chuck_memo","jeonggi_hs","sunab"}){
             foreach(var d in tables[table].OrderBy(Fingerprint,StringComparer.Ordinal)){
                 var title=table switch{
@@ -176,6 +176,7 @@ internal static partial class Import
                     Flow=flow,ReviewNote=issue,LegacyAccount=table=="suib"?V(d,"ghm"):null,
                     LegacyClose=table=="suib"?V(d,"settle") switch{"O"=>"결산","X"=>"미결산",_=>null}:null,
                     External=Unique(table,primary,d),Guest=V(d,"irum"),Name=string.IsNullOrWhiteSpace(title)?category:title,
+                    LegacyEventNo=V(d,"hnum"),Intention=table=="haengsa"&&V(d,"gido").Length<=1200?V(d,"gido"):null,
                     Day=dayValue,End=string.CompareOrdinal(endValue,dayValue)>=0?endValue:null,Amount=price??0,LegacyDue=due,Place=V(d,"hcode"),Method=method,
                     Note=Join(V(d,"bigo","memo"),V(d,"gido"),amount==""?"":"이전 금액 "+amount,misu==""?"":"미납 "+misu,
                         V(d,"ibkeum")==""?"":"입금 "+V(d,"ibkeum"),method,day,months,V(d,"del_gb")==""?"":"[원본 구분 "+V(d,"del_gb")+"]")});

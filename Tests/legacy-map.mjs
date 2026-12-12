@@ -12,7 +12,7 @@ INSERT INTO jeonggi_hs(mcode,rcode,hnum,hsjsno,sny,keum,misu,m1) VALUES ('001','
 INSERT INTO sunab(mcode,rcode,hnum,hsjsno,irum,keum,misu) VALUES ('001','01','03','1','연습부모',10000,2000);
 DROP DATABASE unused;`;
 await deskTest(async({api,state})=>{
- const preview=await api('import',upload(sample,'example.sql'));assert.equal(preview.total,10);
+ const preview=await api('import',upload(sample,'example.sql'));assert.equal(preview.total,11);
  assert.equal((await state()).rows.length,0);
  await api('import',upload(sample,'example.sql',{confirm:'yes',fingerprint:preview.fingerprint,version:preview.version}));
  const {rows}=await state(),get=name=>rows.find(r=>r.name===name),cat=label=>rows.find(r=>r.category===label);

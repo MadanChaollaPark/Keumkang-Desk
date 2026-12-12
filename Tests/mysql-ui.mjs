@@ -23,7 +23,7 @@ await withMaria(async({client,seed,query})=>{
   await page.locator('[name=verified]').check();
   await page.screenshot({path:'artifacts/bridge-preview.png'});
   await submit();await seen('자동 갱신 · 5분');
-  const current=await state();assert.equal(current.rows.length,5);
+  const current=await state();assert.equal(current.rows.length,6);
   await page.screenshot({path:'artifacts/bridge-active.png',fullPage:true});
   await action('bridgePause');await seen('직접 갱신');
   query("UPDATE sindo2 SET birum='새연습불명' WHERE rcode='01';");
@@ -36,12 +36,12 @@ await withMaria(async({client,seed,query})=>{
   assert.equal(fs.readFileSync(root+'/checkpoint.kdb').subarray(0,8).toString(),'HAEJUK02');
   await nav('bridge');page.once('dialog',dialog=>dialog.accept());await action('bridgeForget');
   await page.locator('[data-fn=bridgeRefresh]').waitFor({state:'hidden'});
-  assert.equal((await state()).rows.length,5);
+  assert.equal((await state()).rows.length,6);
   await action('bridgeConnect');await page.locator('#field-source').selectOption('manual');
   for(const k of ['server','port','database','user','password'])await page.locator('#field-'+k).fill(''+client[k]);
   await click('.advanced summary');await page.locator('input[name=localPlain]').check();await submit();await title('금강 자료 대조');
-  await page.locator('[name=verified]').check();await submit();await seen('유지 5건');
-  assert.equal((await state()).rows.length,5);
+  await page.locator('[name=verified]').check();await submit();await seen('유지 6건');
+  assert.equal((await state()).rows.length,6);
   await action('legacyDue');await page.locator('#results tbody [data-fn=carry]').click();await title('금강 미납 이어받기');
   assert.match(await page.locator('#layer .note').innerText(),/6,000원/);
   await page.locator('#layer input[type=checkbox]').check();await submit();await title('접수 상세');

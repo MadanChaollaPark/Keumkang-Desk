@@ -39,7 +39,7 @@ const listDefs={
  request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','남은 금액','납부 상태',''],[['all','전체'],['due','미납 있음'],['monthly','정기'],['future','납부 예정'],['review','대조 필요'],['paid','완납'],['open','진행 중'],['done','완료']]],
  event:['행사 관리','행사 등록','event',['행사명','구분','진행 기간','장소','기준 금액','신청 인원',''],[['all','전체'],['running','진행 중'],['future','예정'],['past','종료']]],
  ledger:['시주 · 회계','수입 입력','income',['거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액',''],[['all','전체'],['in','수입'],['out','지출']]],
- history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['pendingLegacy','이전 미납'],['reviewLegacy','금액 대조'],['이전 행사','이전 행사'],['이전 회계','이전 회계'],['금강 삭제 내역','삭제 내역'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
+ history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['pendingLegacy','이전 미납'],['reviewLegacy','금액 대조'],['이전 행사','이전 행사'],['금강 행사 설정','행사 설정'],['이전 접수표','접수표'],['이전 영가 동참','영가 동참'],['금강 계정과목','계정과목'],['이전 회계','이전 회계'],['금강 삭제 내역','삭제 내역'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
 };
 const moneyCell=v=>`<td class="num">${won(v)}</td>`;
 const cell=(v,cl='')=>`<td class="${cl}" title="${esc(v)}">${val(v)}</td>`;
@@ -58,6 +58,7 @@ function listRow(r){
 }
 function filtered(ignoreTabs=false){
  return rows(S.page).filter(r=>{
+  if(S.page==='history'&&S.event&&r.legacyEventNo!==S.event)return false;
   if(S.page==='request'&&S.event&&r.eventId!==S.event)return false;
   if(S.page==='member'&&S.group&&!memberTags(r).includes(S.group))return false;
   if(!includes(r,S.search) || S.when && r.day!==S.when || S.start && r.day<S.start || S.end && r.day>S.end)return false;
@@ -83,6 +84,10 @@ function listView(){
  if(S.page==='ledger')right+=btn('결산 · 계표','finance','book','soft')+btn('지출 입력','new','down','','expense');
  if(action)right+=btn(action,'new','plus','primary',kind);
  let date=S.page==='member'?groupFilter():'';
+ if(S.page==='history'){
+  const choices=rows('history').filter(x=>x.category==='금강 행사 설정').sort((a,b)=>byPlace.compare(b.legacyEventYear||'',a.legacyEventYear||'')||byPlace.compare(a.name,b.name));
+  if(choices.length)date=`<select class="tagSelector" data-range="event" aria-label="금강 행사 선택">${opts([['','금강 모든 행사'],...choices.map(x=>[x.legacyEventNo,[x.legacyEventYear,x.name,'('+x.legacyEventNo+')'].filter(Boolean).join(' ')])],S.event)}</select>`
+ }
  if(S.page==='request')date=eventFilter()+`<input type="date" aria-label="접수일" data-range="when" value="${esc(S.when)}">${btn('오늘','todayRequests','','mini')}`;
  if(S.page==='ledger')date=`<input type="date" aria-label="시작일" data-range="start" value="${esc(S.start)}"><span>–</span><input type="date" aria-label="종료일" data-range="end" value="${esc(S.end)}">${btn('오늘','todayLedger','','mini')}${btn('이번 달','monthLedger','','mini')}`;
  const hints={history:'이전 장부에서 가져온 조회 전용 기록입니다. 새 결산에 합산되지 않습니다.',ledger:'수입과 지출을 확인하고 기간별로 결산합니다.',member:'신도와 가족을 한 가구로 연결해 관리합니다.',request:'접수부터 입금, 미납 확인과 축원문 인쇄까지 처리합니다.',spirit:'복위자와 영가 정보를 연결하고 위패를 인쇄합니다.',event:'행사를 먼저 만들면 접수할 때 기준 금액과 기간을 불러옵니다.'};
