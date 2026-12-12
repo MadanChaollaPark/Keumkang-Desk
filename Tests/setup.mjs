@@ -11,6 +11,7 @@ await launch(async page=>{
  await page.screenshot({path:'artifacts/setup.png',fullPage:true});
  await page.evaluate(()=>window.print=()=>{});await page.locator('[data-fn=printDesks]').first().click();
  assert.equal(await page.locator('#paper tbody tr').count(),20);
+ assert(!((await page.locator('#paper').innerText()).includes(await page.evaluate(()=>S.today))));
  const file='artifacts/print-checklist.pdf';await page.pdf({path:file,preferCSSPageSize:true});
  if(process.env.PRINT_CHECK==='1')assert.match(execFileSync('pdfinfo',[file],{encoding:'utf8',windowsHide:true}),/Pages:\s+1/);
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));

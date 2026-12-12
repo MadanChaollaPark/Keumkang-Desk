@@ -128,6 +128,15 @@ dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
 
+Package from a clean checkout after the browser and printing suite has generated the five PDFs with invented records. Choose a fresh staging directory outside the checkout.
+
+```powershell
+./Package.ps1 -Executable dist/Haeju.exe -Architecture x64 -Destination ../release
+./Package.ps1 -Executable dist-x86/Haeju.exe -Architecture x86 -Destination ../release
+```
+
+The script checks the executable's commit and processor type, document pages and archive checksums. The package includes an offline **Check-PC.cmd** and an isolated **Practice.cmd**. These run the adjacent executable with `--survey` and `--demo --counter` respectively. Check the release hashes before use and keep the extraction directory private. Personal data, source settings, invitations, survey files and backups belong outside the release folder.
+
 Use `-List` to inspect the selected suite, `-Scale` for large fixtures, `-Endurance` for timed runs, or `-PriorExecutable` to check an upgrade from the previous standalone app. Test results in one machine's loopback environment do not establish the actual LAN, vendor schema or printer compatibility. Verify at a pilot counter before connecting the others.
 
 The distributed application uses .NET, ASP.NET Core, Windows Desktop, Microsoft.Data.Sqlite, SQLitePCLRaw and MySqlConnector. See the [component notices](Notices/README.md).

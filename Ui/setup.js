@@ -57,12 +57,12 @@ function setupView(){
 }
 actions.printDesks=()=>{
  const net=S.status.network,peers=[...(net.peers||[])].sort((a,b)=>byPlace.compare(a.name,b.name));
- const lines=[['01','주 PC','관리자',net.hosting?'공유 중':'공유 전',S.bridge?.code||'','□']];
+ const lines=[['01','주 PC','관리자',net.hosting?'공유 중':net.client?'주 PC 대조':'',S.bridge?.code||'','□']];
  for(let i=0;i<Math.max(19,peers.length);i++){
   const p=peers[i];
   lines.push([String(i+2).padStart(2,'0'),p?.name||'',p?.viewOnly?'조회':p?.counterOnly?'간편':p?'입력':'',p?.recent?'최근 연결':p?'등록':'',p?codeStatus(p.bookCheck):'','□'])
  }
- paper('해주 창구 점검표',`<p>${esc(S.today)}　·　${esc(office().name)}　　담당자 __________________</p>
+ paper('해주 창구 점검표',`<p>${net.hosting||net.client?esc(S.today):'날짜　20　　년　　월　　일'}　·　${esc(office().name||'사찰 ______________')}　　담당자 __________________</p>
  <p>한 장부마다 주 PC는 한 대입니다. 각 창구에서 F2로 같은 신도를 조회한 뒤 확인란에 표시하세요. 초대 파일 번호는 지정된 창구 이름과 대조하세요.</p>`+
  gridPrint(['순번','창구 이름','권한','연결','장부 코드','조회 확인'],lines)+
  '<p>코드가 다른 창구는 같은 장부인지 다시 확인하세요. 사용한 초대 파일과 압축 파일은 안전하게 정리하세요. 하루를 마치면 주 PC에서 백업하세요.</p>','listprint')
