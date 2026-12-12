@@ -71,14 +71,17 @@ internal static class DateTools
         start=start.AddDays(-(int)start.DayOfWeek);
         return new {month,days=Enumerable.Range(0,42).Select(i=>FromSolar(start.AddDays(i),cal)).ToArray()};
     }
-    internal static Ceremony[] Seven(DateTime date)
+    // Preserve the original weekly sequence numbers 1..7. The first day is
+    // the date supplied, so day three and day one hundred are +2 and +99.
+    internal static Ceremony[] Ceremonies(DateTime date)
     {
-        if(date>new DateTime(9999,10,31))throw new DeskError("날짜 범위를 확인하세요.");
+        if(date>new DateTime(9998,9,23))throw new DeskError("날짜 범위를 확인하세요.");
         string[] names=["초재","2재","3재","4재","5재","6재","49재"];
-        return names.Select((name,i)=>{
-            var d=date.AddDays(7*(i+1)-1);
-            return new Ceremony(i+1,name,Iso(d),Util.Lunar(d));
-        }).ToArray();
+        Ceremony At(int no,string name,int inclusiveDay){
+            var d=date.AddDays(inclusiveDay-1);
+            return new Ceremony(no,name,Iso(d),Util.Lunar(d));
+        }
+        return [At(0,"반혼재",3),..names.Select((name,i)=>At(i+1,name,7*(i+1))),At(100,"100재",100)];
     }
     public static object ConvertDay(CalendarInput input)
     {
@@ -93,7 +96,8 @@ internal static class DateTools
             string[] signs=["쥐","소","호랑이","토끼","용","뱀","말","양","원숭이","닭","개","돼지"];
             zodiac=signs[(cal.GetYear(date)-4)%12];
         }
-        return new {cell.Solar,cell.Lunar,cell.Leap,age,zodiac,steps=Seven(date)};
+        var days=Ceremonies(date);
+        return new {cell.Solar,cell.Lunar,cell.Leap,age,zodiac,steps=days[1..8],third=days[0],hundred=days[^1]};
     }
 }
 internal sealed partial class Store
@@ -102,9 +106,9 @@ internal sealed partial class Store
     {
         var spirit=Current(cmd.Id,cmd.Rev,"spirit");
         var day=DateTools.AsSolar(cmd.Day,cmd.Calendar);
-        var schedule=DateTools.Seven(day);
+        var schedule=DateTools.Ceremonies(day);
         var selected=cmd.Steps;
-        if(selected==null||selected.Length is <1 or >7||selected.Any(x=>x is <1 or >7)||selected.Distinct().Count()!=selected.Length)
+        if(selected==null||selected.Length is <1 or >9||selected.Any(x=>x is not (>=0 and <=7 or 100))||selected.Distinct().Count()!=selected.Length)
             throw new DeskError("추가할 재일을 한 번씩 선택하세요.");
         var series="49:"+spirit.Id+":"+day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
         var used=rows.Values.Where(x=>x.Series==series&&!x.Deleted).Select(x=>x.Sequence).ToHashSet();
@@ -112,8 +116,8 @@ internal sealed partial class Store
         foreach(var item in schedule.Where(x=>selected.Contains(x.No))){
             if(used.Contains(item.No))throw new DeskError("이미 등록한 재일이 있습니다. 일정표를 확인하고 남은 재일만 선택하세요.",409);
             list.Add(new Row{Kind="plan",Id=Util.Id(),Series=series,Sequence=item.No,Day=item.Day,Time=cmd.Time,Place=cmd.Place,
-                SpiritId=spirit.Id,Name=spirit.Name+" · "+item.Name,Category="49재",Note=Util.Clean(cmd.Reason,800)});
+                SpiritId=spirit.Id,Name=spirit.Name+" · "+item.Name,Category=item.No is 0 or 100?item.Name:"49재",Note=Util.Clean(cmd.Reason,800)});
         }
-        return (list,"49재 일정 등록");
+        return (list,"재일 일정 등록");
     }
 }

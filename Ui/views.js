@@ -125,6 +125,6 @@ function calendarView(){
   const day=offset(base,i),items=dayItems(day);
   grid+=`<button type="button" class="datebox ${day===S.picked?'picked':''} ${day===S.today?'now':''} ${day.startsWith(S.month)?'':'outside'}" data-fn="pickDay" data-arg="${day}"><span class="calNums"><b>${Number(day.slice(-2))}</b>${moonCaption(day)}</span>${items.slice(0,2).map(x=>`<small class="${x.kind}">${esc(x.name)}</small>`).join('')}${items.length>2?'<span>+'+(items.length-2)+'</span>':''}</button>`
  }
- return pageHeading('일정 관리','양력 날짜 아래에 음력이 표시됩니다. 윤달과 기일은 등록한 구분을 따릅니다.',btn(S.showDates?'생일 · 기일 숨기기':'생일 · 기일 보기','showDates','people')+btn('음양력 변환','convertDay','calendar')+btn('월간 인쇄','printMonth','print')+btn('일정 추가','new','plus','primary','plan'))+
+ return pageHeading('일정 관리','양력 날짜 아래에 음력이 표시됩니다. 윤달과 기일은 등록한 구분을 따릅니다.',btn(S.showDates?'생일 · 기일 숨기기':'생일 · 기일 보기','showDates','people')+btn('음양력 변환','convertDay','calendar')+btn('재일 계산','memorial','calendar')+btn('월간 인쇄','printMonth','print')+btn('일정 추가','new','plus','primary','plan'))+
  `<div class="planning"><section class="panel"><div class="panelHead"><h2>${first.getFullYear()}년 ${first.getMonth()+1}월</h2><div class="actions">${tool('이전 달','month','left','-1')}${btn('오늘','month','','mini','0')}${tool('다음 달','month','right','1')}</div></div><div class="calendar">${grid}</div></section><section class="panel today"><div class="panelHead"><h2>${smDate(S.picked)} 일정</h2>${tool('이 날짜에 일정 추가','new','plus','plan')}</div>${agenda(S.picked)}</section></div>`
 }

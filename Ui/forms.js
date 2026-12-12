@@ -248,7 +248,12 @@ function details(id){
    }
    if(r.annual)named('매년 챙길 날',r.annual+' · '+(r.annualCalendar||'미확인'));
    if(r.day)commands.push(btn('음양력 변환','convertDay','calendar','',r.id));
-   if(r.kind==='spirit'){commands.push(btn('49재 일정','memorial','calendar','',r.id));relate('재일 일정',rows('plan').filter(x=>x.spiritId===id).sort((a,b)=>a.day.localeCompare(b.day)))}
+   if(r.kind==='spirit'){
+    const scheduledDays=memorialPlans(id);
+    commands.push(btn('49재 · 100재 일정','memorial','calendar','',r.id));
+    if(scheduledDays.length)commands.push(btn('등록 재일표 인쇄','printSavedMemorial','print','',r.id));
+    relate('재일 일정',scheduledDays)
+   }
    right.push(btn('기도 접수','requestFor','plus','primary',id))
  }else{
    named('날짜',r.day);named(r.kind==='memo'?'다음 연락':'종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
