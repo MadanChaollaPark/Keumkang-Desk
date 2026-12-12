@@ -50,3 +50,7 @@
 .conflict+.conflict{margin-top:12px}
 .conflict .agree{margin-top:9px}
 @media(max-width:700px){.bridgeStatus{padding:16px}.compareCounts{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.compareCounts>div{padding:8px}}
+.issueNav{margin-top:16px}
+#issueCount{color:var(--primary)}
+#issuePanel .conflictList{max-height:min(54vh,530px);overflow:auto;overscroll-behavior:contain;border-radius:10px}
+#issuePanel[inert]{opacity:.6}

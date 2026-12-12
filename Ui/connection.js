@@ -62,12 +62,59 @@ actions.bridgeForget=async()=>{
 actions.bridgePause=async()=>{
  await api('bridge/pause',{});await refreshBridge();toast('자동 갱신을 중지했습니다.')
 };
+function issuePanel(p){
+ if(!p.held)return '';
+ return `<section id="issuePanel"><h3>양쪽 자료 대조 · 보류 ${fmt(p.held)}건</h3>
+ <p>금강으로 바꿀 항목만 선택하세요. 선택하지 않은 경우 해주 기록을 그대로 둡니다. 한 번에 ${p.issueLimit}건까지 선택할 수 있습니다.</p>
+ <div class="slotFilters">
+ <input type="search" aria-label="보류 항목 찾기" maxlength="80" id="issueTerm" placeholder="이름, 번호 또는 보류 사유">
+ <button id="issueSearch" type="button" class="btn soft">찾기</button><button id="issueReset" type="button" class="btn">전체 보기</button></div>
+ <label class="agree"><input type="checkbox" id="issueActionable">선택할 수 있는 항목만 보기</label>
+ <div class="slotStatus issueNav"><button id="issuePrev" type="button" class="btn mini">이전</button><b id="issuePage" aria-live="polite"></b>
+ <button id="issueNext" type="button" class="btn mini">다음</button><span class="grow"></span><b id="issueCount" aria-live="polite"></b></div>
+ <div class="conflictList" tabindex="0" aria-label="보류 목록"></div></section>`
+}
+function bindIssues(p,accepted){
+ if(!p.held)return;
+ const panel=$('#issuePanel'),list=panel.querySelector('.conflictList'),prev=$('#issuePrev'),next=$('#issueNext'),term=$('#issueTerm'),count=$('#issueCount'),filter=$('#issueActionable');
+ let index=1,query='',selectable=false;
+ const showCount=()=>count.textContent=`금강으로 변경 ${fmt(accepted.size)}건`;
+ function paint(d){
+  index=d.page;prev.disabled=index===1;next.disabled=index===d.pages;
+  $('#issuePage').textContent=`${fmt(index)} / ${fmt(d.pages)}쪽 · ${fmt(d.total)}건`;
+  list.innerHTML=d.issues.map(v=>`<article class="conflict">
+   <b>${esc(labels[v.kind])}　${esc(v.code||v.key)} · ${esc(v.reason)}</b>
+   <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
+   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox" ${accepted.has(v.key)?'checked':''}>이 항목은 금강 쪽 내용을 반영합니다.</label>`:''}
+  </article>`).join('')||'<p class="hint">조건에 맞는 보류 항목이 없습니다.</p>';
+  list.scrollTop=0;showCount()
+ }
+ list.onchange=e=>{
+  const input=e.target;if(input.name!=='accept')return;
+  if(input.checked&&accepted.size>=p.issueLimit){input.checked=false;toast('한 번에 '+p.issueLimit+'건까지 선택할 수 있습니다.',true);return}
+  if(input.checked)accepted.add(input.value);else accepted.delete(input.value);
+  showCount();panel.closest('form').elements.verified.checked=false
+ };
+ async function loadPage(page,search=false){
+  if(panel.inert)return;
+  const q=search?term.value:query,only=search?filter.checked:selectable;
+  panel.inert=true;
+  try{
+   const d=await api('bridge/issues',{ticket:p.ticket,page,term:q,selectable:only});
+   if(!panel.isConnected)return;
+   query=q;selectable=only;term.value=q;filter.checked=only;paint(d)
+  }catch(e){term.value=query;filter.checked=selectable;if(panel.isConnected)problem(e)}
+  finally{panel.inert=false}
+ }
+ $('#issueSearch').onclick=()=>loadPage(1,true);
+ $('#issueReset').onclick=()=>{term.value='';filter.checked=false;loadPage(1,true)};
+ term.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();loadPage(1,true)}};
+ filter.onchange=()=>loadPage(1,true);
+ prev.onclick=()=>loadPage(index-1);next.onclick=()=>loadPage(index+1);
+ paint({issues:p.issues,page:1,pages:Math.ceil(p.held/p.issueLimit),total:p.held})
+}
 function reviewBridge(p,refresh){
- const conflict=p.issues.map(v=>`<article class="conflict">
-  <b>${esc(labels[v.kind])}　${esc(v.code)} · ${esc(v.reason)}</b>
-  <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
-  ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox">이 항목은 금강 쪽 내용을 반영합니다.</label>`:''}
- </article>`).join('');
+ const accepted=new Set();
  const refreshChoice=S.status.bridgeOptions||{};
  let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
@@ -75,9 +122,8 @@ function reviewBridge(p,refresh){
  ${sourceReport(p)}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
  ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
- ${conflict?`<h3>양쪽 자료 대조</h3><p>선택하지 않은 보류 항목은 해주 기록을 유지합니다. 선택하면 금강의 내용으로 변경됩니다.</p><div class="conflictList">${conflict}</div>`:''}
- ${p.held>p.issues.length?'<p class="note warn">앞의 75건만 표시합니다. 그 외 항목은 그대로 유지합니다.</p>':''}
- ${p.skipped?`<p class="note warn">보류 항목과 연결된 ${fmt(p.skipped)}건도 보류합니다.</p>`:''}
+ ${issuePanel(p)}
+ ${p.skipped?`<p class="note warn">보류 항목과 연결된 ${fmt(p.skipped)}건은 선택에 따라 함께 반영되거나 보류됩니다.</p>`:''}
  ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
  <tbody>${p.example.map(r=>`<tr>${cell(r.op)}${cell(labels[r.kind])}${cell(r.name)}${cell(r.day)}</tr>`).join('')}</tbody></table></div>`:''}
  ${p.warnings.map(x=>`<p class="hint">${esc(humanWarning(x))}</p>`).join('')}
@@ -87,7 +133,7 @@ function reviewBridge(p,refresh){
   <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
  <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
  formLayer('금강 자료 대조',html,'해주에 반영',async(d,form)=>{
-   const params={ticket:p.ticket,remember:d.has('remember'),accept:d.getAll('accept'),minutes:Number(d.get('minutes')||0)};
+   const params={ticket:p.ticket,remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
    const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
    let response;
    try{response=await api('bridge/apply',params)}finally{button.textContent='해주에 반영'}
@@ -100,7 +146,7 @@ function reviewBridge(p,refresh){
    if(form.isConnected)closeLayer(true);
    toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. 금강 원본은 그대로입니다.',!!response.warning)
  },'broad');
- bindProof(p);
+ bindProof(p);bindIssues(p,accepted);
  const remember=$('#utility input[name=remember]'),minutes=$('#field-minutes');
  if(remember&&minutes){const toggle=()=>{minutes.disabled=!remember.checked;if(!remember.checked)minutes.value='0'};remember.onchange=toggle;toggle()}
 }

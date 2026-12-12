@@ -4,6 +4,7 @@ using System.Text.Json;
 namespace KeumkangDesk;
 
 internal sealed record ApplyTransfer(string Ticket,string[]? Accept=null,bool Remember=false,int Minutes=0);
+internal sealed record IssueQuery(string Ticket,int Page=1,string? Term=null,bool Selectable=false);
 internal sealed record ExportCopy(string Name,string Password);
 
 // This object is owned by the main desk and invoked under the shared management gate.
@@ -120,6 +121,12 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
             throw new DeskError("해주 장부가 변경되었습니다. 새로 고침해 주세요.",409);
         switch(path){
+            case "/api/bridge/issues":{
+                var query=await DeskServer.Body<IssueQuery>(ctx,2048);
+                if(pending==null||query.Ticket==null||!Util.Eq(query.Ticket,pending.Ticket))
+                    throw new DeskError("미리 보기가 만료되었습니다. 새로 읽은 뒤 다시 확인하세요.",409);
+                return pending.Preview.IssuePage(query);
+            }
             case "/api/bridge/inspect":{
                 var inspect=await DeskServer.Body<InspectSource>(ctx,2048);
                 if(pending==null||inspect.Ticket==null||!Util.Eq(inspect.Ticket,pending.Ticket))

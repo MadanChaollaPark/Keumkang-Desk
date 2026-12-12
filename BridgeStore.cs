@@ -12,11 +12,22 @@ internal sealed record Difference(string Key,string Kind,string Reason,string? B
 internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> Add,List<Row> Update,
     List<Difference> Problems,int Same,int Absent,int Skipped,Dictionary<string,int> MissingByKind)
 {
+    public const int IssueLimit=75;
+    public object IssuePage(IssueQuery request)
+    {
+        var term=Util.Clean(request.Term,80);
+        bool Matches(string? s)=>term==null||s?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
+        var result=Problems.Where(x=>(!request.Selectable||x.Selectable)&&
+            (Matches(x.Key)||Matches(x.Code)||Matches(x.Before)||Matches(x.Incoming)||Matches(x.Reason))).ToArray();
+        var pages=Math.Max(1,(result.Length+IssueLimit-1)/IssueLimit);
+        if(request.Page<1||request.Page>pages)throw new DeskError("보류 목록의 쪽 번호를 확인하세요.");
+        return new {request.Page,pages,total=result.Length,issues=result.Skip((request.Page-1)*IssueLimit).Take(IssueLimit)};
+    }
     public object Present(string ticket)=>new {
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
-        issues=Problems.Take(75).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
+        issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
         example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
     };
 }
@@ -141,7 +152,8 @@ internal sealed partial class Store
         lock(gate){
             if(version!=preview.Version||bridge!=null&&bridge.Site!=preview.Source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
                 throw new DeskError("미리 보기 후 장부가 바뀌었습니다. 최신 자료를 다시 확인하세요.",409);
-            if(takeSource.Count>75||takeSource.Any(x=>!preview.Problems.Take(75).Any(p=>p.Key==x&&p.Selectable)))
+            if(takeSource.Count>BridgeBatch.IssueLimit||takeSource.Count>0&&
+                preview.Problems.Count(p=>p.Selectable&&takeSource.Contains(p.Key))!=takeSource.Count)
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
             var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource);
             var source=batch.Source;
