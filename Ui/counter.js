@@ -143,11 +143,18 @@ function counterEntry(mode,target=null,prev=null){
  });
  form.addEventListener('input',refresh);refresh();if(prev)S.dirty=true
 }
+function similarEntries(item){
+ const text=v=>String(v||'').trim().normalize();
+ const name=text(item.name),guest=text(item.guest);
+ return rows(item.kind).filter(r=>r.day===item.day&&r.amount===item.amount&&
+  (r.link||'')===(item.link||'')&&(r.guest||'')===guest&&r.name===name&&
+  (r.eventId||'')===(item.eventId||'')&&(item.kind!=='ledger'||r.flow===item.flow))
+}
 function reviewCounter(heading,member,cmd){
  const {mode,amount,name,method,day,paid:deposit}=cmd,received=mode==='join'?deposit:amount;
  const remaining=mode==='join'?amount-received:mode==='pay'?cmd.due-amount:0;
- const related=mode==='pay'?[]:rows(mode==='gift'?'ledger':'request').filter(r=>r.day===day&&r.amount===amount&&
-   (r.link||'')===cmd.id&&(r.guest||null)===cmd.guest&&r.name===name&&r.eventId===cmd.eventId&&!r.requestId&&(mode!=='gift'||r.flow==='in'));
+ const related=mode==='pay'?[]:similarEntries({kind:mode==='gift'?'ledger':'request',day,amount,name,
+  link:cmd.id,guest:cmd.guest,eventId:cmd.eventId,flow:mode==='gift'?'in':undefined});
  const summary=[['신청자',member.name],['내용',name],['날짜',day],...(mode==='join'?[['동참금',won(amount)]]:[]),
   ['지금 받은 금액',won(received)+(received?' · '+method:'')],...(mode==='gift'?[]:[['남은 미납',won(remaining)]])];
  const carriedRequest=mode==='pay'&&find(cmd.requestId);

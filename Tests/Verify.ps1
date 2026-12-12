@@ -45,7 +45,7 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','payment-race','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','storage-safety','office-check','desk-pending','portable','rescue','request-identity','retry-restore','sync-pages') {
+    foreach ($name in 'archives','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','roster','roster-source','dates','counter','payment-race','duplicate-posting','counter-watch','emergency','subscriptions','finance','budgets','receipts','recovery','storage-safety','office-check','desk-pending','portable','rescue','request-identity','retry-restore','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
@@ -54,7 +54,7 @@ try {
         Register-DeskTest upgrade-network @($Haeju20Executable)
     }
     if ($Browser) {
-        foreach ($name in 'flow','payment-race-ui','bridge-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','office-check-ui') {
+        foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','office-check-ui') {
             Register-DeskTest $name
         }
     }

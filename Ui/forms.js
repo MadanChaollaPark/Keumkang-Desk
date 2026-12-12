@@ -134,7 +134,7 @@ function edit(kind,v={}){
   '<p class="wide hint">사찰 정보는 인쇄물에 사용됩니다.</p>';
  if(kind==='ledger'&&latestClosing())html='<p class="note wide">'+esc(latestClosing().day)+'까지 마감했습니다. 이후 날짜만 입력할 수 있습니다.</p>'+html;
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
- const form=$('#record'),requestNonce=nonce();let workingDay=S.today;
+ const form=$('#record'),requestNonce=nonce(),formBook=S.instance;let workingDay=S.today;
  if(kind==='member')reviewContactChanges(form,!isNew);
  if(req)updateSlotHint(find(r.eventId));
  form.addEventListener('submit',async e=>{
@@ -168,7 +168,19 @@ function edit(kind,v={}){
     }
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
     const tracked=isNew&&(req||kind==='ledger');
-    const operation={op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,
+    let similarRev;
+    if(tracked&&!row.requestId&&row.amount>0){
+     await sync();
+     if(!form.isConnected)return;
+     if(S.instance!==formBook)throw Error('열려 있는 장부가 바뀌었습니다. 저장하지 않았습니다. 장부와 신청자를 다시 확인하세요.');
+     const related=similarEntries(row);
+     if(related.length){
+      const codes=related.slice(0,4).map(x=>x.code).join(', ');
+      if(!confirm(`${row.day} · ${row.name} · ${won(row.amount)}\n같은 내용과 금액의 내역이 ${fmt(related.length)}건 있습니다.\n${codes}\n\n실제로 별개인 건만 추가하세요. 새 건으로 저장할까요?`))return;
+      similarRev=related[0].rev
+     }
+    }
+    const operation={op:'save',row,nonce:requestNonce,allowDuplicate,paid,similarRev,method:fields.method,
       day:tracked?workingDay:S.today,workingDay:tracked?workingDay:undefined,...observed};
     const result=tracked?await verifiedEntry(form,operation):await api('save',operation);
     if(!result)return;

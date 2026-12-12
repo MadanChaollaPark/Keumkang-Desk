@@ -8,7 +8,7 @@ await deskTest(async({api,state,save,command})=>{
  const donor=await item((await save({kind:'member',name:'모의 납부자'})).id);
  const records=[];
  for(const props of [{link:donor.id},{link:donor.id},{link:donor.id,flow:'out'},{},{link:donor.id,day:'9999-01-01'}]){
-  records.push(await item((await save({...ledger,...props})).id))
+  records.push(await item((await save({...ledger,...props},records.length===1?{similarRev:records[0].rev}:{})).id))
  }
  const picks=(...idx)=>idx.map(i=>({id:records[i].id,rev:records[i].rev}));
  const params={category:'기부금',id:donor.id,rev:donor.rev,originRev:org.rev,picks:picks(0,1),amount:2000};

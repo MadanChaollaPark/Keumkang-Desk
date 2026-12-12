@@ -8,6 +8,21 @@ internal sealed partial class Work
 
 internal sealed partial class Store
 {
+    // The ordinary form and simplified counter compare against the same live
+    // revision set under the write lock. A payment against an existing request
+    // already has its own balance/revision guard.
+    IEnumerable<Row> SimilarEntries(string kind,string? day,long amount,string? member,string? guest,
+        string? name,string? eventId,string? flow)=>
+        rows.Values.Where(r=>!r.Deleted&&r.Kind==kind&&r.Day==day&&r.Amount==amount&&
+            r.Link==member&&r.Guest==guest&&r.Name==name&&r.EventId==eventId&&
+            (kind!="ledger"||r.Flow==flow));
+    void ReviewSimilar(Row r,long? confirmed)
+    {
+        if(r.Kind is not ("request" or "ledger")||r.RequestId!=null||r.Amount<=0)return;
+        var newest=SimilarEntries(r.Kind,r.Day,r.Amount,r.Link,r.Guest,r.Name,r.EventId,r.Flow).Max(x=>(long?)x.Rev);
+        if(newest!=confirmed)
+            throw new DeskError("같은 날짜와 금액의 내역이 바뀌었습니다. 저장하지 않았습니다. 기존 내역을 확인하세요.",409);
+    }
     (List<Row>,string) Counter(Work cmd)
     {
         CheckCounterDay(cmd);
@@ -41,11 +56,11 @@ internal sealed partial class Store
             throw new DeskError("접수 구분을 선택하세요.");
         // Staff must see and acknowledge any same-day identical entry, including one
         // another desk saved between opening this form and submitting it.
-        var similar=rows.Values.Where(r=>!r.Deleted&&r.Kind==kind&&r.Day==cmd.Day&&r.Amount==amount&&
-            r.Link==member?.Id&&r.Guest==guest&&r.Name==title&&r.EventId==chosen?.Id&&r.RequestId==null&&(!gift||r.Flow=="in")).ToList();
+        var similar=SimilarEntries(kind,cmd.Day,amount,member?.Id,guest,title,chosen?.Id,gift?"in":null).ToList();
         if(similar.Count>0){
             var seen=cmd.Picks??[];
-            if(seen.Length!=similar.Count||similar.Any(x=>!seen.Any(y=>y.Id==x.Id&&y.Rev==x.Rev)))
+            var verified=seen.Where(x=>x!=null).Select(x=>(x.Id,x.Rev)).ToHashSet();
+            if(seen.Length!=similar.Count||similar.Any(x=>!verified.Contains((x.Id,x.Rev))))
                 throw new DeskError("해당 날짜에 같은 이름과 금액으로 저장된 내역이 있습니다. 중복 입금인지 확인하고 다시 열어 주세요.",409);
         }
         var item=new Row{Id=Util.Id(),PaperRef=cmd.PaperRef,Kind=kind,Amount=amount,Name=title,Category=category,Day=cmd.Day,

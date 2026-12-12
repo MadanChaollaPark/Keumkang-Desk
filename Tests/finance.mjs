@@ -38,12 +38,13 @@ await deskTest(async({api,state,save,command})=>{
  await command('enroll',{mode:'each',id:ev.id,rev:ev.rev,picks:[{id:member.id,rev:member.rev}],day,amount:200,paid:170,paymentDay:day},409);
  await save(first,{op:'void',reason:'변경 시도'},403);
  assert.deepEqual(prior,await state());
- await save({...incoming,day:later});
+ const firstOpen=await item((await save({...incoming,day:later})).id);
  const second=await item((await command('closeLedger',{day:later,rev:(await state()).version,totals:{previous:day,count:1,income:'150',expense:'0',cashIn:'0',cashOut:'0'}})).id);
  await command('reopenLedger',{id:first.id,rev:first.rev,reason:'기존'},409);
  await command('reopenLedger',{id:second.id,rev:second.rev,reason:''},400);
  await command('reopenLedger',{id:second.id,rev:second.rev,reason:'정정'});
- await save({...incoming,day:later});await save(incoming,{},409);
+ await save({...incoming,day:later},{},409);
+ const nextOpen=await item((await save({...incoming,day:later},{similarRev:firstOpen.rev})).id);await save(incoming,{},409);
  console.log('PASS account identity and retirement, closing snapshot, stale confirmation, cancellation guards across individual and batch receipts, latest-only reopening');
  await api('network',{op:'start',address:'127.0.0.1'});
  const dest=await api('network',{op:'invite',name:'일반 창구'});
@@ -54,7 +55,8 @@ await deskTest(async({api,state,save,command})=>{
   await client.command('reopenLedger',{id:first.id,rev:first.rev,reason:'권한'},403);
   await client.command('closeLedger',{},403);
   await client.save(incoming,{},409);
-  await client.save({...incoming,day:later});
+  await client.save({...incoming,day:later},{similarRev:firstOpen.rev},409);
+  await client.save({...incoming,day:later},{similarRev:nextOpen.rev});
  }finally{await client.stop();await api('network',{op:'stop'})}
  copy=await api('backup',{password},200,true);
  console.log('PASS remote staff allowed on open days only, restricted close and account configuration');

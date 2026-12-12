@@ -122,7 +122,7 @@ internal sealed partial record Row
         if(Kind is "event" or "office" or "plan")Link=null;
     }
 }
-internal sealed record Entry(string Op,Row Row,long Paid=0,string? Method=null,string? Reason=null,string? Nonce=null,string? Day=null,bool AllowDuplicate=false,long? RequestRev=null,long? ExpectedDue=null,string? WorkingDay=null);
+internal sealed record Entry(string Op,Row Row,long Paid=0,string? Method=null,string? Reason=null,string? Nonce=null,string? Day=null,bool AllowDuplicate=false,long? RequestRev=null,long? ExpectedDue=null,string? WorkingDay=null,long? SimilarRev=null);
 internal sealed record Change(long Rev,string When,string Who,string Action,string Kind,string Id,string Code,string? Reason,string? Before);
 internal sealed record Bundle(int Format,string At,string Instance,long Version,Row[] Rows,Change[] Audit,BridgeInfo? Bridge=null,string[]? Imports=null,SavedOperation[]? Operations=null);
 internal sealed record ImportPlan(string Format,string Fingerprint,Row[] Rows,Dictionary<string,int> Counts,List<string> Warnings)

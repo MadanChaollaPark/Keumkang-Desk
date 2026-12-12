@@ -197,6 +197,7 @@ internal sealed partial class Store : IDisposable
                         throw new DeskError("다른 창구의 입금이나 정정으로 미납액이 달라졌습니다. 내역을 다시 열고 실제 받은 금액을 대조하세요.",409);
                 }
                 CheckReferences(r);
+                if(old==null)ReviewSimilar(r,input.SimilarRev);
                 list.Add(r);
                 if(input.Paid!=0){
                     if(old!=null || r.Kind!="request" || input.Paid<0 || input.Paid>r.Amount || !Util.Date(input.Day))
