@@ -1,0 +1,121 @@
+namespace KeumkangDesk;
+
+// The two administrator reports lack a person ID. A household number is not
+// a member ID. Keep this index out of the book, journal, backups and sync pages.
+internal sealed record ListEntry(string Number,string Name,string? Address,bool Head,bool Marked);
+internal sealed record ListInfo(string Id,string Title,int People,int Families,int Unclear,bool HeadsOnly,bool Shared,string Until);
+internal sealed record ListQuery(string Id,string? Query=null,bool Family=false);
+internal sealed record ListFamily(string Number,bool Unclear,ListEntry[] Entries);
+internal sealed class KumgangList(bool headsOnly,ListFamily[] families,int people)
+{
+    internal string Title=>headsOnly?"금강 축원문 리스트":"금강 신도 리스트";
+    internal ListInfo Info(bool share)=>new(Util.Id(),Title,people,families.Length,families.Count(f=>f.Unclear),
+        headsOnly,share,Util.Now.AddHours(12).ToString("yyyy-MM-dd HH:mm:ss"));
+    internal object Examples()=>families.Take(4).Select(x=>Project(x,false,4)).ToArray();
+    static object Project(ListFamily f,bool masked,int take)=>new{
+        f.Number,f.Unclear,total=f.Entries.Length,
+        members=f.Entries.Take(take).Select(x=>new {x.Name,x.Head,x.Marked,address=masked?null:x.Address}).ToArray()
+    };
+    internal object Find(ListQuery request,bool masked){
+        string text=Util.Clean(request.Query,120)??throw new DeskError("이름 전체 또는 축원번호를 입력하세요.");
+        if(text.Any(char.IsControl))throw new DeskError("한 줄로 입력하세요.");
+        bool Match(ListFamily f)=>string.Equals(f.Number,text,StringComparison.OrdinalIgnoreCase)||
+            !request.Family&&f.Entries.Any(p=>p.Name==text);
+        var selected=families.Where(Match).Take(26).ToArray();
+        var result=new List<object>();
+        int remaining=100;
+        foreach(var group in selected.Take(25)){
+            if(group.Entries.Length>remaining)break;
+            result.Add(Project(group,masked,remaining));remaining-=group.Entries.Length;
+        }
+        return new {request.Id,masked,more=selected.Length>result.Count,families=result};
+    }
+}
+
+internal static partial class Import
+{
+    static ImportPlan ReadList(string[] headers,IEnumerator<List<string>> csv,string digest,string format)
+    {
+        // Use the full report signature. Other reports (including event rosters)
+        // can have names and the same household number but different semantics.
+        bool heads=headers.Length==6;
+        if(headers.Length is not (5 or 6)||headers[0] is not ("" or "구분")||headers[1]!="축원번호"||
+            headers[2]!="name"||headers[3]!="address"||headers[^1]!="작업자"||heads&&headers[4]!="입력일")
+            throw new DeskError("축원번호가 있는 자료는 금강 ‘신도 리스트’ 또는 ‘축원문 리스트’의 원래 열 순서로 열어 주세요. 다른 명단은 해주 CSV 양식을 사용하세요.");
+        var people=new List<ListEntry>();
+        int line=1;
+        while(csv.MoveNext()){
+            line++;
+            var p=csv.Current;
+            if(p.All(string.IsNullOrWhiteSpace))continue;
+            if(p.Count!=headers.Length||p[0].Trim() is not ("" or "비"))throw new DeskError($"금강 명부 {line}행의 열과 구분을 확인하세요.");
+            string? code=Util.Clean(p[1],48);
+            string name=p[2].Trim();
+            bool marked=name.StartsWith('.');
+            if(marked&&!heads)name=name[1..].Trim();
+            if(code==null||code.Any(c=>!char.IsLetterOrDigit(c)&&c is not ('-' or '_'))||
+                string.IsNullOrEmpty(name)||name.StartsWith('.')||name.Any(char.IsControl))
+                throw new DeskError($"금강 명부 {line}행의 축원번호와 이름을 확인하세요.");
+            // Deliberately ignore 작업자 and 입력일. Neither identifies this person.
+            people.Add(new ListEntry(code,Util.Clean(name)!,Util.Clean(p[3],400),heads||marked,p[0].Trim()=="비"));
+            if(people.Count>150000)throw new DeskError("명부를 15만 명 이하로 나누어 주세요.");
+        }
+        if(people.Count==0)throw new DeskError("명부에 표시할 사람이 없습니다.");
+        var families=new List<ListFamily>();
+        foreach(var group in people.GroupBy(x=>x.Number,StringComparer.Ordinal)){
+            var entries=group.OrderByDescending(p=>p.Head).ToArray();
+            if(entries.Length>100)throw new DeskError("한 축원번호에 100명이 넘습니다. 여러 장부가 섞였는지 확인하세요.");
+            bool unclear=entries.Count(p=>p.Head)!=1||entries.Select(p=>p.Name).Distinct().Count()!=entries.Length||
+                entries.Any(p=>p.Address!=entries[0].Address);
+            families.Add(new ListFamily(group.Key,unclear,entries));
+        }
+        var directory=new KumgangList(heads,families.ToArray(),people.Count);
+        return new ImportPlan(format+" · "+directory.Title,digest,[],new(),[]){Directory=directory};
+    }
+}
+
+internal sealed partial class Store
+{
+    // Session references expire on elapsed time even if the PC clock is changed.
+    sealed record OpenDirectory(KumgangList Data,ListInfo Info,long Started);
+    OpenDirectory? reference;
+    ListInfo? DirectoryStatus(bool admin){
+        if(reference==null)return null;
+        if(Environment.TickCount64-reference.Started>=12*60*60*1000L){reference=null;return null;}
+        return admin||reference.Info.Shared?reference.Info:null;
+    }
+    internal void ForgetList(){lock(gate)reference=null;}
+    internal object OpenList(ImportPlan plan,bool confirm,long expected,string? replace,bool share){
+        lock(gate){
+            var list=plan.Directory??throw new DeskError("금강 명부를 선택하세요.");
+            var prior=DirectoryStatus(true);
+            if(bridge!=null||rows.Values.Any(r=>r.Kind=="member"&&r.External?.StartsWith("sindo:",StringComparison.Ordinal)==true))
+                throw new DeskError("이미 금강 DB 또는 SQL 자료가 있습니다. 신도 검색에서 확인하세요.",409);
+            var display=list.Info(share);
+            if(!confirm)return new {plan.Format,plan.Fingerprint,directory=display,replace=prior?.Id,version,example=list.Examples()};
+            if(expected!=version||(prior?.Id??"")!=(replace??""))
+                throw new DeskError("명부 또는 장부가 바뀌었습니다. 다시 미리 보고 열어 주세요.",409);
+            reference=new OpenDirectory(list,display,Environment.TickCount64);
+            return new {directory=display,version};
+        }
+    }
+    internal object CloseList(ListQuery request){
+        lock(gate){
+            if(DirectoryStatus(true)?.Id!=request.Id||reference==null)throw new DeskError("이미 닫혔거나 다른 명부입니다. 다시 확인하세요.",409);
+            reference=null;return new {closed=true};
+        }
+    }
+    internal object SearchList(ListQuery request,bool admin,bool masked){
+        KumgangList list;
+        lock(gate){
+            var info=DirectoryStatus(admin);
+            if(info==null||info.Id!=request.Id)throw new DeskError("사용할 수 있는 임시 명부가 없습니다. 주 PC에서 확인하세요.",409);
+            list=reference!.Data;
+        }
+        var results=list.Find(request,masked);
+        lock(gate){
+            if(DirectoryStatus(admin)?.Id!=request.Id)throw new DeskError("명부가 바뀌었습니다. 다시 확인하세요.",409);
+            return results;
+        }
+    }
+}

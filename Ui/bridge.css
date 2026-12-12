@@ -96,3 +96,18 @@
 .copyCard dt{color:var(--muted)}
 .copyCard dd{text-align:right;font-weight:650;margin:0;font-variant-numeric:tabular-nums}
 .copyCard label.agree{margin:8px 0 0;cursor:pointer}
+
+/* Temporary Kumgang list, visually separate from confirmed ledger entries. */
+.listPanel{border-left:4px solid #af833a}
+.refCounter,.refQuery,.refPerson,.refHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.refCounter{margin:18px 0 0;justify-content:center}
+.refCounter small,.refPerson small{font-size:.89em;color:var(--muted)}
+.refQuery{align-items:flex-end;margin-bottom:12px}
+.refQuery .field{flex:1;min-width:min(100%,220px)}
+.refQuery button{min-height:41px}
+.refFamily{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px;overflow-wrap:anywhere}
+.refFamily p,.refFamily>small{color:var(--muted);margin:6px 0 0;display:block}
+.refPerson{justify-content:space-between;border-top:1px solid var(--line);margin-top:11px;padding-top:10px}
+.refPerson>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.refPerson .actions{margin:0;flex-wrap:wrap;justify-content:flex-start}
+.refPerson .btn{white-space:normal;overflow-wrap:anywhere}

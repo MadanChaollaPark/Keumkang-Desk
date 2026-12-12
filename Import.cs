@@ -81,6 +81,7 @@ internal static partial class Import
             var keys=csv.Current.Select(Header).ToArray();
             if(keys.Where(x=>x!="").GroupBy(x=>x).Any(g=>g.Count()>1))
                 throw new DeskError("같은 항목의 열 제목이 두 개 이상입니다. 한 열만 남겨 주세요.");
+            if(keys.Contains("축원번호"))return ReadList(keys,csv,digest,format.ToUpperInvariant()+" · "+encoding);
             if(!keys.Contains("name"))throw new DeskError("첫 행에 ‘이름’ 열이 있어야 합니다. 예시 양식을 참고해 주세요.");
             int line=1;
             while(csv.MoveNext()){

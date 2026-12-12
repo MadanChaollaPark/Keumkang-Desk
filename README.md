@@ -63,6 +63,14 @@
 
 **전환 모드 → 백업끼리 대조**에서 백업 사본 2 ~ 6개를 선택하세요. **외장 백업 찾기**와 **이 PC에서 찾기**의 결과가 여러 개이면 그 목록에서도 대조할 수 있습니다. 파일 수정 시각이 복사한 날짜인 경우가 있어 SQL 완료 시각, 확인한 마지막 거래일, 신도·가구 수와 장부 이름 묶음을 함께 보여 줍니다. 대조만으로 해주 장부가 바뀌지는 않습니다. 완료 표시가 없거나 장부 이름이 다르면 사본의 출처부터 확인하세요. 장부 이름이 같아도 같은 사찰임을 보장하지 않습니다. 올바른 사본을 하나 고른 뒤 가구와 거래 금액을 미리 보기에서 다시 대조하세요.
 
+### 금강 엑셀만 있을 때
+
+**전환 모드 → 엑셀 임시 조회**에서 금강 **신도 리스트** 또는 **축원문 리스트**의 `.xlsx`·`.csv` 사본을 엽니다. 검색어와 작업자 필터가 없는 **전체보기 → Excel변환** 사본인지 확인하세요. 신도 리스트는 축원번호별로 이름과 대주 표시(점)를 보여 줍니다. 축원문 리스트는 대주만 나옵니다. 명부에 개인별 번호, 전화, 생일과 돈 내역은 없습니다. 작업자 열은 쓰지 않습니다. 대주 표시, 동명이인 또는 주소가 모호한 가구는 등록 단추가 없습니다.
+
+기본은 주 PC만 조회합니다. 공유에 체크하면 연결한 창구가 **간편 창구 → 금강 임시 명부 조회**에서 전체 이름이나 축원번호로 조회할 수 있습니다. 연락처 가림 창구에는 주소를 보내지 않습니다. 명부는 주 PC에서 최대 12시간 임시로 열리며 명부 닫기, 프로그램 종료, 금강 DB·SQL 반영이나 장부 복원 시 사라집니다. 해주 장부와 백업에 명부가 들어가지 않으므로 사본을 보관하세요.
+
+같은 이름의 해주 신도가 있으면 번호를 눌러 대조하세요. 신규 신도는 본인 확인 후 이름만 옮겨 등록합니다. 휴대전화도 본인에게 확인해 입력하면 SQL을 나중에 확보했을 때 **같은 분으로 연결**로 대조할 수 있습니다. 미납금은 반드시 원장을 확보한 뒤에 확인하세요.
+
 ### 금강 자료 범위 확인
 
 **전환 모드 → 금강 자료 대조 → 자료 범위 점검**에서 지원하는 15개 표마다 읽은 행, 사용할 수 있는 열, 읽지 않은 범위, 내용이 비었거나 확인하지 못한 표를 구분합니다. 원본 표가 없거나 접근 권한이 없는 경우는 **확인 안 됨**으로 표시합니다. 외부 열과 표 이름은 보존하지 않습니다. 신도 주소록과 가족 표처럼 서로 합쳐지는 자료가 있어 입력 행 수와 해주에 보이는 기록 수는 다를 수 있습니다. 반영한 뒤에도 전환 모드에서 마지막 확인 결과를 볼 수 있습니다.
@@ -119,6 +127,8 @@ Use **클래식**, **모던** or **큰 글씨** during entry without losing the 
 Before pairing, use **전환 모드 → 여러 PC 대조** if you are unsure which PCs belong together. The same screen saves a check and compares up to twenty selected checks within the browser. Each `.hcheck` contains only a desk number, source type, optional short code, check time, candidate count (up to 30) and the most recent candidate's modified time. These unsigned reports are hints for a manual comparison. A matching code only indicates matching connection settings. Local servers can be different on different PCs even when their addresses match. No report grants any access. Keep all checks in the office and verify records independently before inviting a desk.
 
 ### Moving records safely
+
+If the SQL backup is unavailable, **전환 모드 → 엑셀 임시 조회** can display the original five-column Kumgang member list or six-column heads-only list. Select a copy, compare the household count, and choose whether to allow other desks to query exact names or household numbers. The active lookup lasts at most 12 hours in the primary process. It excludes operators and is absent from the ledger and backups. Masked counters receive no addresses. Check a visitor's identity separately, search for existing entries first, and confirm their mobile number for later reconciliation. Never infer a debt or a zero balance from these lists.
 
 Use the latest verified export. The original application may offer **자료백업 → 외부백업** on a designated computer. An example filename is `backup_2026년12월12일.sql`. A PC image or copy of the application folder may lack the remote database. Work from a copy, preserve the original export and avoid running its SQL. The external finder looks for `backup_*` SQL, SQL.GZ and ZIP candidates under one selected local directory, skipping links and hidden/system locations. It returns up to 30 recent files and reports when coverage is incomplete. Use the ordinary file picker for renamed files.
 

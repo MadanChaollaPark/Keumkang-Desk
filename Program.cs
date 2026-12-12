@@ -295,7 +295,7 @@ internal sealed class DeskServer
                     if(cmd.Op=="stop")shift.Change(0);
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
                     var result=await net.Manage(cmd,Remote,comparison);
-                    if(net.IsClient)portable.OnPaired();
+                    if(net.IsClient){portable.OnPaired();store.ForgetList();}
                     return Json(result);
                 }
                 finally{manage.Release();}
@@ -393,6 +393,10 @@ internal sealed class DeskServer
                 var pass=(await Body<Dictionary<string,string>>(ctx,1024)).GetValueOrDefault("password")??"";
                 return Results.Bytes(store.Backup(pass),"application/octet-stream",$"Haeju-{Util.Now:yyyyMMdd-HHmmss}.kdb");
             }
+            if(p=="/api/list-close"&&HttpMethods.IsPost(r.Method)){
+                if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+                return Json(store.CloseList(await Body<ListQuery>(ctx,2048)));
+            }
             if((p=="/api/import" || p=="/api/restore") && HttpMethods.IsPost(r.Method)){
                 if(!r.HasFormContentType)throw new DeskError("파일을 선택해 주세요.");
                 if(p=="/api/restore"){
@@ -418,7 +422,18 @@ internal sealed class DeskServer
                 }
                 var plan=Import.Parse(bytes,Path.GetExtension(file.FileName).TrimStart('.').ToLowerInvariant());
                 if(confirm && plan.Fingerprint!=form["fingerprint"].ToString())throw new DeskError("미리 본 파일과 다릅니다. 다시 확인해 주세요.");
-                return Json(store.Import(plan,"주 PC",confirm,long.TryParse(form["version"],out var ver)?ver:-1));
+                var expected=long.TryParse(form["version"],out var ver)?ver:-1;
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient)throw new DeskError("주 PC에서만 가능합니다.",403);
+                    if(plan.Directory!=null){
+                        if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+                        if(confirm&&form["reference"]!="yes")throw new DeskError("임시 명부 사용 범위를 확인하세요.");
+                        return Json(store.OpenList(plan,confirm,expected,form["replace"].ToString(),form["shareList"]=="yes"));
+                    }
+                    if(form["reference"]=="yes"||form["onlyList"]=="yes")throw new DeskError("금강 신도 리스트 또는 축원문 리스트를 선택하세요. 일반 명부는 자료 관리에서 열어 주세요.");
+                    return Json(store.Import(plan,"주 PC",confirm,expected));
+                }finally{manage.Release();}
             }
             return await Data(ctx,"주 PC",true);
         }));
@@ -431,6 +446,10 @@ internal sealed class DeskServer
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
             if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit,maskContacts));
             return Json(store.State(since,r.Query["instance"],admin,maskContacts));
+        }
+        if(r.Path=="/api/list-find"&&HttpMethods.IsPost(r.Method)){
+            if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+            return Json(store.SearchList(await Body<ListQuery>(ctx,2048),admin,maskContacts));
         }
         if(r.Path=="/api/work" && HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
@@ -463,7 +482,7 @@ internal sealed class DeskServer
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString(),pending:ctx.Request.Headers["X-Haeju-Pending"].ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
         if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly,who.MaskContacts));
-        if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
+        if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method)&&ctx.Request.Path!="/api/list-find")throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
         return await Data(ctx,who.Name,false,who.CounterOnly,who.MaskContacts);
     });
 }

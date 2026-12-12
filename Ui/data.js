@@ -90,6 +90,7 @@ function transfer(op){
  const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 100MB 이하 파일을 사용하세요. .xls는 복사본을 .xlsx로 다시 저장하세요. 첫 탭에 명부를 두고 전화·우편·신도번호의 앞자리 0을 확인한 뒤 텍스트로 저장하세요.';
  formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${restoring&&S.status.rescue?rescueBanner():''}${filePick('파일 선택',restoring?'.kdb':'.sql,.csv,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):''}`,'미리 보기',async data=>{
    const preview=await api(op,data),counts=preview.added||preview.counts||{};
+   if(preview.directory){listPreview(preview,data);return}
    const can=restoring?preview.empty&&!S.status.network.hosting:preview.total>0;
    let html=`<p class="note">${esc(preview.format||preview.at)} · ${fmt(preview.total)}건 ${preview.skip?' · 중복 '+preview.skip+'건 제외':''}</p>
     <dl class="fields">${Object.entries(counts).map(([k,v])=>`<div><dt>${esc(labels[k]||k)}</dt><dd>${fmt(v)}건</dd></div>`).join('')}</dl>

@@ -77,7 +77,7 @@ async function readStatePages(){
 function deskRevoked(broadcast=true){
  if(S.revoked||screenEnded||!S.status.network.client)return;
  S.revoked=true;S.connected=false;S.dirty=false;
- closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;
+ closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;S.directory=null;
  S.search='';S.detail=null;resetCounter();indexRows();S.page='network';
  $('#paper').replaceChildren();$('#message').textContent='';frame();
  $('#page').innerHTML='<div class="panel pad"><h2>연결이 해제되었습니다</h2><p>주 PC에서 새 초대 파일을 받아 연결하세요.</p>'+goLink('PC 연결 설정','network')+'</div>';
@@ -110,11 +110,11 @@ function sync(force=false){
    throw e
   }
   if(S.revoked||screenEnded)return false;
-  const changed=force||S.positionWarning!==response.positionWarning||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  const changed=force||S.directory?.id!==response.directory?.id||S.positionWarning!==response.positionWarning||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;S.revoked=false;S.releaseMismatch=false;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
-  S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.positionWarning=response.positionWarning;S.today=response.today;S.lunar=response.lunar;
+  S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.directory=response.directory;S.positionWarning=response.positionWarning;S.today=response.today;S.lunar=response.lunar;
   if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today;await ensureCalendar(S.today.slice(0,7))}
   statusMark(S.status.network.client?'주 PC 연결됨':S.status.network.hosting?'공유 중':'이 PC에 저장');
   return changed
@@ -264,9 +264,10 @@ window.addEventListener('DOMContentLoaded',async()=>{
   if(S.status.network.client)paintPage();
   else $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDeskAccess()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkDeskAccess();checkReference()}});
  setInterval(async()=>{
    if(document.hidden||screenEnded||S.revoked)return;
+   if($('#referenceStatus')){await checkReference();return}
    if(S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea')){
     await checkDeskAccess();return
    }

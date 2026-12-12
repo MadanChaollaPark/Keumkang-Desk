@@ -252,7 +252,7 @@ internal sealed partial class Sharing
     }
     public async Task<IResult> Forward(HttpContext ctx,bool pending){
         var r=ctx.Request;
-        if(!(((r.Path=="/api/state"||r.Path=="/api/pairing")&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
+        if(!(((r.Path=="/api/state"||r.Path=="/api/pairing")&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work"||r.Path=="/api/list-find")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
         HttpClient proxy;
         lock(gate)proxy=client??throw new DeskError("연결이 중단되었습니다.",409);
         using var request=new HttpRequestMessage(new HttpMethod(r.Method),ReleaseInfo.Route+r.Path.Value+r.QueryString.Value);

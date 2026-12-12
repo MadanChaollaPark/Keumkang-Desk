@@ -39,6 +39,7 @@ function counterPage(){
  <h2>어느 분이 오셨나요?</h2><p>이름, 불명, 초성 또는 전화번호 끝 네 자리를 입력하세요.</p>
  <div class="counterSearch">${ico('search',25)}<input type="search" id="counterFind" role="combobox" aria-label="간편 창구 신청자 찾기" aria-controls="counterMatches" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="이름 또는 1234"></div>
  <div id="counterMatches" role="listbox" aria-label="신청자 후보" hidden></div>
+ ${S.directory?`<div class="refCounter">${btn('금강 임시 명부 조회','listFind','search','soft')}<small>${S.directory.headsOnly?'대주만 · ':''}전화·미납금 없음</small></div>`:''}
  <div class="counterHelp"><p>${read?'조회만 가능한 창구입니다.':'아직 장부에 없는 분인가요?'}</p><div class="actions">${read?'':btn('신도 등록',S.status.network.counterOnly?'counterSignup':'new','addUser','','member')+btn('이름만 입력','counterGuest','plus','soft')}</div></div>
  ${!lesson()&&!c.paper&&(S.status.demo||!S.status.sandbox)?`<div class="lessonStart">${lessonButton()}</div>`:''}
  </section>`);

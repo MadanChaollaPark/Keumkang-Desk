@@ -37,7 +37,7 @@ internal sealed partial class Store
                     list.Add(ForDesk(row,admin,maskContacts));
                 }
             }
-            return new {instance,version=more?list[^1].Rev:version,through=version,reset,more,bridge,PositionWarning,rows=list,
+            return new {instance,version=more?list[^1].Rev:version,through=version,reset,more,bridge,PositionWarning,directory=DirectoryStatus(admin),rows=list,
                 today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }

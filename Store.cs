@@ -104,7 +104,7 @@ internal sealed partial class Store : IDisposable
             var reset=from!=instance || since<0 || since>version;
             IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
             if(!admin)data=data.Where(x=>Visible(x,false)).Select(x=>ForDesk(x,false,maskContacts));
-            return new {instance,version,reset,bridge,PositionWarning,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
+            return new {instance,version,reset,bridge,PositionWarning,directory=DirectoryStatus(admin),rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
     public Change[] History(int take=250)
@@ -270,12 +270,13 @@ internal sealed partial class Store : IDisposable
         if(transfer!=null)WriteBridge(tx,transfer,checksum);
         WriteChecksum(tx,checksum,v);
         CommitWithPosition(tx,v);
-        if(transfer!=null)bridge=transfer;
+        if(transfer!=null){bridge=transfer;reference=null;}
         foreach(var r in list)AddToCache(r);
     }
     public object Import(ImportPlan plan,string actor,bool confirm,long expected)
     {
         lock(gate){
+            if(plan.Directory!=null)throw new DeskError("임시 명부는 별도 조회로 열어 주세요.");
             if(plan.Incomplete&&confirm)throw new DeskError("완료 표시가 없는 백업입니다. 전환 모드에서 날짜와 자료를 대조한 다음 확인하세요.",409);
             if(plan.HeadReview.Count>0)throw new DeskError("금강 대주 표시를 확인해야 합니다. 전환 모드에서 가구를 대조한 뒤 반영하세요.",409);
             if(bridge!=null&&plan.Format.StartsWith("SQL",StringComparison.Ordinal))
@@ -312,6 +313,7 @@ internal sealed partial class Store : IDisposable
             if(add.Count==0)throw new DeskError("가져올 새 자료가 없습니다.");
             if(rows.Count>0)Checkpoint("import");
             Commit(add,actor,"가져오기",digest:plan.Fingerprint);
+            if(plan.Format.StartsWith("SQL",StringComparison.Ordinal))reference=null;
             return new {total=add.Count,version,skip};
         }
     }
@@ -352,7 +354,7 @@ internal sealed partial class Store : IDisposable
             }
             WriteChecksum(tx,ScanChecksum(tx),b.Version);
             CommitWithPosition(tx,b.Version);
-            bridge=b.Bridge;
+            bridge=b.Bridge;reference=null;
             foreach(var r in b.Rows)AddToCache(r);
             return new {total=b.Rows.Length,version};
         }
