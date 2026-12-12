@@ -17,6 +17,7 @@ internal sealed record Difference(string Key,string Kind,string Reason,string? B
 {
     internal string? LocalId {get;init;}
     public bool Linkable=>LocalId!=null;
+    public bool ReviewHead {get;init;}
     public string? Household {get;init;}
 }
 internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> Add,List<Row> Update,
@@ -51,7 +52,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
-        linkable=Problems.Count(x=>x.Linkable),
+        linkable=Problems.Count(x=>x.Linkable),reviewHeads=Source.Plan.HeadReview.Count,
         matches=Planned,
         example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
     };
@@ -133,6 +134,17 @@ internal sealed partial class Store
                     throw new DeskError($"금강 {key.Split(':')[0]} 자료의 글자 수나 형식이 맞지 않습니다. 원본을 점검 후 다시 확인하세요.");
                 }
                 r.SourceHash=HashContent(r);
+                if(old?.SourceHash!=r.SourceHash&&source.Plan.HeadReview.TryGetValue(key,out var headWarning)&&
+                    takeSource?.Contains(key)!=true){
+                    excluded.Add(r.Id);
+                    var duplicate=old==null&&r.Phone!=null?manual[ContactKey(r)].FirstOrDefault():null;
+                    string caution=duplicate!=null?" 해주에 같은 이름과 휴대전화가 있어 별도 신도로 등록됩니다.":
+                        old!=null?" 이 가구의 금강 변경 내용을 대조하세요.":"";
+                    problems.Add(new(key,r.Kind,headWarning+caution,
+                        old!=null?SummaryOf(old):duplicate!=null?SummaryOf(duplicate):"반영 전",
+                        key.Replace("sindo:","")+" · "+SummaryOf(r),old?.Deleted!=true,old?.Code??duplicate?.Code){ReviewHead=true});
+                    continue;
+                }
                 if(r is {Kind:"history",Category:"이전 행사",LegacyEventNo:not null,Place:not null}&&
                     (old==null||old.SourceHash!=r.SourceHash)&&takeSource?.Contains(key)!=true&&
                     slots[(r.LegacyEventNo,PlaceKey(r.Place))].FirstOrDefault(x=>x.OriginId!=r.Id) is { } active){
@@ -220,7 +232,7 @@ internal sealed partial class Store
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
             var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource,preview.Matches);
             var source=batch.Source;
-            if(automatic&&(batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
+            if(automatic&&(source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
                 throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
             var list=batch.Add.Concat(batch.Update).Select(x=>x with {}).ToList();
             string? checkpoint=null;

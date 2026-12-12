@@ -219,6 +219,7 @@ internal sealed partial class Store : IDisposable
     public object Import(ImportPlan plan,string actor,bool confirm,long expected)
     {
         lock(gate){
+            if(plan.HeadReview.Count>0)throw new DeskError("금강 대주 표시를 확인해야 합니다. 전환 모드에서 가구를 대조한 뒤 반영하세요.",409);
             if(bridge!=null&&plan.Format.StartsWith("SQL",StringComparison.Ordinal))
                 throw new DeskError("금강 자료가 연결되어 있습니다. 전환 모드에서 SQL 백업을 갱신하세요.",409);
             using var q=db.CreateCommand();q.CommandText="SELECT 1 FROM imports WHERE digest=$key";q.Parameters.AddWithValue("$key",plan.Fingerprint);

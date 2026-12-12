@@ -34,6 +34,34 @@ internal static partial class Import
     static string Id(Dict d,params string[] fields)=>string.Join("/",fields.Select(k=>Part(V(d,k))));
     static string Fingerprint(Dict d)=>Util.Dig(string.Join("\u001f",d.OrderBy(x=>x.Key,StringComparer.Ordinal)
         .Select(x=>x.Key+"="+x.Value.Trim())))[..24];
+    // In the legacy family table a dot marks the head, independently of the
+    // display name or the order of relative numbers. Never settle contradictory
+    // markers by silently picking the first person with a matching name.
+    static Dict? HeadOf(List<Dict> people,Dict address,out string? review)
+    {
+        review=null;
+        var marked=people.Where(p=>V(p,"ox")==".").ToArray();
+        var name=V(address,"daeju");
+        var names=people.Where(p=>V(p,"irum")==name).ToArray();
+        bool Role(Dict d)=>V(d,"famiry") is "본인" or "대주";
+        if(marked.Length==1){
+            if(name!=""&&name!=V(marked[0],"irum"))
+                review="금강의 대주 표시와 주소록의 대주 이름이 다릅니다.";
+            return marked[0];
+        }
+        if(marked.Length>1)review="금강 가족에서 두 명 이상에게 대주 표시가 있습니다.";
+        if(names.Length==1)return names[0];
+        if(names.Length>1){
+            var same=names.Where(Role).ToArray();
+            if(same.Length==1)return same[0];
+            review??="금강 가족에 대주와 같은 이름이 여러 명 있습니다.";
+            return names[0];
+        }
+        var roles=people.Where(Role).ToArray();
+        if(roles.Length>1)review??="금강 가족에 대주 또는 본인으로 적힌 분이 여러 명 있습니다.";
+        if(roles.Length>0&&name!="")review??="금강의 가족관계와 주소록의 대주 이름이 다릅니다.";
+        return roles.FirstOrDefault();
+    }
     internal static ImportPlan MapLegacy(Dictionary<string,List<Dict>> tables,string format,string digest,List<string>? warnings=null)
     {
         warnings??=new();
@@ -43,6 +71,7 @@ internal static partial class Import
         var named=new Dictionary<(string,string),string?>();
         var byId=new Dictionary<string,string>();
         int skipped=0,unknown=0,partial=0,missing=0,uncertain=0;
+        var headReview=new Dictionary<string,string>(StringComparer.Ordinal);
         // Kumgang assigns the ten 모듬 switches to an entire household.
         // Represent each once, on the head, separately from locally managed groups.
         var modum=tables["modum"].GroupBy(d=>V(d,"hnum").TrimStart('0')).ToDictionary(g=>g.Key,g=>g.Count()==1?V(g.First(),"mdtit"):"");
@@ -64,12 +93,15 @@ internal static partial class Import
             var list=families[id].Where(x=>V(x,"irum")!="").OrderBy(x=>V(x,"rcode"),StringComparer.Ordinal).ToList();
             skipped+=families[id].Count()-list.Count;
             if(id==""){skipped+=list.Count;continue;}
-            var head=list.FirstOrDefault(x=>V(x,"irum")==V(address,"daeju"))??list.FirstOrDefault(x=>V(x,"famiry") is "본인" or "대주");
+            var head=HeadOf(list,address,out var review);
             if(head==null && V(address,"daeju")!=""){
                 head=new Dict{{"irum",V(address,"daeju")},{"rcode","head"}};
                 list.Insert(0,head);
             }
-            if(head==null && list.Count>0){head=list[0];unknown++;}
+            if(head==null && list.Count>0){
+                head=list[0];unknown++;
+                if(list.Count>1)review??="금강 가족 중 대주를 특정할 표시가 없습니다.";
+            }
             if(head==null){skipped++;continue;}
             string headId=Util.Id();heads[id]=headId;
             foreach(var person in list.OrderBy(x=>x==head?0:1)){
@@ -77,6 +109,7 @@ internal static partial class Import
                 var rid=V(person,"rcode");
                 if(rid==""){rid="missing-"+Util.Dig(Id(person,"irum","yy","mm","dd"))[..14];missing++;}
                 var uid=main?headId:Util.Id();var key=Part(id)+"/"+Part(rid);
+                if(main&&review!=null)headReview.Add("sindo:"+key,review);
                 if(!people.TryAdd(key,uid))throw new DeskError("금강 가족 번호가 중복됩니다. 번호를 확인한 후 한 장부씩 불러오세요.");
                 var name=V(person,"irum");byId.Add(uid,name);
                 if(!named.TryAdd((id,name),uid))named[(id,name)]=null;
@@ -184,11 +217,12 @@ internal static partial class Import
         }
         if(records.Count==0)throw new DeskError("가져올 수 있는 자료가 없습니다. 금강 장부와 표 형식을 확인해 주세요.");
         if(skipped>0)warnings.Add($"이름이나 번호가 없는 항목 {skipped}건을 제외했습니다.");
+        if(headReview.Count>0)warnings.Add($"대주 확인이 필요한 가구가 {headReview.Count}곳입니다. 원본과 대조한 뒤 맞는 가구만 선택하세요.");
         if(unknown>0)warnings.Add($"대주가 불분명한 {unknown}가구는 첫 등록자를 대주로 표시합니다.");
         if(missing>0)warnings.Add($"고유 번호가 불충분한 {missing}건은 변경 후 중복될 수 있습니다. 반영 전 대조하세요.");
         if(uncertain>0)warnings.Add($"이름이 일치하지 않거나 동명이인인 {uncertain}건은 자동으로 연결하지 않았습니다.");
         if(partial>0)warnings.Add($"생일을 확인해야 하는 신도 {partial}명은 원본 표기를 메모에 보관합니다.");
         warnings.Add("신도·가족·영가의 주요 항목을 변환합니다. 생일 구분과 복위 관계를 확인하세요. 이전 내역은 조회용이며 새 결산에 합산하지 않습니다.");
-        return new ImportPlan(format,digest,records.ToArray(),counts,warnings);
+        return new ImportPlan(format,digest,records.ToArray(),counts,warnings){HeadReview=headReview};
     }
 }

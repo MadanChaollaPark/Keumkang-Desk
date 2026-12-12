@@ -6,6 +6,7 @@ function proofRows(p){
   ['신도 · 가구',fmt(d.people)+'명 · '+fmt(d.households)+'가구'],
   ['영가 · 복위자 미연결',fmt(d.spirits)+'위 · '+fmt(d.unlinked)+'위']
  ];
+ if(p.reviewHeads)all.push(['대주 대조 필요',fmt(p.reviewHeads)+'가구']);
  if(p.scope!=='people')all.push(
   ['이전 회계 · 최근 거래일',fmt(d.ledger)+'건 · '+(d.lastEntry||'날짜 없음')],
   ['금강 삭제 내역',fmt(d.deletedLedger)+'건 · 합계 제외'],

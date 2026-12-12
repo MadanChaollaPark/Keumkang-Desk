@@ -40,7 +40,7 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
+    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','household-head','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }

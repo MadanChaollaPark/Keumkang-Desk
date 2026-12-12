@@ -126,7 +126,7 @@ function bindIssues(p,accepted,refresh){
    <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
    ${v.linkable?`<p>금강 번호　${esc(v.key.replace(/^sindo:/,''))}　·　${v.household?'대주 '+esc(v.household)+'의 가족':'가구 대주'}</p>
     <label class="agree matchOption"><input type="checkbox" name="match" value="${esc(v.key)}" ${draft.has(v.key)?'checked':''}>같은 분으로 연결 · 해주 신도번호와 접수 유지</label>`:''}
-   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox" ${accepted.has(v.key)?'checked':''}>${v.linkable?'다른 분입니다. 별도 신도로 등록합니다.':'이 항목은 금강 쪽 내용을 반영합니다.'}</label>`:''}
+   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox" ${accepted.has(v.key)?'checked':''}>${v.reviewHead?'금강 원본과 가족을 대조했습니다. 표시된 분을 대주로 반영합니다.':v.linkable?'다른 분입니다. 별도 신도로 등록합니다.':'이 항목은 금강 쪽 내용을 반영합니다.'}</label>`:''}
   </article>`).join('')||'<p class="hint">조건에 맞는 보류 항목이 없습니다.</p>';
   list.scrollTop=0;showCount()
  }

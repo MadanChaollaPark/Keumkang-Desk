@@ -128,5 +128,6 @@ internal sealed record ImportPlan(string Format,string Fingerprint,Row[] Rows,Di
 {
     public string? DumpedAt {get;init;}
     public bool Incomplete {get;init;}
+    public Dictionary<string,string> HeadReview {get;init;}=new(StringComparer.Ordinal);
     public string? DatabaseTag {get;init;}
 }
