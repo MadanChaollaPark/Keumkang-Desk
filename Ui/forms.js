@@ -86,7 +86,9 @@ function edit(kind,v={}){
        select('달력 구분','calendar',r.calendar||'양력',['양력','음력','윤달','미확인']);
   if(spirit)html+=field('본관','category',r.category)+field('위패 위치','place',r.place)+personLink('복위자')+field('복위자와의 관계','relation',r.relation,'text',{wide:true});
   else html+=select('성별','category',r.category||'',[['','미입력'],'여','남'])+
+    select('신도 구분','affiliation',r.affiliation||'',[['','미입력'],'신도','비신도'])+
     field('우편번호','zip',r.zip,'text',{limit:15})+field('주소','address',r.address,'text',{limit:400,wide:true})+
+    `<label class="wide singleCheck"><input type="checkbox" name="addressUnknown" ${r.addressUnknown?'checked':''}>주소불명 · 우편 명단에서 제외</label>`+
     picker('가족으로 연결할 대주 (선택)','link','member',r.link,true,r.id||'')+
     field('대주와의 관계','relation',r.relation,'text',{wide:true,placeholder:'대주를 선택한 경우 배우자, 자녀 등 입력'});
   html+=field(spirit?'매년 제사일 (별도)':'매년 생일 (별도)','annual',r.annual,'text',{limit:5,placeholder:'MM-DD',hint:'다른 날에 챙기거나 연도를 모를 때 입력'})+
@@ -130,7 +132,7 @@ function edit(kind,v={}){
  if(kind==='ledger'&&latestClosing())html='<p class="note wide">'+esc(latestClosing().day)+'까지 마감했습니다. 이후 날짜만 입력할 수 있습니다.</p>'+html;
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
  const form=$('#record');let requestNonce=nonce();
- if(kind==='member'&&!isNew)reviewContactChanges(form);
+ if(kind==='member')reviewContactChanges(form,!isNew);
  if(req)updateSlotHint(find(r.eventId));
  form.addEventListener('submit',async e=>{
   e.preventDefault();
@@ -154,7 +156,7 @@ function edit(kind,v={}){
     if(fields.day&&/^\d{8}$/.test(fields.day))fields.day=fields.day.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
     if(fields.link&&fields.guest)throw Error('신도 선택과 이름 직접 입력 중 한 가지를 사용하세요.');
     if(kind==='member' && !fields.link)fields.relation='대주';
-    if(kind==='member')for(const key of ['allowText','allowPost','allowMail'])fields[key]=form.elements[key].checked||null;
+    if(kind==='member')for(const key of ['allowText','allowPost','allowMail','addressUnknown'])fields[key]=form.elements[key].checked||null;
     const row={...r,...fields};
     let allowDuplicate=false;
     if(kind==='member'&&potentialDuplicate(row)){
@@ -190,7 +192,8 @@ function details(id){
    named('불명',r.dharma);
    if(r.kind==='member'){
     named('휴대전화',r.phone);named('집 전화',r.land);named('성별',r.category);named('주소',[r.zip,r.address].filter(Boolean).join(' '));
-    named('모임',r.groups);named('등록일',r.since);named('이메일',r.email);named('태어난 시',r.birthTime);
+    named('신도 구분',r.affiliation);if(r.addressUnknown)named('주소 상태','주소불명 · 우편 제외');
+    named('금강 모듬',r.kumgangGroups?.join(' / '));named('모임',r.groups);named('등록일',r.since);named('이메일',r.email);named('태어난 시',r.birthTime);
     named('수신 동의',[r.allowPost?'우편':'',r.allowText?'문자':'',r.allowMail?'이메일':''].filter(Boolean).join(' · ')||'선택 없음');
     if(S.status.admin){
       if(household(r).length>1)commands.push(btn('가족 정리','household','people','',id));

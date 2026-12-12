@@ -10,9 +10,10 @@ namespace KeumkangDesk;
 internal static partial class Import
 {
     internal static readonly Dictionary<string,HashSet<string>> Fields=new(){
-        ["sindo1"]=new("mcode daeju phone1 handphone ddd zcode juso bunji dong bigo nalja gubun".Split()),
+        ["sindo1"]=new("mcode daeju phone1 handphone ddd zcode juso bunji dong bigo nalja gubun addbm mdsw1 mdsw2 mdsw3 mdsw4 mdsw5 mdsw6 mdsw7 mdsw8 mdsw9 mdsw10".Split()),
         ["sindo2"]=new("mcode rcode irum birum famiry yy mm dd pm stime handphone phone1 bigo ox gubun".Split()),
         ["youngga"]=new("mcode rcode num yirum birum bon ygwoan ibil sex bgwoan pm mm dd mang mangend ycnt".Split()),
+        ["modum"]=new("hnum mdtit".Split()),
         ["hmaster"]=new("hnum h_title keum h_class period yy gubun_cd".Split()),
         ["haengsa"]=new("mcode rcode hnum hcode s_date e_date hsjsno irum keum misu ibkeum gido bigo hsyy".Split()),
         ["suib"]=new("mcode rcode nalja ghm snm mcd suji settle irum bigo keum num si_gb hnum del_gb".Split()),
@@ -103,7 +104,7 @@ internal static partial class Import
         if(quote)throw new DeskError("CSV 따옴표가 닫히지 않았습니다.");
         if(row.Count>0 || value.Length>0){row.Add(value.ToString());yield return row;}
     }
-    static readonly Regex Start=new(@"(?i)\A\s*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+)(?:\x60?(?<owner>[\w-]+)\x60?\.)?\x60?(?<name>sindo1|sindo2|youngga|hmaster|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab)\x60?(?=\s|\()", RegexOptions.CultureInvariant,TimeSpan.FromSeconds(15));
+    static readonly Regex Start=new(@"(?i)\A\s*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+)(?:\x60?(?<owner>[\w-]+)\x60?\.)?\x60?(?<name>"+string.Join("|",Fields.Keys.Select(Regex.Escape))+@")\x60?(?=\s|\()", RegexOptions.CultureInvariant,TimeSpan.FromSeconds(15));
     static void ParseStatement(string text,Dictionary<string,List<Dict>> tables,Dictionary<string,string[]> cols,DumpStats stats)
     {
         int i=0;
@@ -137,7 +138,7 @@ internal static partial class Import
             var match=Start.Match(text,i);if(!match.Success)break;i=match.Index+match.Length;
             stats.Owner(match.Groups["owner"].Value);
             var table=match.Groups["name"].Value.ToLowerInvariant();
-            if(stats.PeopleOnly&&table is not ("sindo1" or "sindo2" or "youngga"))return;
+            if(stats.PeopleOnly&&table is not ("sindo1" or "sindo2" or "youngga" or "modum"))return;
             bool definition=match.Groups["create"].Success;
             string[]? names=null;
             if(Eat('(')){

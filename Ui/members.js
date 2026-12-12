@@ -3,7 +3,8 @@ function household(r){
  const id=r.link||r.id;
  return [find(id),...rows('member').filter(x=>x.link===id)].filter(Boolean)
 }
-const memberTags=r=>(r.groups||'').split(',').map(t=>t.trim()).filter(Boolean);
+const localTags=r=>(r.groups||'').split(',').map(t=>t.trim()).filter(Boolean);
+const memberTags=r=>r.kumgangGroups?[...localTags(r),...r.kumgangGroups]:localTags(r);
 const allGroups=()=>[...new Set(rows('member').flatMap(memberTags))].sort((a,b)=>a.localeCompare(b,'ko'));
 function groupFilter(){
  const list=allGroups();if(!list.length)return '';
@@ -15,7 +16,14 @@ function potentialDuplicate(r){
  const prior=find(r.id);
  return digits(r.phone).length>=7&&(!prior||key(r)!==key(prior))&&rows('member').some(x=>x.id!==r.id&&key(x)===key(r))
 }
-function reviewContactChanges(form){
+function reviewContactChanges(form,editing){
+ const post=form.elements.allowPost,address=form.elements.addressUnknown;
+ post.disabled=address.checked;
+ address.addEventListener('change',()=>{
+  post.disabled=address.checked;
+  if(post.disabled)post.checked=false
+ });
+ if(!editing)return;
  const affects={name:['allowText','allowPost','allowMail'],phone:['allowText'],zip:['allowPost'],address:['allowPost'],email:['allowMail']};
  form.addEventListener('input',e=>{
   const fields=affects[e.target.name];if(!Array.isArray(fields))return;
@@ -31,7 +39,8 @@ function memberExtras(r){
  const check=(k,label)=>`<label><input type="checkbox" name="${k}" ${r[k]?'checked':''}>${label}</label>`;
  return `<details class="wide advanced memberExtras" ${r.groups||r.email||r.allowText||r.allowMail||r.allowPost?'open':''}>
   <summary>모임 · 등록일 · 이메일 · 수신 동의</summary>
-  <div class="formgrid">${field('모임','groups',r.groups,'text',{wide:true,limit:220,placeholder:'쉼표로 구분 · 예시 보현회, 봉사단'})}
+  ${r.kumgangGroups?.length?`<p class="note">${esc(r.kumgangGroups.join(' / '))}　·　금강에서 읽은 가구별 모듬입니다. 아래에서 해주 모임을 별도로 관리하세요.</p>`:''}
+ <div class="formgrid">${field('모임','groups',r.groups,'text',{wide:true,limit:220,placeholder:'쉼표로 구분 · 예시 보현회, 봉사단'})}
   ${field('등록일','since',r.since||(r.id?'':S.today),'date')}${field('태어난 시','birthTime',r.birthTime,'text',{limit:40})}
   ${field('이메일','email',r.email,'email',{limit:200,wide:true})}
   <div class="wide"><b>수신 동의</b><div class="checks">${check('allowPost','우편')}${check('allowText','문자')}${check('allowMail','이메일')}</div>

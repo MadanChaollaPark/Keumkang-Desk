@@ -51,7 +51,7 @@ internal static class MySqlSource
     const int RowLimit=200000;
     const long TextLimit=80L*1024*1024;
     static readonly Dictionary<string,string[]> Necessary=new(){
-        ["sindo1"]=["mcode","daeju"],["sindo2"]=["mcode","irum"],["youngga"]=["mcode","yirum"],
+        ["sindo1"]=["mcode","daeju"],["sindo2"]=["mcode","irum"],["youngga"]=["mcode","yirum"],["modum"]=["hnum","mdtit"],
         ["hmaster"]=["hnum","h_title"],["haengsa"]=["mcode","hnum"],["suib"]=["nalja","keum"],
         ["keumcld"]=["nalja","memo"],["chuck_memo"]=["mcode","memo"],
         ["sunab"]=["hnum","mcode"],["jeonggi_hs"]=["mcode","hnum"]
@@ -102,7 +102,7 @@ internal static class MySqlSource
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
         var tables=Import.NewTables();
-        var wanted=Import.Fields.Keys.Where(t=>input.Scope!="people" || t is "sindo1" or "sindo2" or "youngga").ToArray();
+        var wanted=Import.Fields.Keys.Where(t=>input.Scope!="people" || t is "sindo1" or "sindo2" or "youngga" or "modum").ToArray();
         var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
         bool consistent=true;
         var notes=new List<string>();

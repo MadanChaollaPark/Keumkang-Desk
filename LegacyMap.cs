@@ -43,6 +43,18 @@ internal static partial class Import
         var named=new Dictionary<(string,string),string?>();
         var byId=new Dictionary<string,string>();
         int skipped=0,unknown=0,partial=0,missing=0,uncertain=0;
+        // Kumgang assigns the ten 모듬 switches to an entire household.
+        // Represent each once, on the head, separately from locally managed groups.
+        var modum=tables["modum"].GroupBy(d=>V(d,"hnum").TrimStart('0')).ToDictionary(g=>g.Key,g=>g.Count()==1?V(g.First(),"mdtit"):"");
+        string[]? SourceGroups(Dict address){
+            var result=new List<string>();
+            foreach(int i in Enumerable.Range(1,10)){
+                if(V(address,"mdsw"+i)!="1")continue;
+                var label=modum.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture));
+                result.Add("금강 모듬 "+i+(label is {Length:>0 and <=90}?" · "+label:""));
+            }
+            return result.Count==0?null:result.ToArray();
+        }
         var families=tables["sindo2"].ToLookup(x=>V(x,"mcode"));
         var addressGroups=tables["sindo1"].Where(x=>V(x,"mcode")!="").GroupBy(x=>V(x,"mcode")).ToList();
         if(addressGroups.Any(g=>g.Count()>1))throw new DeskError("금강 대주 번호가 중복됩니다. 다른 사찰 자료가 함께 들어 있는지 확인하세요.");
@@ -77,7 +89,10 @@ internal static partial class Import
                 }
                 if(V(person,"yy")!="")memo=Join(memo,"[이전 생일 "+V(person,"yy")+"."+V(person,"mm")+"."+V(person,"dd")+" "+pm+"]");
                 if(V(person,"stime")!="")memo=Join(memo,"[태어난 시 "+V(person,"stime")+"]");
+                var affiliation=V(address,"gubun") is {Length:>0} household?household:V(person,"gubun");
                 records.Add(new Row{Id=uid,Kind="member",Name=name,External="sindo:"+key,
+                    Affiliation=affiliation switch{"1"=>"신도","2"=>"비신도",_=>null},
+                    AddressUnknown=V(address,"addbm")=="1"?true:null,KumgangGroups=main?SourceGroups(address):null,
                     Since=main?Date(V(address,"nalja")):null,BirthTime=V(person,"stime"),
                     Link=main?null:headId,Relation=main?"대주":V(person,"famiry"),Dharma=V(person,"birum"),Day=birthday,
                     Annual=birthday==null?Annual(person,calendar):null,AnnualCalendar=birthday==null?calendar:null,

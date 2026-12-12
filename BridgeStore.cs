@@ -50,12 +50,12 @@ internal sealed partial class Store
             Groups=old.Groups,Email=old.Email,Category=old.Category,
             AllowText=same&&incoming.Phone==old.Phone?old.AllowText:null,
             AllowMail=same?old.AllowMail:null,
-            AllowPost=same&&incoming.Address==old.Address&&incoming.Zip==old.Zip?old.AllowPost:null
+            AllowPost=same&&incoming.AddressUnknown!=true&&incoming.Address==old.Address&&incoming.Zip==old.Zip?old.AllowPost:null
         };
     }
     static string SummaryOf(Row r)
     {
-        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Phone,r.Zip,r.Address,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Affiliation,r.Phone,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         return content.Length<=240?content:content[..238]+"…";
     }
     void WriteBridge(SqliteTransaction tx,BridgeInfo value)

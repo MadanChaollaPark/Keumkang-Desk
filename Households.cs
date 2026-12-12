@@ -4,6 +4,9 @@ namespace KeumkangDesk;
 
 internal sealed partial record Row
 {
+    public string? Affiliation {get;set;}
+    public string[]? KumgangGroups {get;set;}
+    public bool? AddressUnknown {get;set;}
     public string? Groups {get;set;}
     public string? Since {get;set;}
     public string? BirthTime {get;set;}
@@ -13,9 +16,16 @@ internal sealed partial record Row
     public bool? AllowMail {get;set;}
     internal void MemberDetails(){
         if(Kind!="member"){
+            Affiliation=null;KumgangGroups=null;AddressUnknown=null;
             Groups=null;Since=null;BirthTime=null;Email=null;AllowText=AllowPost=AllowMail=null;
             return;
         }
+        Affiliation=Util.Clean(Affiliation,8);
+        if(Affiliation is not (null or "신도" or "비신도"))throw new DeskError("신도 구분을 확인하세요.");
+        if(AddressUnknown!=true)AddressUnknown=null;
+        if(AddressUnknown==true&&AllowPost==true)throw new DeskError("주소불명을 해제하고 우편 주소를 확인하세요.");
+        if(KumgangGroups!=null&&(KumgangGroups.Length>10||KumgangGroups.Any(t=>Util.Clean(t,110)==null)))
+            throw new DeskError("금강 모듬 이름을 확인하세요.");
         Groups=Util.Clean(Groups,220);
         if(Groups!=null){
             var tags=Groups.Split([',','，','\r','\n'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries)

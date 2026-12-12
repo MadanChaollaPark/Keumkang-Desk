@@ -34,7 +34,7 @@ function homeView(){
  ${db.size&&!S.status.demo?`<div class="setupFooter">${goLink('처음 설정 · 창구 점검','setup')}</div>`:''}`
 }
 const listDefs={
- member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['birth','이달 생일'],['legacy','금강 자료']]],
+ member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['registered','신도'],['visitor','비신도'],['unknownAddress','주소불명'],['birth','이달 생일'],['legacy','금강 자료']]],
  spirit:['영가 관리','영가 등록','spirit',['영가번호','영가명','복위자','관계','기일','위패 위치',''],[['all','전체'],['anniv','이달 기일'],['legacy','금강 자료']]],
  request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','남은 금액','납부 상태',''],[['all','전체'],['due','미납 있음'],['monthly','정기'],['future','납부 예정'],['review','대조 필요'],['paid','완납'],['open','진행 중'],['done','완료']]],
  event:['행사 관리','행사 등록','event',['행사명','구분','진행 기간','장소','기준 금액','신청 인원',''],[['all','전체'],['running','진행 중'],['future','예정'],['past','종료']]],
@@ -44,10 +44,10 @@ const listDefs={
 const moneyCell=v=>`<td class="num">${won(v)}</td>`;
 const cell=(v,cl='')=>`<td class="${cl}" title="${esc(v)}">${val(v)}</td>`;
 function listRow(r){
- const n=`<td>${rowButton(r)}${r.dharma?`<small class="sub">${esc(r.dharma)}</small>`:''}</td>`;
+ const n=`<td>${rowButton(r)}${r.affiliation==='비신도'?' '+badge('비신도','sand'):''}${r.dharma?`<small class="sub">${esc(r.dharma)}</small>`:''}</td>`;
  let td='',op=tool('상세 보기','detail','right',r.id);
  switch(r.kind){
-  case 'member': td=cell(r.code,'code')+n+cell(r.link?person(r)+' · '+(r.relation||'가족'):'대주')+cell(r.phone||r.land)+cell(r.day)+cell(r.address,'limit');break;
+  case 'member': td=cell(r.code,'code')+n+cell(r.link?person(r)+' · '+(r.relation||'가족'):'대주')+cell(r.phone||r.land)+cell(r.day)+cell(r.addressUnknown?'주소불명':r.address,'limit');break;
   case 'spirit': td=cell(r.code,'code')+n+cell(person(r))+cell(r.relation)+cell(r.day)+cell(r.place); op=tool('위패 인쇄','print','print',r.id)+op;break;
   case 'request': td=cell(r.day)+`<td>${rowButton(r,person(r))}</td>`+cell(r.name)+moneyCell(r.amount)+moneyCell(paid(r))+`<td class="num ${currentDue(r)?'unpaid':''}">${won(balance(r))}</td><td>${paymentStatus(r)}</td>`;op=monthly(r)?btn('수납표','monthSheet','','mini',r.id)+op:(balance(r)&&!needsReview(r)?btn('입금','pay','','mini',r.id):'')+op;break;
   case 'event': td=n+cell(r.category)+cell(r.day+(r.end?' ~ '+r.end:''))+cell(r.place)+moneyCell(r.amount)+cell(rows('request').filter(x=>x.eventId===r.id).length+'명');op=btn('접수','eventRequest','','mini',r.id)+op;break;
@@ -63,7 +63,7 @@ function filtered(ignoreTabs=false){
   if(!includes(r,S.search) || S.when && r.day!==S.when || S.start && r.day<S.start || S.end && r.day>S.end)return false;
   if(ignoreTabs)return true;
   switch(S.filter){
-   case 'all':return true;case 'legacy':return fromKumgang(r);case 'heads':return !r.link;case 'family':return !!r.link;
+   case 'all':return true;case 'legacy':return fromKumgang(r);case 'visitor':return r.affiliation==='비신도';case 'registered':return r.affiliation==='신도';case 'unknownAddress':return r.addressUnknown;case 'heads':return !r.link;case 'family':return !!r.link;
    case 'birth':case 'anniv':return inThisMonth(r);
    case 'due':return currentDue(r)>0;case 'monthly':return monthly(r);case 'future':return r.kind==='event'?r.day>S.today:scheduled(r);case 'review':return needsReview(r);case 'pendingLegacy':return canCarry(r);case 'reviewLegacy':return !!r.reviewNote;case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
    case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;

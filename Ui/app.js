@@ -59,7 +59,7 @@ function indexRows(){
 function includes(row,needle,direct=false){
  if(!needle)return true;
  const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
- const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.accountNumber,row.legacyAccount,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
+ const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.kumgangGroups?.join(' '),row.affiliation,row.addressUnknown?'주소불명':'',row.email,row.category,row.place,row.note,row.accountNumber,row.legacyAccount,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
  return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
 }
 function matchPeople(kind,q,limit,ok=()=>true){

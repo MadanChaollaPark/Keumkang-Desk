@@ -6,7 +6,7 @@ function contactsFor(list,kind,single){
  const items=[],used=new Set();let skip=0,repeated=0;
  const sorted=list.slice().sort((a,b)=>Number(!!a.link)-Number(!!b.link)||a.rev-b.rev);
  for(const x of sorted){
-  if(!x[consent[kind]]||!x[target[kind]]){skip++;continue}
+  if(!x[consent[kind]]||!x[target[kind]]||kind==='post'&&x.addressUnknown){skip++;continue}
   let key=x[target[kind]].toLowerCase().replace(/\s+/g,'');
   if(kind==='post')key=(x.link||x.id)+' '+key;
   if(kind==='text'){
@@ -45,7 +45,7 @@ actions.contacts=()=>{
  <div id="deliveryList"></div></div><div class="slotStatus" id="contactActions"><b id="contactCount"></b><span class="grow"></span><button id="contactNone" type="button" class="btn mini">선택 지우기</button></div>
  <div id="contactGrouping" class="slotFilters"><select id="groupOp" aria-label="모임 작업">${opts([['join','모임에 추가'],['leave','모임에서 제외']],'join')}</select>
  <input type="text" list="contactTags" id="contactName" maxlength="40" placeholder="모임 선택 또는 새 이름" aria-label="모임 이름">
- <datalist id="contactTags">${opts(tags,'')}</datalist></div>
+ <datalist id="contactTags">${opts(tags.filter(t=>!t.startsWith('금강 모듬 ')),'')}</datalist></div>
  <div id="postalPanel" hidden>${select('라벨 시작 위치 · A4 한 장에 12칸','startAt','0',Array.from({length:12},(_,i)=>[String(i),String(i+1)+'번째 칸']))}</div>
  <p class="hint" id="contactsHint"></p>`,
  btn('닫기','close')+'<span class="grow"></span><button type="button" class="btn" id="contactLabels" hidden>'+ico('print')+'라벨 인쇄</button><button type="button" class="btn primary" id="contactDo"></button>','largeModal');
@@ -58,7 +58,7 @@ actions.contacts=()=>{
   const section=list.slice(page*limit,(page+1)*limit),k=kind();
   $('#deliveryList').innerHTML=section.map(x=>`<label class="singleCheck"><input type="checkbox" value="${x.id}" ${chosen.has(x.id)?'checked':''}>
   <b>${esc(x.name)}</b><small>${esc(x.code)}</small>
-  <span>${esc(k==='group'?x.groups||'모임 없음':k==='text'?x.phone:k==='mail'?x.email:[x.zip,x.address].filter(Boolean).join(' '))}</span></label>`).join('')||
+  <span>${esc(k==='group'?memberTags(x).join(', ')||'모임 없음':k==='text'?x.phone:k==='mail'?x.email:[x.zip,x.address].filter(Boolean).join(' '))}</span></label>`).join('')||
    empty(k==='group'?'대상이 없습니다.':'조건에 맞는 수신 동의자가 없습니다.','people','신도 상세에서 모임이나 동의 여부를 확인하세요.');
   $('#deliveryList').scrollTop=0;$('#contactPage').textContent=(page+1)+' / '+Math.max(1,Math.ceil(list.length/limit));
   $('#contactBack').disabled=page===0;$('#contactNext').disabled=(page+1)*limit>=list.length;totals()
@@ -72,7 +72,7 @@ actions.contacts=()=>{
   $('#uniqueLabel').textContent=k==='post'?'같은 가구의 같은 주소는 한 통만 · 동의한 대주 우선':'같은 연락처는 한 번만 포함';
   $('#contactFilterStats').textContent='대상 '+fmt(items.length)+'명'+(k!=='group'?' · 미동의 또는 연락처 누락 '+fmt(skip)+'명 · 중복 제외 '+fmt(repeated)+'명':'');
   $('#contactDo').textContent=k==='group'?'모임 변경':'선택 CSV 저장';
-  $('#contactsHint').textContent=k==='group'?'한 번에 500명까지 모임을 변경합니다. 수신 동의는 바뀌지 않습니다.':'선택한 수단에 필요한 항목만 저장합니다. 개인 연락처가 담긴 파일은 사용 후 안전하게 정리하세요.';
+  $('#contactsHint').textContent=k==='group'?'해주 모임만 변경합니다. 금강 모듬은 가구별로 대주 한 분에게 표시합니다. 한 번에 500명까지 가능합니다.':'선택한 수단에 필요한 항목만 저장합니다. 개인 연락처가 담긴 파일은 사용 후 안전하게 정리하세요.';
   render()
  }
  $('#contactQuery').oninput=filter;$('#contactKind').onchange=filter;$('#contactUnique').onchange=filter;

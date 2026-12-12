@@ -26,7 +26,7 @@ function csvText(records){
 }
 function exportRows(){
  const definitions={
-  member:[['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','관계','대주','생년월일','음양','성별','비고','이전번호','별도 생일','생일 구분','모임','등록일','태어난 시','이메일','우편 수신','문자 수신','이메일 수신'],r=>[r.code,r.name,r.dharma,r.phone,r.land,r.address,r.zip,r.relation,find(r.link)?.name,r.day,r.calendar,r.category,r.note,r.external,r.annual,r.annualCalendar,r.groups,r.since,r.birthTime,r.email,r.allowPost?'동의':'',r.allowText?'동의':'',r.allowMail?'동의':'']],
+  member:[['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','관계','대주','생년월일','음양','성별','비고','이전번호','별도 생일','생일 구분','모임','등록일','태어난 시','이메일','우편 수신','문자 수신','이메일 수신','신도 구분','주소 상태','금강 가구 모듬'],r=>[r.code,r.name,r.dharma,r.phone,r.land,r.address,r.zip,r.relation,find(r.link)?.name,r.day,r.calendar,r.category,r.note,r.external,r.annual,r.annualCalendar,r.groups,r.since,r.birthTime,r.email,r.allowPost?'동의':'',r.allowText?'동의':'',r.allowMail?'동의':'',r.affiliation,r.addressUnknown?'주소불명':'',r.kumgangGroups?.join(' / ')]],
   spirit:[['영가번호','영가명','불명','복위자','본관','관계','기일','음양','위패 위치','비고','별도 제사일','제사일 구분'],r=>[r.code,r.name,r.dharma,person(r),r.category,r.relation,r.day,r.calendar,r.place,r.note,r.annual,r.annualCalendar]],
   request:[['접수번호','접수일','신청자','구분','내용','종료일','동참금','입금액','미납금','등번호','영가명','축원 내용','비고','금강 수납분','해주 수납분','대조 필요','정기 회차','납부 예정 잔액'],r=>[r.code,r.day,person(r),r.category,r.name,r.end,r.amount,paid(r),currentDue(r),r.place,find(r.spiritId)?.name,r.intention,r.note,r.openingPaid||0,localPaid(r),needsReview(r)?'확인':'',monthly(r)?r.sequence:'',scheduled(r)?balance(r):0]],
   event:[['행사번호','행사명','구분','시작일','종료일','장소','기준 금액','비고'],r=>[r.code,r.name,r.category,r.day,r.end,r.place,r.amount,r.note]],

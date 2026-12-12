@@ -146,7 +146,7 @@ internal sealed partial class Store : IDisposable
             else if(input.Op=="save"){
                 if(r.Id=="" && r.Rev!=0)throw new DeskError("신규 항목을 확인해 주세요.");
                 if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
-                r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;
+                r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;r.KumgangGroups=old?.KumgangGroups;
                 r.OpeningPaid=old?.OpeningPaid??0;r.OriginId=old?.OriginId;r.OriginHash=old?.OriginHash;r.ReviewNote=old?.ReviewNote;
                 r.Series=old?.Series;r.Sequence=old?.Sequence;r.Participants=old?.Participants;r.RenewedFrom=old?.RenewedFrom;
                 if(r.Kind=="plan")r.SpiritId=old?.SpiritId;
