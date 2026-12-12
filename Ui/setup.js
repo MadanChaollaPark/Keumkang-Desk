@@ -48,7 +48,7 @@ function setupView(){
  ${setupStep(1,'사찰과 원본을 확인하세요','기존 프로그램과 백업 원본은 그대로 두세요. 금강이 실행되는 PC에서 가장 최근 거래일과 낯익은 가구를 먼저 적어 두면 좋습니다.',btn('사찰 정보','office','settings')+homeButton('전환 모드','bridge','bridge','soft'),!!office().name)}
  ${setupStep(2,'금강 자료를 한 번만 불러오세요','외장 드라이브의 금강 SQL 백업 사본을 선택하거나 읽기 전용 연결을 사용하세요. 미리 보기에서 가구와 금액을 확인한 뒤 반영하세요.',btn('SQL 백업 열기','bridgeFile','upload','primary')+btn('외장 백업 찾기','externalFolder','search')+btn('금강 DB 연결','bridgeConnect','db'),!!b)}
  ${setupStep(3,'직원들이 사용할 창구를 초대하세요','공유를 켠 뒤 여러 대 초대에서 2번부터 19개를 만들 수 있습니다. 주 PC는 업무 시간 동안 켜 두세요.',hosting?btn('여러 대 초대','batchInvite','people','soft')+homeButton('연결 현황','network','screen'):btn('공유 시작','startShare','screen','soft'),hosting&&net.peers.length>0)}
- ${setupStep(4,'첫 업무 전과 하루 마감 후 백업하세요','해주에서 저장한 .kdb 파일은 다른 드라이브에 복사하고 비밀번호는 별도로 보관하세요.',btn('해주 백업','backup','download')+homeButton('자료 관리','data','db'))}</section>`}
+ ${setupStep(4,'첫 업무 전과 하루 마감 후 백업하세요','해주에서 저장한 .kdb 파일은 다른 드라이브에 복사하고 비밀번호는 별도로 보관하세요.',btn('폴더에 저장 · 검증','savePortable','db','soft')+btn('해주 백업','backup','download')+homeButton('자료 관리','data','db'))}</section>`}
  <section class="panel setupBody"><span class="eyebrow">나머지 창구</span><h2>접수 PC</h2>
  ${setupStep(1,'장부가 같은지 비교하세요','금강이 설치돼 있으면 각 PC의 전환 모드에서 장부 코드 확인을 누르세요. 코드는 연결 설정만 비교합니다. 실제 가구 자료도 확인하세요.',homeButton('전환 모드','bridge','bridge'))}
  ${setupStep(2,'이 PC의 초대 파일만 사용하세요','주 PC에서 배정받은 .kdesk 파일 한 개가 필요합니다. 등록 후 폐기하세요. 이 컴퓨터에 SQL 자료를 다시 넣을 필요가 없습니다.',hosting?homeButton('주 PC 연결 관리','network','screen'):client?btn('연결 확인','testDesk','refresh'):btn('초대 파일 열기','connect','upload','primary'),client&&S.connected)}

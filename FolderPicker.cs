@@ -11,19 +11,19 @@ internal sealed class FolderPicker(string? fixtureFolder)
     Choice[] matches=[];
     DateTime expires;
     int busy;
-    static Task<string?> Choose()
+    internal static Task<string?> Choose(string title="금강 백업을 복사한 폴더나 외장 드라이브를 선택해 주세요.",bool create=false)
     {
         var result=new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread=new Thread(()=>{
             try{
                 using var dialog=new FolderBrowserDialog{
-                    Description="금강 백업을 복사한 폴더나 외장 드라이브를 선택해 주세요.",
-                    UseDescriptionForTitle=true,ShowNewFolderButton=false,AddToRecent=false
+                    Description=title,
+                    UseDescriptionForTitle=true,ShowNewFolderButton=create,AddToRecent=false
                 };
                 using var owner=new Form{ShowInTaskbar=false,Opacity=0,TopMost=true,StartPosition=FormStartPosition.CenterScreen};
                 owner.Show();
                 result.TrySetResult(dialog.ShowDialog(owner)==DialogResult.OK?dialog.SelectedPath:null);
-            }catch{result.TrySetException(new DeskError("폴더 선택 창을 열 수 없습니다. SQL 백업 열기에서 사본을 선택하세요."));}
+            }catch{result.TrySetException(new DeskError("폴더 선택 창을 열 수 없습니다. Windows 권한과 폴더를 확인하세요."));}
         }){IsBackground=true};
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

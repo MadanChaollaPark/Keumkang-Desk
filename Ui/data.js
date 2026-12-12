@@ -44,7 +44,7 @@ function dataView(){
  return view+(S.status.copies?.warning?`<p class="note warn">${esc(S.status.copies.warning)}</p>`:'')+stats([['신도',rows('member').length,'명','people','green'],['영가',rows('spirit').length,'위','lotus','blue'],['접수',rows('request').length,'건','checklist','sand'],['회계 기록',rows('ledger').length,'건','book','lilac']])+
  `<div class="supportGrid">
  ${card('upload','신도 자료 가져오기','금강장사 SQL 백업 또는 신도 엑셀·CSV 파일의 내용을 미리 확인합니다. 원본 파일은 변경하지 않습니다.',btn('파일 선택','import','upload','primary')+btn('CSV 양식','template','download'))}
- ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',btn('백업 저장','backup','download','primary'))}
+ ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',(S.status.demo?'':btn('폴더에 저장 · 검증','savePortable','db','primary'))+btn('백업 내려받기','backup','download','soft'))}
  ${card('refresh','장부 복원','해주 또는 금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
  ${card('book','복구 사본','이 PC의 Windows 사용자 계정으로 보호합니다. 전환이나 가져오기 전 사본과 하루 사본을 별도 백업으로 바꿀 수 있습니다.',btn('사본 보기','copies','book')+(S.status.demo?'':btn('사본 관리','recoverySettings','settings')))}
  ${card('clock','변경 이력','최근 등록, 수정 및 취소 내역과 작업한 PC를 확인합니다. 취소한 거래는 잔액에서 제외됩니다.',btn('이력 보기','audit','clock'))}

@@ -205,6 +205,7 @@ internal sealed class DeskServer
         var source=new SourceLocator(quiet?store.Folder:null);
         var picker=new BackupPicker(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source,picker);
+        var portable=new PortableCopy(store,quiet);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         var shift=new SharingShift(quiet);
         app.Lifetime.ApplicationStopping.Register(shift.Dispose);
@@ -339,6 +340,19 @@ internal sealed class DeskServer
                 return Results.Bytes(store.ExportCheckpoint(copy.Name,copy.Password),"application/octet-stream","Haeju-recovery.kdb");
             }
             if(p=="/api/history" && HttpMethods.IsGet(r.Method))return Json(store.History());
+            if(p=="/api/backup-local"){
+                if(demo||net.IsClient)throw new DeskError("주 PC의 실제 장부에서만 별도 보관합니다.",403);
+                if(HttpMethods.IsGet(r.Method))return Json(store.CopyProof());
+                if(!HttpMethods.IsPost(r.Method))return Results.NotFound();
+                var request=await Body<PortableRequest>(ctx,2048);
+                void Check(){
+                    session.Check(header);
+                    if(net.IsClient||r.Headers["X-Desk-Instance"].ToString()!=store.Instance)
+                        throw new DeskError("주 PC의 현재 장부를 확인한 후 백업하세요.",409);
+                }
+                Check();
+                return Json(await portable.Save(request.Password,manage,Check,ctx.RequestAborted));
+            }
             if(p=="/api/backup" && HttpMethods.IsPost(r.Method)){
                 var pass=(await Body<Dictionary<string,string>>(ctx,1024)).GetValueOrDefault("password")??"";
                 return Results.Bytes(store.Backup(pass),"application/octet-stream",$"Haeju-{Util.Now:yyyyMMdd-HHmmss}.kdb");
