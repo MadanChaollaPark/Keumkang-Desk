@@ -1,0 +1,42 @@
+import {deskTest,nonce,upload} from './fixture.mjs';
+import assert from 'node:assert/strict';
+const password='restore-only-synthetic';
+let backup,paper;
+await deskTest(async({save,state,command,api})=>{
+ const today=(await state()).today;
+ const day=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const header=day.replaceAll('-',''),slip=i=>header+'-20-'+String(i).padStart(3,'0');
+ const id=(await save({kind:'member',name:'대조자'})).id;
+ const member=(await state()).rows.find(x=>x.id===id);
+ const common={id,rev:member.rev,day,name:'수기 동참',amount:25000,method:'현금',category:'기도',mode:'join',paid:20000,paperRef:slip(1)};
+ const enter=(args,status)=>command('counter',args,status);
+ for(const paperRef of [header+'-20-000',header+'-00-001',header+'-21-001',header+'-01-1',today.replaceAll('-','')+'-20-001'])
+  await enter({...common,paperRef},400);
+ await enter({...common,paperRef:null},409);
+ const attempts=await Promise.allSettled(Array.from({length:20},(_,i)=>enter({...common,name:'한 장 '+i})));
+ assert.equal(attempts.filter(t=>t.status==='fulfilled').length,1);
+ assert(attempts.filter(t=>t.status==='rejected').every(t=>t.reason.message.includes('409')));
+ const entered=(await state()).rows.filter(x=>x.paperRef===slip(1));assert.equal(entered.length,2);
+ const req=entered.find(x=>x.kind==='request');assert.equal(entered.find(x=>x.kind==='ledger').requestId,req.id);
+ assert.equal(req.day,day);assert.equal(req.paperRef,slip(1));
+ const final={...common,mode:'pay',requestId:req.id,requestRev:req.rev,due:5000,amount:5000,paid:0,paperRef:slip(2),nonce:nonce()};
+ const p=await enter(final);assert((await enter(final)).repeated);
+ const item=(await state()).rows.find(x=>x.id===p.id);assert.equal(item.paperRef,slip(2));
+ const voidInput={row:item,nonce:nonce(),op:'void',reason:'취소 실습'};
+ await api('save',voidInput);await enter({...final,nonce:nonce()},409);
+ const gift={...common,mode:'gift',amount:12000,category:'시주',name:'보시',paperRef:slip(3),paid:0};
+ await enter(gift);
+ const ordinary=await save({kind:'ledger',name:'일반',flow:'in',day,amount:2000,paperRef:slip(3)});
+ assert(!(await state()).rows.find(x=>x.id===ordinary.id).paperRef);
+ const active=(await state()).rows.filter(x=>x.paperRef&&x.kind==='ledger');
+ assert.equal(active.reduce((n,x)=>n+x.amount,0),32000);
+ backup=await api('backup',{password},200,true);paper=final;
+ console.log('PASS 20-way paper reference race, original date, malformed IDs, request paired with one payment, replay, cancellation and total');
+});
+await deskTest(async({api,state,command})=>{
+ const preview=await api('restore',upload(backup,'paper.kdb',{password}));
+ await api('restore',upload(backup,'paper.kdb',{password,confirm:'yes',fingerprint:preview.fingerprint}));
+ await state();await command('counter',{...paper,nonce:nonce()},409);
+ assert.equal((await state()).rows.filter(x=>x.paperRef).length,3);
+ console.log('PASS used and cancelled sheet numbers stay reserved after encrypted restore');
+});

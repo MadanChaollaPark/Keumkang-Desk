@@ -10,7 +10,7 @@ internal sealed partial class Store
 {
     (List<Row>,string) Counter(Work cmd)
     {
-        if(cmd.Day!=Util.Today)throw new DeskError("날짜가 바뀌었습니다. 오늘 날짜를 확인한 뒤 다시 시작해 주세요.",409);
+        CheckCounterDay(cmd);
         if(cmd.Amount is not long amount||amount<0||amount>=1000000000000||
            cmd.Method is not ("현금" or "계좌이체" or "카드" or "기타"))
             throw new DeskError("금액과 결제 수단을 확인하세요.");
@@ -24,7 +24,7 @@ internal sealed partial class Store
             if(amount<=0||amount>cmd.Due||cmd.Due!=enrollment.Amount-Paid(enrollment.Id))
                 throw new DeskError("미납금이 달라졌습니다. 접수 내역을 다시 열어 주세요.",409);
             var payment=Payment(enrollment,amount,cmd.Day,cmd.Method);
-            payment.Note=cmd.Note;CheckReferences(payment);
+            payment.PaperRef=cmd.PaperRef;payment.Note=cmd.Note;CheckReferences(payment);
             return ([payment],"간편 창구 입금");
         }
         var chosen=cmd.EventId!=null?Current(cmd.EventId,cmd.EventRev??0,"event"):null;
@@ -48,13 +48,13 @@ internal sealed partial class Store
             if(seen.Length!=similar.Count||similar.Any(x=>!seen.Any(y=>y.Id==x.Id&&y.Rev==x.Rev)))
                 throw new DeskError("오늘 같은 이름과 금액으로 저장된 내역이 있습니다. 중복 입금인지 확인하고 다시 열어 주세요.",409);
         }
-        var item=new Row{Id=Util.Id(),Kind=kind,Amount=amount,Name=title,Category=category,Day=cmd.Day,
+        var item=new Row{Id=Util.Id(),PaperRef=cmd.PaperRef,Kind=kind,Amount=amount,Name=title,Category=category,Day=cmd.Day,
             Link=member?.Id,Guest=guest,Note=cmd.Note,EventId=chosen?.Id,End=chosen?.End,
             Place=gift?null:cmd.Place,Intention=gift?null:cmd.Intention,
             Method=gift?cmd.Method:null,Flow=gift?"in":null};
         item.Normalize();CheckReferences(item);
         var list=new List<Row>{item};
-        if(!gift&&cmd.Paid>0)list.Add(Payment(item,cmd.Paid,cmd.Day,cmd.Method));
+        if(!gift&&cmd.Paid>0)list.Add(Payment(item,cmd.Paid,cmd.Day,cmd.Method) with {PaperRef=cmd.PaperRef});
         return (list,gift?"간편 창구 시주":"간편 창구 접수");
     }
 }
