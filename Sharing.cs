@@ -8,11 +8,11 @@ using System.Text.Json;
 namespace KeumkangDesk;
 internal sealed record NetAction(string Op,string? Address=null,string? Name=null,string? Data=null,string? Id=null,
     int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false);
-internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false);
+internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null);
 internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false);
 internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false);
 internal sealed record Access(string Name,string Token,bool ViewOnly=false);
-internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false);
+internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null);
 internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client);
 
 // The browser only talks to its local process. A paired Windows client forwards allowlisted
@@ -59,8 +59,8 @@ internal sealed partial class Sharing
         .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(a=>a.Address).Where(IsPrivate).Select(x=>x.ToString()).Distinct().ToArray();
     public object Info(){
         lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
-            viewOnly=config.Client?.ViewOnly??false,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
-            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,seen=seen.GetValueOrDefault(x.Id)}).ToArray(),addresses=Addresses(),issue,port};
+            viewOnly=config.Client?.ViewOnly??false,bookCheck=config.Client?.BookCheck,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
+            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.BookCheck,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
     }
     X509Certificate2 Certificate(string address){
         var file=Path.Combine(folder,"identity.dat");
@@ -141,11 +141,14 @@ internal sealed partial class Sharing
                     ticket.Secret?.Length!=64 || ticket.Thumbprint?.Length!=64 || !ticket.Secret.All(char.IsAsciiHexDigit) || !ticket.Thumbprint.All(char.IsAsciiHexDigit))
                     throw new DeskError("올바른 초대 파일을 선택해 주세요.");
                 using(var enroll=CreateClient(ticket.Address,ticket.Thumbprint,ticket.Secret)){
-                    var result=await enroll.PostAsync("/api/enroll",null);
+                    var check=ticket.SourceCode==null||ticket.SourceCode.StartsWith("FILE",StringComparison.Ordinal)||sourceCode==null?"unknown":
+                        ticket.SourceCode==sourceCode?"match":"different";
+                    enroll.DefaultRequestHeaders.Add("X-Haeju-Source",check);
+                    using var result=await enroll.PostAsync("/api/enroll",null);
                     if(!result.IsSuccessStatusCode)throw new DeskError("이미 사용했거나 만료된 초대입니다. 새 파일을 받아 주세요.");
                     var access=await result.Content.ReadFromJsonAsync<Access>(Util.Json)??throw new DeskError("PC 등록 실패");
                     lock(gate){
-                        Change(config with{Client=new(access.Name,ticket.Address,ticket.Thumbprint,access.Token,access.ViewOnly)});
+                        Change(config with{Client=new(access.Name,ticket.Address,ticket.Thumbprint,access.Token,access.ViewOnly,check)});
                         client=CreateClient(ticket.Address,ticket.Thumbprint,access.Token);
                     }
                 }
@@ -157,12 +160,13 @@ internal sealed partial class Sharing
         }
         return Info();
     }
-    public Access Enroll(string auth){
+    public Access Enroll(string auth,string sourceCheck){
+        var check=sourceCheck is "match" or "different"?sourceCheck:"unknown";
         lock(gate){
             if(!auth.StartsWith("Bearer ",StringComparison.Ordinal) || !invites.Remove(Util.Dig(auth[7..]),out var invite) || invite.Expires<=DateTime.UtcNow)
                 throw new DeskError("유효한 초대가 필요합니다.",403);
             string token=Util.Secret();
-            Change(config with{Peers=[..config.Peers,new Peer(Util.Id(),invite.Name,Util.Dig(token),Util.Stamp(),invite.ViewOnly)]});
+            Change(config with{Peers=[..config.Peers,new Peer(Util.Id(),invite.Name,Util.Dig(token),Util.Stamp(),invite.ViewOnly,check)]});
             return new(invite.Name,token,invite.ViewOnly);
         }
     }

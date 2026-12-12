@@ -26,11 +26,12 @@ function homeView(){
  const qs=`<div class="shortcuts">${shortcuts.map(([kind,icon,t])=>btn(t,'new',icon,'',kind)).join('')}</div>`;
  return `<section class="hero"><div class="scene"></div><div class="heroText"><div class="dateline">${koreanDate(t)}<i></i>${esc(S.lunar)}</div>
  <h1>오늘의 종무</h1><div class="actions">${btn('기도 · 행사 접수','new','plus','primary','request')}${btn('신도 등록','new','addUser','','member')}<button type="button" class="btn bridgeEntry" data-go="bridge">${ico('bridge')}전환 모드</button></div></div></section>
+ ${setupBanner()}
  ${stats([['오늘 접수',today.length,'건','checklist','green','todayRequests'],['오늘 수입',sum(income),'원','wallet','blue','todayLedger'],['미납 접수',due.length,'건','clock','sand','outstanding'],['등록 신도',memberCount,'명','people','lilac','members']])}
  <div class="dash"><section class="panel"><div class="panelHead"><h2>오늘 접수 내역<span class="number">${today.length}</span></h2>${goLink('전체 보기','request')}</div>${recentTable(today.slice(0,6))}</section>
  <section class="panel today"><div class="panelHead"><h2>오늘 일정</h2>${tool('일정 추가','new','plus','plan')}</div>${agenda(t,5)}<div class="footlink">${goLink('달력 보기','plan')}</div></section></div>
  <section class="quick"><h2>자주 쓰는 업무</h2>${qs}</section>
- ${db.size?'':`<section class="getting"><span>${ico('db',19)} <b>처음 사용하시나요?</b> 기존 신도 자료가 있다면 복사본으로 먼저 확인하세요.</span>${goLink('자료 가져오기','data')}</section>`}`
+ ${db.size&&!S.status.demo?`<div class="setupFooter">${goLink('처음 설정 · 창구 점검','setup')}</div>`:''}`
 }
 const listDefs={
  member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['birth','이달 생일'],['legacy','금강 자료']]],

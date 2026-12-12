@@ -16,6 +16,14 @@ internal sealed class SourceLocator(string? fixtureFolder)
             port.ToString(CultureInfo.InvariantCulture)+"\n"+database.Trim().Normalize());
     }
     public static string ShortCode(string id)=>id[..4]+"-"+id[4..8]+"-"+id[8..12];
+    internal string? LocalCode()
+    {
+        if(!Installed)return null;
+        try{
+            var address=ReadAddress();
+            return ShortCode(SourceId(address.Server,address.Port,address.Database));
+        }catch(DeskError){return null;}
+    }
     public object Compare()
     {
         var address=ReadAddress();

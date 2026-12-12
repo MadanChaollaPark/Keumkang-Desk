@@ -26,7 +26,14 @@ internal static class Program
         if((quiet && (endpoint==null || Arg("--data")==null)) || (demo && !quiet && Arg("--data")!=null))return 2;
         var key=Util.Dig(folder.ToUpperInvariant())[..26];
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-"+key,out bool first);
-        if(!first){if(!quiet)signal.Set();return 0;}
+        using var toSetup=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-setup-"+key);
+        using var toTransition=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-transfer-"+key);
+        using var toJoin=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-join-"+key);
+        string entry=demo?"":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
+        if(!first){
+            if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,_=>signal}).Set();
+            return 0;
+        }
         try{
             Directory.CreateDirectory(folder);
             var marker=Path.Combine(folder,"mode");
@@ -40,15 +47,15 @@ internal static class Program
             var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"),testPort);
             var web=desk.Local(token,cancel,quiet);
             web.StartAsync().GetAwaiter().GetResult();
-            string url=web.Urls.Single()+"/#"+token;
+            string Url(string target)=>web.Urls.Single()+"/"+(target==""?"":"?open="+target)+"#"+token;
             desk.StartSharing().GetAwaiter().GetResult();
-            void Open(){
-                try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
+            void Open(string target=""){
+                try{Process.Start(new ProcessStartInfo(Url(target)){UseShellExecute=true});}
                 catch{System.Windows.Forms.MessageBox.Show("기본 브라우저를 열 수 없습니다. 기본 앱 설정을 확인해 주세요.","해주 종무실");}
             }
             if(quiet){
                 string staging=endpoint+"."+Util.Id()+".tmp";
-                using(var f=File.Open(staging,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(Encoding.UTF8.GetBytes(url));
+                using(var f=File.Open(staging,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(Encoding.UTF8.GetBytes(Url(entry)));
                 File.Move(staging,endpoint!);
                 cancel.Token.WaitHandle.WaitOne();
             }else{
@@ -58,6 +65,11 @@ internal static class Program
                 using var icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??SystemIcons.Application;
                 using var tray=new NotifyIcon {Icon=icon,Text=demo?"해주 종무실 · 연습":"해주 종무실",ContextMenuStrip=menu,Visible=true};
                 menu.Items.Add("해주 열기",null,(_,_)=>Open());
+                if(!demo){
+                    menu.Items.Add("처음 설정",null,(_,_)=>Open("setup"));
+                    menu.Items.Add("전환 모드",null,(_,_)=>Open("bridge"));
+                    menu.Items.Add("PC 연결",null,(_,_)=>Open("join"));
+                }
                 menu.Items.Add("자료 폴더",null,(_,_)=>Process.Start(new ProcessStartInfo(folder){UseShellExecute=true}));
                 menu.Items.Add("해주 종료",null,(_,_)=>{
                     var msg=desk.IsSharing?"연결된 PC의 작업이 중단됩니다. 종무실을 종료할까요?":"작업 중인 내용을 저장하셨나요? 종무실을 종료할까요?";
@@ -65,9 +77,14 @@ internal static class Program
                 });
                 tray.DoubleClick+=(_,_)=>Open();
                 using var check=new System.Windows.Forms.Timer{Interval=400};
-                check.Tick+=(_,_)=>{if(signal.WaitOne(0))Open();};
+                check.Tick+=(_,_)=>{
+                    if(signal.WaitOne(0))Open();
+                    if(toSetup.WaitOne(0))Open("setup");
+                    if(toTransition.WaitOne(0))Open("bridge");
+                    if(toJoin.WaitOne(0))Open("join");
+                };
                 check.Start();
-                Open();System.Windows.Forms.Application.Run();
+                Open(entry);System.Windows.Forms.Application.Run();
                 tray.Visible=false;
             }
             web.StopAsync(TimeSpan.FromSeconds(8)).GetAwaiter().GetResult();
@@ -190,8 +207,12 @@ internal sealed class DeskServer
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
-                    if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,store.SourceInfo?.Code),"application/zip","Haeju-invitations.zip");
-                    return Json(await net.Manage(cmd,Remote,store.SourceInfo?.Code));
+                    var verifiedSource=store.SourceInfo?.Mode=="db"?store.SourceInfo?.Code:null;
+                    string? comparison=cmd.Op switch{
+                        "connect"=>source.LocalCode(),"batch" or "invite"=>verifiedSource??source.LocalCode(),_=>null
+                    };
+                    if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
+                    return Json(await net.Manage(cmd,Remote,comparison));
                 }
                 finally{manage.Release();}
             }
@@ -261,7 +282,7 @@ internal sealed class DeskServer
     public Task Remote(HttpContext ctx)=>Response(ctx,async ()=>{
         if(!ctx.Request.IsHttps)throw new DeskError("암호화된 연결이 필요합니다.",403);
         if(ctx.Request.Path=="/api/enroll" && HttpMethods.IsPost(ctx.Request.Method))
-            return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString()));
+            return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
         if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);

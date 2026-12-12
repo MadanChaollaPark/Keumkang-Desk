@@ -12,7 +12,7 @@ const sections=[
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
  ['bridge','bridge','전환 모드'],['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
 ];
-const subPages={finance:['회계 결산','ledger']};
+const subPages={setup:['처음 설정','home'],finance:['회계 결산','ledger']};
 const actions={},db=new Map(),groups={},received=new Map(),carried=new Map();
 const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
 const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',localPaid=r=>received.get(r.id)||0,paid=r=>localPaid(r)+(r.openingPaid||0),balance=r=>Math.max(0,r.amount-paid(r));
@@ -24,6 +24,7 @@ function btn(title,action,icon='',cl='',arg=''){return `<button type="button" cl
 function tool(title,action,icon,arg=''){return `<button type="button" class="tool" title="${esc(title)}" aria-label="${esc(title)}" data-fn="${action}" data-arg="${esc(arg)}">${ico(icon)}</button>`}
 function goLink(title,p){return `<button type="button" class="textbtn" data-go="${p}">${esc(title)}${ico('right',14)}</button>`}
 function statusMark(text){let el=$('#live');if(el){el.textContent=text;el.closest('.live').classList.toggle('off',!S.connected)}}
+const initialRoute=new URLSearchParams(location.search).get('open');
 const token=location.hash.slice(1)||sessionStorage.getItem('deskSession')||'';
 history.replaceState(null,'',location.pathname);
 if(token)sessionStorage.setItem('deskSession',token);
@@ -144,6 +145,7 @@ function draw(){
 function paintPage(){
  const body=$('#page');
  if(S.page==='home')body.innerHTML=homeView();
+ else if(S.page==='setup')body.innerHTML=setupView();
  else if(S.page==='plan')body.innerHTML=calendarView();
  else if(S.page==='finance')body.innerHTML=financeView();
  else if(S.page==='data')body.innerHTML=dataView();
@@ -218,7 +220,9 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.returnValue=''}});
 window.addEventListener('DOMContentLoaded',async()=>{
  try{
-  S.status=await api('status');S.layout=S.status.layout||'modern';await sync();draw()
+  S.status=await api('status');S.layout=S.status.layout||'modern';await sync();
+  if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':'home';
+  draw();if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   frame();
   $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
@@ -228,7 +232,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
    S.loading=true;
    try{
     let different=false;
-    if(S.status.admin&&['bridge','network'].includes(S.page)){
+    if(S.status.admin&&['bridge','network','setup'].includes(S.page)){
      const property=S.page==='bridge'?'bridgeOptions':'network';const prev=JSON.stringify(S.status[property]);S.status=await api('status');different=prev!==JSON.stringify(S.status[property]);
     }
     if(await sync()||different)draw()

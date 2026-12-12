@@ -1,0 +1,69 @@
+'use strict';
+const codeStatus=value=>value==='match'?'일치':value==='different'?'다름':'미확인';
+const codeBadge=value=>badge(codeStatus(value),value==='match'?'green':value==='different'?'sand':'');
+const homeButton=(title,page,icon,cl='')=>`<button type="button" class="btn ${cl}" data-go="${page}">${ico(icon)}${esc(title)}</button>`;
+function setupBanner(){
+ if(S.status.demo)return '';
+ if(S.status.network.client){
+  if(S.status.network.bookCheck==='different')return `<p class="note warn">연결할 때 이 PC와 주 PC의 금강 장부 코드가 달랐습니다. 접수 전 같은 장부인지 확인하세요. ${goLink('연결 정보','network')}</p>`;
+  return ''
+ }
+ if(db.size||S.status.network.hosting)return '';
+ return `<div class="launchLine panel"><span class="chip green">${ico('settings',23)}</span><div class="grow"><h2>처음에는 주 PC 한 대만 준비하세요</h2><p>다른 창구는 초대 파일로 연결하면 같은 장부를 봅니다.</p></div>
+ <div class="actions">${homeButton('처음 설정','setup','book','soft')}${btn('초대 파일 열기','connect','upload')}</div></div>`
+}
+function deskProgress(net){
+ if(net.client)return `<section class="setupClient panel launchLine"><span class="chip green">${ico('screen',24)}</span>
+ <div class="grow"><h2>${esc(S.status.operatorName)} · ${S.connected?'주 PC 사용 중':'주 PC 연결 확인 필요'}</h2>
+ <p>처음 등록할 때 금강 장부 코드　${codeBadge(net.bookCheck)}　${net.bookCheck==='different'?'다른 장부일 수 있습니다. 접수 전에 꼭 확인하세요.':'가구와 금액도 대조하세요.'}</p></div>
+ ${btn('연결 확인','testDesk','refresh')}</section>`;
+ if(!net.hosting)return `<p class="setupClient hint">${goLink('처음 설정과 창구 점검','setup')}</p>`;
+ const peers=net.peers,online=peers.filter(p=>p.recent).length,changed=peers.filter(p=>p.bookCheck==='different').length;
+ return `<section class="panel setupClient deskProgress"><div class="seatCounts">
+  <div><span>주 PC 포함</span><strong>${peers.length+1}<small> 대 등록</small></strong></div>
+  <div><span>90초 이내 연결한 창구</span><strong>${online}<small> / ${peers.length}대</small></strong></div>
+  <div><span>금강 코드 다름</span><strong>${changed}<small> 대</small></strong></div>
+  <div><span>코드 미확인</span><strong>${peers.filter(p=>!['different','match'].includes(p.bookCheck)).length}<small> 대</small></strong></div></div>
+ <div class="slotStatus"><small class="grow">등록 시점의 설정 비교입니다. 최근 연결 시간은 화면을 열어 둔 상태에 따라 달라집니다.</small>${btn('창구 점검표','printDesks','print','mini')}</div>
+ ${changed?'<p class="note warn">코드가 다른 창구는 주 PC와 같은 장부를 사용해야 하는지 다시 확인하세요.</p>':''}</section>`
+}
+actions.testDesk=async()=>{
+ S.status=await api('status');await sync(true);draw();
+ toast('주 PC 장부에 연결했습니다. 신도 '+fmt(rows('member').length)+'명 · 접수 '+fmt(rows('request').length)+'건')
+};
+actions.openSetup=()=>go('setup');
+function setupStep(n,title,body,buttons,done=false){
+ return `<section class="setupStep"><span class="stepNumber ${done?'ready':''}">${done?ico('check'):n}</span><div class="grow"><h3>${esc(title)}</h3><p>${body}</p><div class="actions">${buttons}</div></div></section>`
+}
+function setupView(){
+ const net=S.status.network,s=rows('member').length,r=rows('request').length,b=S.bridge;
+ if(S.status.demo)return homeView();
+ const hosting=net.hosting,client=net.client;
+ return pageHeading('처음 설정','한 장부를 쓰는 창구끼리만 연결하세요. 다른 사찰의 자료는 따로 보관합니다.',homeButton('오늘의 종무','home','home')+btn('창구 점검표','printDesks','print'))+
+ `<div class="panel launchLine setupGuide"><span class="chip green">${ico('db',24)}</span><div class="grow">
+ <h2>${esc(client?S.status.operatorName+' · 연결 창구':hosting?'주 PC · 공유 중':'이 PC의 해주 장부')}</h2>
+ <p>신도 ${fmt(s)}명 · 접수 ${fmt(r)}건 · ${b?'금강 최종 확인 '+esc(b.at):'금강 자료를 아직 연결하지 않았습니다.'}</p></div>
+ ${!S.status.sandbox?btn('연습 장부 열기','practice','book'):''}</div>
+ <div class="guideColumns">${client?'':`<section class="panel setupBody"><span class="eyebrow">자료를 보관할 한 대</span><h2>주 PC</h2>
+ ${setupStep(1,'사찰과 원본을 확인하세요','기존 프로그램과 백업 원본은 그대로 두세요. 금강이 실행되는 PC에서 가장 최근 거래일과 낯익은 가구를 먼저 적어 두면 좋습니다.',btn('사찰 정보','office','settings')+homeButton('전환 모드','bridge','bridge','soft'),!!office().name)}
+ ${setupStep(2,'금강 자료를 한 번만 불러오세요','외장 드라이브의 금강 SQL 백업 사본을 선택하거나 읽기 전용 연결을 사용하세요. 미리 보기에서 가구와 금액을 확인한 뒤 반영하세요.',btn('SQL 백업 열기','bridgeFile','upload','primary')+btn('금강 DB 연결','bridgeConnect','db'),!!b)}
+ ${setupStep(3,'직원들이 사용할 창구를 초대하세요','공유를 켠 뒤 여러 대 초대에서 2번부터 19개를 만들 수 있습니다. 주 PC는 업무 시간 동안 켜 두세요.',hosting?btn('여러 대 초대','batchInvite','people','soft')+homeButton('연결 현황','network','screen'):btn('공유 시작','startShare','screen','soft'),hosting&&net.peers.length>0)}
+ ${setupStep(4,'첫 업무 전과 하루 마감 후 백업하세요','해주에서 저장한 .kdb 파일은 다른 드라이브에 복사하고 비밀번호는 별도로 보관하세요.',btn('해주 백업','backup','download')+homeButton('자료 관리','data','db'))}</section>`}
+ <section class="panel setupBody"><span class="eyebrow">나머지 창구</span><h2>접수 PC</h2>
+ ${setupStep(1,'장부가 같은지 비교하세요','금강이 설치돼 있으면 각 PC의 전환 모드에서 장부 코드 확인을 누르세요. 코드는 연결 설정만 비교합니다. 실제 가구 자료도 확인하세요.',homeButton('전환 모드','bridge','bridge'))}
+ ${setupStep(2,'이 PC의 초대 파일만 사용하세요','주 PC에서 배정받은 .kdesk 파일 한 개가 필요합니다. 등록 후 폐기하세요. 이 컴퓨터에 SQL 자료를 다시 넣을 필요가 없습니다.',hosting?homeButton('주 PC 연결 관리','network','screen'):client?btn('연결 확인','testDesk','refresh'):btn('초대 파일 열기','connect','upload','primary'),client&&S.connected)}
+ ${setupStep(3,'F2로 신도를 먼저 찾으세요','동명이인은 휴대전화와 신도번호를 확인하세요. 기도 접수에서 지금 받은 금액을 적으면 회계에 한 번만 반영됩니다.',homeButton('신도 조회','member','people')+homeButton('기도 · 행사','request','checklist'))}
+ <div class="note warn"><b>기존 서버가 열리지 않을 때</b><p>최근 백업을 구하지 못했으면 우선 주 PC 한 곳에서 새 업무만 접수하세요. 이전 미납은 대조가 끝난 뒤 이어받으세요. 새 기록은 금강으로 전송되지 않습니다.</p></div></section></div>`
+}
+actions.printDesks=()=>{
+ const net=S.status.network,peers=[...(net.peers||[])].sort((a,b)=>byPlace.compare(a.name,b.name));
+ const lines=[['01','주 PC','관리자',net.hosting?'공유 중':'공유 전',S.bridge?.code||'','□']];
+ for(let i=0;i<Math.max(19,peers.length);i++){
+  const p=peers[i];
+  lines.push([String(i+2).padStart(2,'0'),p?.name||'',p?.viewOnly?'조회':p?'입력':'',p?.recent?'최근 연결':p?'등록':'',p?codeStatus(p.bookCheck):'','□'])
+ }
+ paper('해주 창구 점검표',`<p>${esc(S.today)}　·　${esc(office().name)}　　담당자 __________________</p>
+ <p>한 장부마다 주 PC는 한 대입니다. 각 창구에서 F2로 같은 신도를 조회한 뒤 확인란에 표시하세요. 초대 파일 번호는 지정된 창구 이름과 대조하세요.</p>`+
+ gridPrint(['순번','창구 이름','권한','연결','장부 코드','조회 확인'],lines)+
+ '<p>코드가 다른 창구는 같은 장부인지 다시 확인하세요. 사용한 초대 파일과 압축 파일은 안전하게 정리하세요. 하루를 마치면 주 PC에서 백업하세요.</p>','listprint')
+};
