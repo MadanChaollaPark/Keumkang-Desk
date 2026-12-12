@@ -18,7 +18,14 @@ await launch(async page=>{
  assert.match(await page.locator('#bar').innerText(),/연습용/);
  await shot(page,'modern');
  await click('#bar [data-arg=classic]');await shot(page,'classic');
- await click('#bar [data-arg=modern]');await click('.hero [data-go=counter]');
+ await click('#bar [data-arg=modern]');
+ await page.fill('#lookup','김서윤');await click('#hits button[data-fn=detail]');
+ assert.match(await page.locator('#layer').innerText(),/연습로/);await shot(page,'member','.modal');
+ await click('#layer [data-fn=close]');
+ await click('#nav [data-go=ledger]');await click('[data-fn=finance]');
+ await shot(page,'finance','#page');
+ await click('#nav [data-go=plan]');await page.locator('.planning').waitFor();await shot(page,'calendar','#page');
+ await click('#nav [data-go=home]');await click('.hero [data-go=counter]');
  await page.fill('#counterFind','1004');await page.locator('#counterMatches button').first().waitFor();
  assert.match(await page.locator('#counterMatches').innerText(),/최보현/);
  await shot(page,'find','.counterBox');

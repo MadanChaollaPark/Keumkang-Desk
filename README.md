@@ -2,7 +2,7 @@
 
 해주보살, 해주새요! 해주는 64비트 Windows에서 사찰의 신도, 접수, 수납, 일정과 회계를 관리합니다. USB 인증키나 금강 서버 없이 독립적으로 실행됩니다. 금강장사 설치 폴더와 기존 장부는 변경하지 않습니다.
 
-[Windows 다운로드](../../releases) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office)
+[Windows 다운로드](../../releases) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office) · [주 PC용 안내](Guide/english.html) · [창구 안내문](Guide/card.html) · [일정 화면](Guide/calendar.png)
 
 ![연습 자료를 표시한 해주의 모던 화면](Guide/modern.png)
 

@@ -49,6 +49,7 @@ try {
             Register-DeskTest $name
         }
     }
+    if ($Printing) { Register-DeskTest guide-pdf }
     if ($Database) {
         Register-DeskTest mysql
         Register-DeskTest tls-dump

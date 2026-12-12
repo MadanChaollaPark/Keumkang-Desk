@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haeju Setup</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<section class="page ">
+<header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>Monday opening　 /　 One shared office</span></header>
+<div class="eyebrow">HAEJU　 ·　 QUICK SETUP</div><h1>Start with the computer that will stay on</h1>
+<p class="lead">Keep the working Keumkang computer, its USB key and original backups intact. Choose one reliable Windows x64 PC for each shared book. Haeju runs independently.</p>
+<ol class="steps">
+ <li><h3>Extract the package and open <code>Haeju.exe</code></h3><p>Use the same unsigned release on each PC. In the browser, open <b>처음 설정</b> for setup. Use invented data only in the practice book marked <b>연습</b>.</p></li>
+ <li><h3>Group desks before connecting them</h3><p>On each original PC, open <b>전환 모드 → 장부 코드 확인</b>. Compare both server codes and households. Separate offices may need different books.</p></li>
+ <li><h3>Bring existing records into the primary PC only</h3><p>In <b>미리 보기</b>, verify two households, an unpaid balance and the last payment amount and date. Apply with <b>해주에 반영</b> after reconciling. Hold uncertain records.</p></li>
+</ol>
+<table class="mt">
+ <thead><tr><th class="rowhead">What you have</th><th>Where to click in 전환 모드 (transition mode)</th></tr></thead>
+ <tbody>
+ <tr><th>Database export</th><td>Use <b>외장 백업 찾기</b> to select a backup folder or <b>SQL 백업 열기</b> to open a copy of a SQL, SQL.GZ or single-SQL ZIP file. A PC image may omit a remote database. If available, use <b>자료백업 → 외부백업</b> on the designated original PC for a fresh export.</td></tr>
+ <tr><th>Authorized live database</th><td>Use <b>금강 DB 연결</b> for a read-only preview. The remote certificate and hostname must verify, or use an independently verified SHA-256 fingerprint. If verification fails, use a confirmed export. Check the last successful read before relying on old balances.</td></tr>
+ <tr><th>No verified source yet</th><td>Use one shared empty Haeju book for <b>new work only</b>. Keep older collections pending. When records become available, reconcile new names, numbers and payments before importing.</td></tr>
+ </tbody>
+</table>
+<div class="inset warn"><b>Decide when to switch.</b> Record new payments once, in Haeju only. Haeju reads from Keumkang. It keeps new work in its own book and never writes back.</div>
+<footer><span>HAEJU　2.0　 · 　Windows x64　 · 　Office setup</span><b>01　/　2</b></footer>
+</section>
+<section class="page ">
+<header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>Connecting desks　 /　 Recovery</span></header>
+<div class="eyebrow">ONE PRIMARY PC　 +　 19 COUNTERS</div><h1>Test desk 2 before connecting the rest</h1>
+<p class="lead">Keep the primary awake. Use TCP 47831 only on a trusted private network. Keep the port off the public internet. Haeju leaves your firewall settings alone.</p>
+<ol class="steps tight">
+ <li><h3>Start sharing on the primary PC</h3><p>Open <b>PC 연결 → 공유 시작</b>. Select its private address. Under <b>여러 대 초대</b>, start at desk 2 and issue 19 invitations for a full 20-PC office. Issue read-only invitations separately when needed. Unzip the invitations on the primary PC only.</p></li>
+ <li><h3>Enroll one desk at a time</h3><p>Give desk 2 the program and only <code>Haeju-02.kdesk</code>. Open <b>PC 연결 → 초대 파일 열기</b> on desk 2. Confirm the office, role and code. Each invitation works once and expires. Restarting sharing invalidates unused invitations. Remove used files.</p></li>
+ <li><h3>Check an actual record at both desks</h3><p>Press <kbd>F2</kbd>. Match a member number and balance at each desk. Use <b>간편 창구 → 바로가기</b> for staff shortcuts. Give each desk a Korean desk card and emergency sheet.</p></li>
+</ol>
+<h2>If a connection fails</h2>
+<table>
+ <tbody>
+ <tr><th class="rowhead">Keumkang goes offline</th><td>Continue new work in the shared Haeju book. Check the last read. Optional scheduled refreshes need the primary running. Compare a newer authorized export before applying changes.</td></tr>
+ <tr><th>Haeju primary goes offline</th><td>Stop shared data entry. Use paper with the original date, desk and unique line number. After recovery, check for a prior save. Have one person enter only missing items through <b>종이 접수</b>. Reconcile each desk.</td></tr>
+ <tr><th>Primary changes</th><td>For the same PC at a new address use <b>주 PC 주소 변경</b>. For a replacement PC, restore and check the book first. Issue new invitations and retire the old host.</td></tr>
+ </tbody>
+</table>
+<div class="inset"><h3>Before closing, test a portable backup</h3><p>Reconcile payments. Use <b>자료 관리 → 백업 저장</b> on the primary. Copy the <code>.kdb</code> off the PC and store its password separately. Check it with <b>백업 파일 확인</b>. Test recovery in an empty book with sharing off. Local copies depend on the original Windows account.</p></div>
+<footer><span>HAEJU　2.0　 · 　Windows x64　 · 　Office setup</span><b>02　/　2</b></footer>
+</section>
+</body>
+</html>

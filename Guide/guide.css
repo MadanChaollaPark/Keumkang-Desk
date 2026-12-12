@@ -74,11 +74,12 @@ kbd{padding:.3mm 1.6mm;border:.25mm solid var(--rule);border-bottom-width:.65mm;
 .checklist{list-style:none;padding:0}
 .checklist li{padding-left:7.4mm;position:relative}
 .checklist li:before{content:"";position:absolute;left:0;top:1.3mm;border:.4mm solid #568879;border-radius:.6mm;width:3.6mm;height:3.6mm}
-[lang=en]{font-family:"Segoe UI","Malgun Gothic",sans-serif;font-size:11.3pt;letter-spacing:0;word-break:normal}
+[lang=en]{font-family:"Segoe UI","Malgun Gothic",sans-serif;font-size:11.1pt;line-height:1.5;letter-spacing:0;word-break:normal}
 [lang=en] h1{letter-spacing:-.03em}
 [lang=en] .lead{font-size:12.3pt}
 [lang=en] .steps li{padding-left:11mm}
-[lang=en] table{font-size:10.7pt}
+[lang=en] table{font-size:10.7pt;line-height:1.45}
+[lang=en] .steps h3{line-height:1.36}
 @media print{
  html{background:white}
  .page{margin:0;box-shadow:none}
