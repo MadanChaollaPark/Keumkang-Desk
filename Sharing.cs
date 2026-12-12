@@ -9,7 +9,7 @@ namespace KeumkangDesk;
 internal sealed record NetAction(string Op,string? Address=null,string? Name=null,string? Data=null,string? Id=null,
     int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false,bool CounterOnly=false);
 internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false);
-internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false);
+internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false,string? Release=null);
 internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false);
 internal sealed record Access(string Name,string Token,bool ViewOnly=false,bool CounterOnly=false);
 internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false);
@@ -29,6 +29,7 @@ internal sealed partial class Sharing
     HttpClient? client;
     string? issue;
     string? fingerprint;
+    readonly HashSet<string> incompatible=new();
     readonly Dictionary<string,Invite> invites=new();
     readonly string localId;
     string Ready=>Path.Combine(folder,"network.ready");
@@ -71,7 +72,7 @@ internal sealed partial class Sharing
     public object Info(){
         lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
             viewOnly=config.Client?.ViewOnly??false,counterOnly=config.Client?.CounterOnly??false,bookCheck=config.Client?.BookCheck,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
-            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.CounterOnly,x.BookCheck,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
+            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.CounterOnly,x.BookCheck,versionMismatch=incompatible.Contains(x.Id),release=seen.ContainsKey(x.Id)?ReleaseInfo.Version:null,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
     }
     X509Certificate2 Certificate(string address){
         var file=Path.Combine(folder,"identity.dat");
@@ -140,7 +141,7 @@ internal sealed partial class Sharing
                     if(config.Peers.Length+invites.Count>=50)throw new DeskError("먼저 사용하지 않는 연결을 정리하세요.");
                     var token=Util.Secret();
                     invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15),a.ViewOnly,a.CounterOnly);
-                    return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token,name,sourceCode,a.ViewOnly,a.CounterOnly),Util.Json)};
+                    return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token,name,sourceCode,a.ViewOnly,a.CounterOnly,ReleaseInfo.Version),Util.Json)};
                 }
             case "withdraw":
                 lock(gate){invites.Clear();}break;
@@ -152,11 +153,13 @@ internal sealed partial class Sharing
                 if(ticket==null || !IPAddress.TryParse(ticket.Address,out var ip) || ip.ToString()!=ticket.Address || !IsPrivate(ip) ||
                     ticket.Secret?.Length!=64 || ticket.Thumbprint?.Length!=64 || !ticket.Secret.All(char.IsAsciiHexDigit) || !ticket.Thumbprint.All(char.IsAsciiHexDigit))
                     throw new DeskError("올바른 초대 파일을 선택해 주세요.");
+                if(ticket.Release!=ReleaseInfo.Version)throw ReleaseInfo.Different();
                 using(var enroll=CreateClient(ticket.Address,ticket.Thumbprint,ticket.Secret)){
                     var check=ticket.SourceCode==null||ticket.SourceCode.StartsWith("FILE",StringComparison.Ordinal)||sourceCode==null?"unknown":
                         ticket.SourceCode==sourceCode?"match":"different";
                     enroll.DefaultRequestHeaders.Add("X-Haeju-Source",check);
-                    using var result=await enroll.PostAsync("/api/enroll",null);
+                    using var result=await enroll.PostAsync(ReleaseInfo.Route+"/api/enroll",null);
+                    ReleaseInfo.Check(result);
                     if(!result.IsSuccessStatusCode)throw new DeskError("이미 사용했거나 만료된 초대입니다. 새 파일을 받아 주세요.");
                     var access=await result.Content.ReadFromJsonAsync<Access>(Util.Json)??throw new DeskError("PC 등록 실패");
                     lock(gate){
@@ -186,7 +189,8 @@ internal sealed partial class Sharing
         var installed=false;
         try{
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(9));
-            using var response=await next.GetAsync("api/pairing",timeout.Token);
+            using var response=await next.GetAsync(ReleaseInfo.Route+"/api/pairing",timeout.Token);
+            ReleaseInfo.Check(response);
             if(response.StatusCode==HttpStatusCode.Forbidden)throw new DeskError("이 창구 등록이 해제되었습니다. 주 PC에서 새 초대 파일을 받아 주세요.",403);
             if(!response.IsSuccessStatusCode)throw new DeskError("주 PC의 해주 버전을 확인하세요. 원래 주소를 유지했습니다.",409);
             var verified=await response.Content.ReadFromJsonAsync<PairStatus>(Util.Json,timeout.Token);
@@ -213,12 +217,15 @@ internal sealed partial class Sharing
             return new(invite.Name,token,invite.ViewOnly,invite.CounterOnly);
         }
     }
-    public Peer? Authorize(string auth){
+    public Peer? Authorize(string auth,bool compatible=true){
         if(!auth.StartsWith("Bearer ",StringComparison.Ordinal)||auth.Length!=71)return null;
         var h=Util.Dig(auth[7..]);
         lock(gate){
             var peer=config.Peers.FirstOrDefault(p=>Util.Eq(p.Hash,h));
-            if(peer!=null)seen[peer.Id]=Util.Stamp();
+            if(peer!=null){
+                if(!compatible){incompatible.Add(peer.Id);seen.Remove(peer.Id);return null;}
+                incompatible.Remove(peer.Id);seen[peer.Id]=Util.Stamp();
+            }
             return peer;
         }
     }
@@ -237,7 +244,7 @@ internal sealed partial class Sharing
         if(!((r.Path=="/api/state"&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
         HttpClient proxy;
         lock(gate)proxy=client??throw new DeskError("연결이 중단되었습니다.",409);
-        using var request=new HttpRequestMessage(new HttpMethod(r.Method),r.Path.Value+r.QueryString.Value);
+        using var request=new HttpRequestMessage(new HttpMethod(r.Method),ReleaseInfo.Route+r.Path.Value+r.QueryString.Value);
         if(r.Method=="POST"){
             if(!r.HasJsonContentType() || r.ContentLength is null or >256000)throw new DeskError("요청을 확인해 주세요.");
             var buffer=new MemoryStream();await r.Body.CopyToAsync(buffer,ctx.RequestAborted);
@@ -247,6 +254,7 @@ internal sealed partial class Sharing
         using var streamTimeout=CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
         streamTimeout.CancelAfter(TimeSpan.FromSeconds(55));
         using var res=await proxy.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,streamTimeout.Token);
+        ReleaseInfo.Check(res);
         ctx.Response.StatusCode=(int)res.StatusCode;ctx.Response.ContentType="application/json; charset=utf-8";
         try{await res.Content.CopyToAsync(ctx.Response.Body,streamTimeout.Token);}
         catch when(ctx.Response.HasStarted){ctx.Abort();throw;}

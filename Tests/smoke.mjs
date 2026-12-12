@@ -33,7 +33,7 @@ function form(data,name,more={}){let body=new FormData();body.set('file',new Blo
 function secure(invite,route,obj,instance=''){
  return new Promise((resolve,reject)=>{
   assert.equal(invite.address,'127.0.0.1');const body=Buffer.from(JSON.stringify(obj));
-  const req=request({hostname:'127.0.0.1',port:48571,method:'POST',path:'/api/'+route,agent:false,rejectUnauthorized:false,
+  const req=request({hostname:'127.0.0.1',port:48571,method:'POST',path:'/haeju-'+invite.release+'/api/'+route,agent:false,rejectUnauthorized:false,
     headers:{Authorization:'Bearer '+invite.secret,'Content-Type':'application/json','Content-Length':body.length,'X-Desk-Instance':instance}},res=>{
      let text='';res.setEncoding('utf8');res.on('data',s=>text+=s);res.on('end',()=>res.statusCode===200?resolve(JSON.parse(text)):reject(Error(route+' '+res.statusCode+' '+text.slice(0,100))));
     });

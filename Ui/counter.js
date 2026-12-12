@@ -177,7 +177,7 @@ function reviewCounter(heading,member,cmd){
    if(!err.status||err.status>=500||retry){
     throw Error('저장 여부를 확인하지 못했습니다. 새로 입력하지 마세요. 연결 후 이 화면의 같은 저장 버튼으로 확인하세요. 창을 닫았다면 ‘마지막 저장 확인’을 누르세요.')
    }
-   if([400,403,409,413,422].includes(err.status)){try{await updateCounterWatch('dismiss',cmd.nonce,true)}catch{}}
+   if([400,403,409,413,422,426].includes(err.status)){try{await updateCounterWatch('dismiss',cmd.nonce,true)}catch{}}
    back.disabled=false;throw err
   }
   try{await updateCounterWatch('confirmed',cmd.nonce)}catch{}

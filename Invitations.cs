@@ -34,7 +34,7 @@ internal sealed partial class Sharing
                 for(int i=0;i<names.Length;i++){
                     string secret=Util.Secret();
                     prepared.Add(Util.Dig(secret),new Invite(names[i],expiry,a.ViewOnly,a.CounterOnly));
-                    var ticket=new Ticket(config.Address!,fingerprint!,secret,names[i],sourceCode,a.ViewOnly,a.CounterOnly);
+                    var ticket=new Ticket(config.Address!,fingerprint!,secret,names[i],sourceCode,a.ViewOnly,a.CounterOnly,ReleaseInfo.Version);
                     using var str=zip.CreateEntry($"Haeju-{a.Start+i:D2}.kdesk",CompressionLevel.NoCompression).Open();
                     JsonSerializer.Serialize(str,ticket,Util.Json);
                 }

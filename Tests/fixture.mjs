@@ -52,7 +52,7 @@ export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book
   const save=(row,options={},code=200)=>api('save',{op:'save',nonce:nonce(),row,...options},code);
   const state=()=>api('state');
   const command=(op,options={},code=200)=>api('work',{op,nonce:nonce(),...options},code);
-  if(offline)await api('state',undefined,503);else await state();
+  if(offline)await api('state',undefined,typeof offline==='number'?offline:503);else await state();
   return {folder,api,state,save,command,stop,interrupt,url};
  }catch(e){if(p.exitCode===null)p.kill();throw e}
 }

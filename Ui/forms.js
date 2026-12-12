@@ -322,7 +322,7 @@ async function verifiedEntry(form,operation){
  let result;
  try{result=await api('save',operation)}
  catch(e){
-  if([400,403,409,412,413,422].includes(e.status)){
+  if([400,403,409,412,413,422,426].includes(e.status)){
    try{await updateCounterWatch('dismiss',key,true)}catch{}
    throw e
   }

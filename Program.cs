@@ -50,7 +50,12 @@ internal static class Program
         using var toCounter=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-counter-"+key);
         using var toRestore=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-restore-"+key);
         string entry=books.RecoverySource!=null?"restore":args.Contains("--counter")?"counter":demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
+        using var running=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\Haeju-version-"+ReleaseInfo.Version+"-"+key,out bool otherVersion);
         if(!first){
+            if(otherVersion){
+                if(!quiet)MessageBox.Show("이 PC의 장부가 다른 버전으로 열려 있습니다. 먼저 입력을 마치고 시계 옆 해주 아이콘에서 해주 종료를 누른 뒤 "+ReleaseInfo.Version+" 버전을 다시 여세요.","해주 · 버전 확인");
+                return 2;
+            }
             if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,"restore"=>toRestore,"counter"=>toCounter,_=>signal}).Set();
             return 0;
         }
@@ -237,7 +242,7 @@ internal sealed class DeskServer
                     return Json(shift.Change(cmd.Hours));
                 }finally{manage.Release();}
             }
-            if(p=="/api/status")return Json(new {demo,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
@@ -395,6 +400,12 @@ internal sealed class DeskServer
     }
     public Task Remote(HttpContext ctx)=>Response(ctx,async ()=>{
         if(!ctx.Request.IsHttps)throw new DeskError("암호화된 연결이 필요합니다.",403);
+        ctx.Response.Headers[ReleaseInfo.Header]=ReleaseInfo.Version;
+        if(!ctx.Request.Path.StartsWithSegments(ReleaseInfo.Route,StringComparison.Ordinal,out var route)){
+            net.Authorize(ctx.Request.Headers.Authorization.ToString(),false);
+            throw ReleaseInfo.Different();
+        }
+        ctx.Request.Path=route;
         if(ctx.Request.Path=="/api/enroll" && HttpMethods.IsPost(ctx.Request.Method))
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString());

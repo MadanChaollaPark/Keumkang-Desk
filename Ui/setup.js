@@ -84,11 +84,11 @@ function offlineView(){
  return `<section class="panel offlineDesk">
  <div class="chip sand">${ico('screen',25)}</div>
  <span class="eyebrow">${esc(S.status.operatorName)}　·　주 PC ${esc(net.address)}</span>
- <h1>${S.revoked?'창구 등록을 확인하세요':'주 PC 연결을 기다리고 있습니다'}</h1>
- <p>${S.revoked?'주 PC에서 창구 등록을 확인하고 새 초대 파일을 받으세요.':'주 PC에서 해주가 실행 중이고 공유가 켜져 있는지 확인하세요. 이 화면을 열어 두면 자동으로 다시 연결합니다.'}</p>
+ <h1>${S.releaseMismatch?'해주 버전을 맞춰 주세요':S.revoked?'창구 등록을 확인하세요':'주 PC 연결을 기다리고 있습니다'}</h1>
+ <p>${S.releaseMismatch?'이 PC는 해주 '+esc(S.status.release)+'입니다. 주 PC와 창구의 해주를 종료하고 같은 버전으로 다시 여세요. 이전 바로가기도 새로 만드세요.':S.revoked?'주 PC에서 창구 등록을 확인하고 새 초대 파일을 받으세요.':'주 PC에서 해주가 실행 중이고 공유가 켜져 있는지 확인하세요. 이 화면을 열어 두면 자동으로 다시 연결합니다.'}</p>
  <div class="actions">${btn('다시 연결','retry','refresh','primary')}${btn('빈 접수 양식 인쇄','blankForms','print')}${goLink('PC 연결 설정','network')}</div>
  <p class="note warn">종이에 먼저 기록하세요. 저장 여부를 모르는 거래는 연결이 돌아온 뒤 기존 접수와 입금 내역을 먼저 확인하세요. 다른 장부에 다시 입력하지 마세요.</p>
- ${S.revoked?'':`<div>주 PC의 네트워크 주소만 바뀌었나요? ${btn('주소 변경','moveHost','screen','subtle')}</div>`}</section>`
+ ${S.revoked||S.releaseMismatch?'':`<div>주 PC의 네트워크 주소만 바뀌었나요? ${btn('주소 변경','moveHost','screen','subtle')}</div>`}</section>`
 }
 actions.moveHost=()=>{
  const net=S.status.network;
