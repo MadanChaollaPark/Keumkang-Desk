@@ -82,6 +82,8 @@ internal sealed partial record Row
     public string? VoidReason {get;set;}
     public long Amount {get;set;}
     public long? LegacyDue {get;set;}
+    public string? LegacyAccount {get;set;}
+    public string? LegacyClose {get;set;}
     public long OpeningPaid {get;set;}
     public string? OriginId {get;set;}
     public string? OriginHash {get;set;}
@@ -111,7 +113,8 @@ internal sealed partial record Row
         if(Kind=="spirit" && Link==null && Guest==null)throw new DeskError("복위자를 선택하거나 직접 입력해 주세요.");
         if(Kind is "plan" or "request")State=State=="done"?"done":"open";
         if(Kind!="ledger")RequestId=null;
-        if(Kind!="history")LegacyDue=null;
+        if(Kind!="history"){LegacyDue=null;LegacyAccount=null;LegacyClose=null;}
+        else{LegacyAccount=Util.Clean(LegacyAccount,80);LegacyClose=Util.Clean(LegacyClose,20);}
         if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
         AnnualDates();MemberDetails();EventFields();
         if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}

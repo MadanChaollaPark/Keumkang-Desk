@@ -69,7 +69,7 @@ internal sealed partial class Store
     (List<Row>,string) Carry(Work cmd)
     {
         var source=Original(cmd,"이전 행사");
-        if(source.Amount<=0||source.LegacyDue==null||source.LegacyDue<=0||source.LegacyDue>source.Amount)
+        if(source.ReviewNote!=null||source.Amount<=0||source.LegacyDue==null||source.LegacyDue<=0||source.LegacyDue>source.Amount)
             throw new DeskError("이전 동참금과 미납금이 불명확합니다. 금강의 행사 내역을 대조하세요.");
         if(cmd.Amount!=source.Amount||cmd.Due!=source.LegacyDue)throw new DeskError("금강의 동참금과 미납금을 확인하세요.",409);
         var r=new Row{Id=Util.Id(),Kind="request",OriginId=source.Id,OriginHash=source.SourceHash,

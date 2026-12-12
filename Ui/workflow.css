@@ -73,3 +73,16 @@
 #pickMonths label:has(:checked){background:var(--light)}
 #utility .choicePanel+.field,#utility .choicePanel+.formgrid{margin-top:16px}
 .tabs{flex-wrap:wrap}
+
+.proofBox{margin:14px 0 20px;padding:19px;border:1px solid var(--line);border-radius:14px}
+.proofBox h3,.proofBox h4{margin:0;font-size:15px}
+.proofBox h4{margin-top:17px}
+.proofBox .slotFilters{margin:9px 0 0}
+.proofNumbers{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden;margin:15px 0}
+.proofNumbers div{background:var(--hint);padding:9px 12px}
+.proofNumbers dt{font-size:13px;color:var(--muted)}
+.proofNumbers dd{margin:3px 0 0;font-weight:620}
+#proofFound{max-height:260px;overflow:auto}
+.proofHit{margin-top:9px;border-left:3px solid var(--primary);background:var(--light);padding:9px 12px;font-size:14px}
+.proofHit p{margin:4px 0}
+@media(max-width:630px){.proofNumbers{grid-template-columns:1fr}}

@@ -15,7 +15,7 @@ internal static partial class Import
         ["youngga"]=new("mcode rcode num yirum birum bon ygwoan ibil sex bgwoan pm mm dd mang mangend ycnt".Split()),
         ["hmaster"]=new("hnum h_title keum h_class period yy gubun_cd".Split()),
         ["haengsa"]=new("mcode rcode hnum hcode s_date e_date hsjsno irum keum misu ibkeum gido bigo hsyy".Split()),
-        ["suib"]=new("mcode rcode nalja ghm snm irum bigo keum num si_gb hnum del_gb".Split()),
+        ["suib"]=new("mcode rcode nalja ghm snm mcd suji settle irum bigo keum num si_gb hnum del_gb".Split()),
         ["keumcld"]=new("nalja head memo".Split()),
         ["chuck_memo"]=new("mcode nalja memo".Split()),
         ["jeonggi_hs"]=new("mcode rcode hnum irum keum misu sname hsjsno sny ibkeum m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12".Split()),

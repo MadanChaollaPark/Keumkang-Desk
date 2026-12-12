@@ -38,7 +38,7 @@ const listDefs={
  request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','남은 금액','납부 상태',''],[['all','전체'],['due','미납 있음'],['monthly','정기'],['future','납부 예정'],['review','대조 필요'],['paid','완납'],['open','진행 중'],['done','완료']]],
  event:['행사 관리','행사 등록','event',['행사명','구분','진행 기간','장소','기준 금액','신청 인원',''],[['all','전체'],['running','진행 중'],['future','예정'],['past','종료']]],
  ledger:['시주 · 회계','수입 입력','income',['거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액',''],[['all','전체'],['in','수입'],['out','지출']]],
- history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['pendingLegacy','이전 미납'],['이전 행사','이전 행사'],['이전 회계','이전 회계'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
+ history:['이전 자료','','',['날짜','분류','신도명','항목','기록',''],[['all','전체'],['pendingLegacy','이전 미납'],['reviewLegacy','금액 대조'],['이전 행사','이전 행사'],['이전 회계','이전 회계'],['이전 수납','이전 수납'],['이전 정기납부','이전 정기납부'],['이전 일정','이전 일정'],['이전 축원','이전 축원']]]
 };
 const moneyCell=v=>`<td class="num">${won(v)}</td>`;
 const cell=(v,cl='')=>`<td class="${cl}" title="${esc(v)}">${val(v)}</td>`;
@@ -51,7 +51,7 @@ function listRow(r){
   case 'request': td=cell(r.day)+`<td>${rowButton(r,person(r))}</td>`+cell(r.name)+moneyCell(r.amount)+moneyCell(paid(r))+`<td class="num ${currentDue(r)?'unpaid':''}">${won(balance(r))}</td><td>${paymentStatus(r)}</td>`;op=monthly(r)?btn('수납표','monthSheet','','mini',r.id)+op:(balance(r)&&!needsReview(r)?btn('입금','pay','','mini',r.id):'')+op;break;
   case 'event': td=n+cell(r.category)+cell(r.day+(r.end?' ~ '+r.end:''))+cell(r.place)+moneyCell(r.amount)+cell(rows('request').filter(x=>x.eventId===r.id).length+'명');op=btn('접수','eventRequest','','mini',r.id)+op;break;
   case 'ledger': td=cell(r.day)+`<td>${r.flow==='out'?badge('지출','sand'):badge('수입','green')}</td>`+cell(r.category)+n+cell(person(r))+cell(r.method)+`<td class="num ${r.flow==='out'?'unpaid':'gain'}">${r.flow==='out'?'−':'+'}${won(r.amount)}</td>`;op=tool('확인증 인쇄','print','print',r.id)+op;break;
-  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');op=(carried.has(r.id)?badge('이어받음','green'):canCarry(r)?btn('미납 '+won(r.legacyDue),'carry','','mini',r.id):'')+op;break
+  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');op=(r.reviewNote?badge('금액 대조','sand'):carried.has(r.id)?badge('이어받음','green'):canCarry(r)?btn('미납 '+won(r.legacyDue),'carry','','mini',r.id):'')+op;break
  }
  return `<tr data-fn="detail" data-arg="${r.id}">${td}<td class="last">${op}</td></tr>`
 }
@@ -64,8 +64,8 @@ function filtered(ignoreTabs=false){
   switch(S.filter){
    case 'all':return true;case 'legacy':return fromKumgang(r);case 'heads':return !r.link;case 'family':return !!r.link;
    case 'birth':case 'anniv':return inThisMonth(r);
-   case 'due':return currentDue(r)>0;case 'monthly':return monthly(r);case 'future':return scheduled(r);case 'review':return needsReview(r);case 'pendingLegacy':return canCarry(r);case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
-   case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;case 'future':return r.day>S.today;
+   case 'due':return currentDue(r)>0;case 'monthly':return monthly(r);case 'future':return r.kind==='event'?r.day>S.today:scheduled(r);case 'review':return needsReview(r);case 'pendingLegacy':return canCarry(r);case 'reviewLegacy':return !!r.reviewNote;case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
+   case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;
    case 'in':case 'out':return r.flow===S.filter;
    default:return r.category===S.filter
   }

@@ -230,7 +230,8 @@ function details(id){
    }
    if(r.kind==='history'){
     named('이전 신도',person(r));named('원본 금액',r.amount?won(r.amount):'');named('이전 미납금',r.legacyDue!=null?won(r.legacyDue):'');
-    named('이전 수단',r.method);named('금강 번호',r.external);
+    named('이전 수단',r.method);named('입출금',r.flow==='in'?'수입':r.flow==='out'?'지출':null);
+    named('계정 코드',r.legacyAccount);named('이전 결산',r.legacyClose);named('금액 대조',r.reviewNote);named('금강 번호',r.external);
     if(carried.has(id))relate('해주에서 이어받은 내역',[carried.get(id)]);
     else if(canCarry(r))right.push(btn('미납 이어받기','carry','bridge','primary',id));
     else if(r.category==='이전 일정')right.push(btn('일정으로 추가','importAgenda','calendar','primary',id));

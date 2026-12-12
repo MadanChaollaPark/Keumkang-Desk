@@ -7,7 +7,7 @@ const populate=(dir,db='office',user='operator')=>fs.writeFileSync(path.join(dir
 const data=`INSERT INTO sindo1 (mcode,daeju,juso) VALUES ('A002','구름','연습동');
 INSERT INTO sindo2 (mcode,rcode,irum,famiry) VALUES ('A002','01','구름','대주'),('A002','02','하늘','자녀');
 INSERT INTO youngga (mcode,num,yirum) VALUES ('A002',12,'연습영가');
-INSERT INTO suib (mcode,num,irum,nalja,keum) VALUES ('A002',32,'구름','20261213',10000);`;
+INSERT INTO suib (mcode,num,irum,nalja,keum,suji) VALUES ('A002',32,'구름','20261213',10000,1);`;
 await launch(async(page,errors,root,url)=>{
  const click=s=>page.locator(s).first().click(),nav=p=>click('#nav [data-go='+p+']'),submit=()=>click('#layer [type=submit]');
  const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
@@ -22,6 +22,10 @@ await launch(async(page,errors,root,url)=>{
  await page.screenshot({path:'artifacts/bridge.png',fullPage:true});
  await click('#page [data-fn=bridgeFile]');await page.locator('input[type=file]').setInputFiles({name:'fixture.sql',mimeType:'text/plain',buffer:Buffer.from(data)});
  await submit();await page.locator('#layer input[name=verified]').waitFor();
+ assert.match(await page.locator('.proofNumbers').innerText(),/2026-12-13/);
+ await page.locator('[name=proofTerm]').fill('하늘');await click('#findProof');await page.locator('.proofHit').waitFor();
+ assert.match(await page.locator('.proofHit').innerText(),/대주 구름/);
+ await page.screenshot({path:'artifacts/proof.png'});
  assert.equal((await state()).rows.length,0);
  await page.locator('#layer input[name=verified]').check();await submit();
  await page.locator('#layer .modal').waitFor({state:'hidden'});

@@ -119,6 +119,12 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
             throw new DeskError("해주 장부가 변경되었습니다. 새로 고침해 주세요.",409);
         switch(path){
+            case "/api/bridge/inspect":{
+                var inspect=await DeskServer.Body<InspectSource>(ctx,2048);
+                if(pending==null||inspect.Ticket==null||!Util.Eq(inspect.Ticket,pending.Ticket))
+                    throw new DeskError("미리 보기가 만료되었습니다. 새로 읽은 뒤 다시 확인하세요.",409);
+                return SourceProof.Lookup(pending.Preview.Source.Plan.Rows,inspect.Term);
+            }
             case "/api/bridge/check":{
                 var input=await DeskServer.Body<SourceInput>(ctx,8192);
                 return await Readiness.Check(input,locator,ctx.RequestAborted);

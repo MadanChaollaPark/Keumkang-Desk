@@ -72,6 +72,7 @@ function reviewBridge(p,refresh){
  let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
  <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
+ ${sourceReport(p)}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
  ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
  ${conflict?`<h3>양쪽 자료 대조</h3><p>선택하지 않은 보류 항목은 해주 기록을 유지합니다. 선택하면 금강의 내용으로 변경됩니다.</p><div class="conflictList">${conflict}</div>`:''}
@@ -90,10 +91,16 @@ function reviewBridge(p,refresh){
    const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
    let response;
    try{response=await api('bridge/apply',params)}finally{button.textContent='해주에 반영'}
-   if(form.isConnected){form.querySelector('[data-bridge-ticket]')?.removeAttribute('data-bridge-ticket');closeLayer(true)}
-   await refreshBridge();
+   if(form.isConnected)form.querySelector('[data-bridge-ticket]')?.removeAttribute('data-bridge-ticket');
+   try{await refreshBridge()}catch{
+    if(form.isConnected)closeLayer(true);
+    toast('자료를 반영했습니다. 화면 갱신이 지연되어 새로 고침이 필요합니다.',true);
+    return
+   }
+   if(form.isConnected)closeLayer(true);
    toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. 금강 원본은 그대로입니다.',!!response.warning)
  },'broad');
+ bindProof(p);
  const remember=$('#utility input[name=remember]'),minutes=$('#field-minutes');
  if(remember&&minutes){const toggle=()=>{minutes.disabled=!remember.checked;if(!remember.checked)minutes.value='0'};remember.onchange=toggle;toggle()}
 }

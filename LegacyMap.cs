@@ -41,6 +41,7 @@ internal static partial class Import
         var counts=tables.Where(x=>x.Value.Count>0).ToDictionary(x=>x.Key,x=>x.Value.Count);
         var heads=new Dictionary<string,string>();var people=new Dictionary<string,string>();
         var named=new Dictionary<(string,string),string?>();
+        var byId=new Dictionary<string,string>();
         int skipped=0,unknown=0,partial=0,missing=0,uncertain=0;
         var families=tables["sindo2"].ToLookup(x=>V(x,"mcode"));
         var addressGroups=tables["sindo1"].Where(x=>V(x,"mcode")!="").GroupBy(x=>V(x,"mcode")).ToList();
@@ -65,7 +66,7 @@ internal static partial class Import
                 if(rid==""){rid="missing-"+Util.Dig(Id(person,"irum","yy","mm","dd"))[..14];missing++;}
                 var uid=main?headId:Util.Id();var key=Part(id)+"/"+Part(rid);
                 if(!people.TryAdd(key,uid))throw new DeskError("금강 가족 번호가 중복됩니다. 번호를 확인한 후 한 장부씩 불러오세요.");
-                var name=V(person,"irum");
+                var name=V(person,"irum");byId.Add(uid,name);
                 if(!named.TryAdd((id,name),uid))named[(id,name)]=null;
                 string memo=Join(V(person,"bigo"),main?V(address,"bigo"):"");
                 string pm=V(person,"pm"),calendar=CalendarKind(pm);
@@ -87,11 +88,14 @@ internal static partial class Import
         }
         string? Match(Dict d,string? expected=null){
             var id=V(d,"mcode");
+            people.TryGetValue(Id(d,"mcode","rcode"),out var known);
             if(!string.IsNullOrWhiteSpace(expected)){
+                if(known!=null&&byId[known]==expected)return known;
                 if(named.TryGetValue((id,expected),out var exact)&&exact!=null)return exact;
                 uncertain++;return null;
             }
-            if(people.TryGetValue(Id(d,"mcode","rcode"),out var known))return known;
+            if(known!=null)return known;
+            if(V(d,"rcode")!=""){uncertain++;return null;}
             return heads.GetValueOrDefault(id);
         }
         var occurrence=new Dictionary<string,int>();
@@ -121,7 +125,7 @@ internal static partial class Import
         foreach(var table in new[]{"haengsa","suib","keumcld","chuck_memo","jeonggi_hs","sunab"}){
             foreach(var d in tables[table].OrderBy(Fingerprint,StringComparer.Ordinal)){
                 var title=table switch{
-                    "suib"=>V(d,"ghm","snm"),"keumcld"=>V(d,"head"),"chuck_memo"=>"축원 메모",
+                    "suib"=>V(d,"mcd","ghm","snm"),"keumcld"=>V(d,"head"),"chuck_memo"=>"축원 메모",
                     _=>events.GetValueOrDefault(V(d,"hnum"))??V(d,"sname")
                 };
                 string category=table switch{
@@ -136,11 +140,23 @@ internal static partial class Import
                 };
                 string amount=V(d,"keum"),misu=V(d,"misu"),day=V(d,"nalja","s_date");
                 var price=LegacyMoney(amount);var due=LegacyMoney(misu);
+                var ibkeum=V(d,"ibkeum");
+                string? flow=table=="suib"?V(d,"suji") switch{"1"=>"in","2"=>"out",_=>null}:null;
+                string? issue=table switch{
+                    "suib" when price==null=>"금액 확인 필요",
+                    "suib" when flow==null=>"입출금 구분 확인 필요",
+                    "haengsa" when price==null||due==null||due>price=>"동참금과 미납금 확인 필요",
+                    "haengsa" when ibkeum!=""&&LegacyMoney(ibkeum)!=price-due=>"동참금과 입금액·미납금 합계 불일치",
+                    _=>null
+                };
                 var dayValue=Date(day);var endValue=Date(V(d,"e_date"));
                 string? method=table!="suib"?null:V(d,"si_gb") switch{"2"=>"현금","3"=>"카드","4"=>"통장1","5"=>"통장2",_=>null};
                 var months=table!="jeonggi_hs"?"":string.Join(" ",Enumerable.Range(1,12).Where(i=>V(d,"m"+i)!="").Select(i=>i+"월 "+V(d,"m"+i)));
                 var link=Match(d,V(d,"irum"));
+                if(issue==null&&table=="suib"&&dayValue==null)issue="거래일 확인 필요";
                 records.Add(new Row{Kind="history",Id=Util.Id(),Link=link,Category=category,
+                    Flow=flow,ReviewNote=issue,LegacyAccount=table=="suib"?V(d,"ghm"):null,
+                    LegacyClose=table=="suib"?V(d,"settle") switch{"O"=>"결산","X"=>"미결산",_=>null}:null,
                     External=Unique(table,primary,d),Guest=V(d,"irum"),Name=string.IsNullOrWhiteSpace(title)?category:title,
                     Day=dayValue,End=string.CompareOrdinal(endValue,dayValue)>=0?endValue:null,Amount=price??0,LegacyDue=due,Place=V(d,"hcode"),Method=method,
                     Note=Join(V(d,"bigo","memo"),V(d,"gido"),amount==""?"":"이전 금액 "+amount,misu==""?"":"미납 "+misu,

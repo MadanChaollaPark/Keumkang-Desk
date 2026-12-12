@@ -1,6 +1,6 @@
 'use strict';
 const needsReview=r=>Boolean(r?.originId&&r.kind==='request'&&(!find(r.originId)||find(r.originId)?.sourceHash!==r.originHash));
-const canCarry=r=>!!r&&r.kind==='history'&&r.category==='이전 행사'&&r.legacyDue>0&&r.legacyDue<=r.amount&&!carried.has(r.id);
+const canCarry=r=>!!r&&r.kind==='history'&&r.category==='이전 행사'&&!r.reviewNote&&r.legacyDue>0&&r.legacyDue<=r.amount&&!carried.has(r.id);
 function carrySummary(){
  const pending=rows('history').filter(canCarry),review=rows('request').filter(needsReview);
  return pending.length||review.length?`<div class="panel sourceLine">

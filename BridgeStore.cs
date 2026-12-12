@@ -16,7 +16,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
-        issues=Problems.Take(75).ToArray(),
+        issues=Problems.Take(75).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
         example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
     };
 }
@@ -91,6 +91,12 @@ internal sealed partial class Store
                 if(old.Kind!=r.Kind)throw new DeskError("금강 원본 번호가 기존 자료와 충돌합니다.",409);
                 // A locally edited record is deliberately left alone until the source also changes.
                 if(old.SourceHash==r.SourceHash){same++;continue;}
+                if(old.Kind=="member"&&old.Name!=r.Name&&takeSource?.Contains(key)!=true){
+                    excluded.Add(r.Id);
+                    problems.Add(new(key,r.Kind,"원본 번호는 같지만 이름이 달라졌습니다. 같은 분인지 확인하세요.",
+                        SummaryOf(old),SummaryOf(r),true,old.Code));
+                    continue;
+                }
                 var local=HashContent(old);
                 if(local!=r.SourceHash&&old.SourceHash!=local&&takeSource?.Contains(key)!=true){
                     problems.Add(new(key,r.Kind,old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다.",
