@@ -1,4 +1,5 @@
 'use strict';
+// Number sums are for bounded commands only (maximum 500 rows). Use exactSum for display across a book.
 const sum=(items,f=x=>x.amount)=>items.reduce((s,x)=>s+Number(f(x)||0),0);
 const dateValue=x=>x.day||'';
 const rowButton=(r,label,cl='cellname')=>`<button type="button" class="${cl}" data-fn="detail" data-arg="${r.id}">${esc(label||r.name)}</button>`;
@@ -27,7 +28,7 @@ function homeView(){
  return `<section class="hero"><div class="scene"></div><div class="heroText"><div class="dateline">${koreanDate(t)}<i></i>${esc(S.lunar)}</div>
  <h1>오늘의 종무</h1><div class="actions"><button type="button" class="btn primary" data-go="counter">${ico('screen')}간편 창구</button>${btn('기도 · 행사 접수','new','plus','','request')}${btn('신도 등록','new','addUser','','member')}<button type="button" class="btn bridgeEntry" data-go="bridge">${ico('bridge')}전환 모드</button></div></div></section>
  ${setupBanner()}
- ${stats([['오늘 접수',today.length,'건','checklist','green','todayRequests'],['오늘 수입',sum(income),'원','wallet','blue','todayLedger'],['미납 접수',due.length,'건','clock','sand','outstanding'],['등록 신도',memberCount,'명','people','lilac','members']])}
+ ${stats([['오늘 접수',today.length,'건','checklist','green','todayRequests'],['오늘 수입',exactSum(income),'원','wallet','blue','todayLedger'],['미납 접수',due.length,'건','clock','sand','outstanding'],['등록 신도',memberCount,'명','people','lilac','members']])}
  <div class="dash"><section class="panel"><div class="panelHead"><h2>오늘 접수 내역<span class="number">${today.length}</span></h2>${goLink('전체 보기','request')}</div>${recentTable(today.slice(0,6))}</section>
  <section class="panel today"><div class="panelHead"><h2>오늘 일정</h2>${tool('일정 추가','new','plus','plan')}</div>${agenda(t,5)}<div class="footlink">${goLink('달력 보기','plan')}</div></section></div>
  <section class="quick"><h2>자주 쓰는 업무</h2>${qs}</section>
@@ -103,10 +104,10 @@ function totals(){
  if(!['ledger','request'].includes(S.page))return '';
  const all=filtered(true);
  if(S.page==='ledger'){
-  const income=sum(all.filter(x=>x.flow==='in')),expense=sum(all.filter(x=>x.flow==='out'));
+  const income=exactSum(all.filter(x=>x.flow==='in')),expense=exactSum(all.filter(x=>x.flow==='out'));
   return stats([['기간 수입',income,'원','up','green'],['기간 지출',expense,'원','down','sand'],['수지 차액',income-expense,'원','wallet','blue']],'three')
  }
- return stats([['동참금 합계',sum(all),'원','coins','blue'],['입금액 합계',sum(all,paid),'원','up','green'],['현재 미납 합계',sum(all,currentDue),'원','clock','sand']],'three')
+ return stats([['동참금 합계',exactSum(all),'원','coins','blue'],['입금액 합계',exactSum(all,paid),'원','up','green'],['현재 미납 합계',exactSum(all,currentDue),'원','clock','sand']],'three')
 }
 function listBody(){if($('#results')){$('#totals').innerHTML=totals();$('#results').innerHTML=listContents()}}
 function listContents(){

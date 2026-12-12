@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
-const fmt=n=>Number(n||0).toLocaleString('ko-KR'),won=n=>fmt(n)+'원';
+const fmt=n=>(typeof n==='bigint'?n:Number(n||0)).toLocaleString('ko-KR'),won=n=>fmt(n)+'원';
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const localDate=d=>new Date(d+'T12:00:00'),offset=(d,n)=>{let x=localDate(d);x.setDate(x.getDate()+n);return iso(x)};
 const koreanDate=day=>localDate(day).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});

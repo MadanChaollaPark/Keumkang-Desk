@@ -85,7 +85,7 @@ actions.previousRoster=id=>{
  const eligible=()=>pageItems().filter(x=>!x.hold).map(x=>x.r);
  const toggle=(r,on)=>{if(on)selected.set(r.id,r);else selected.delete(r.id)};
  const redrawTotals=()=>{
-  const picks=[...selected.values()],all=eligible(),total=sum(picks),due=sum(picks,r=>r.legacyDue);
+  const picks=[...selected.values()],all=eligible(),total=exactSum(picks),due=exactSum(picks,r=>r.legacyDue);
   const box=$('#rosterAll'),n=all.filter(r=>selected.has(r.id)).length;
   box.indeterminate=n>0&&n<all.length;box.checked=all.length>0&&n===all.length;box.disabled=!all.length;
   $('#rosterTotals').textContent=`선택 ${fmt(picks.length)}건　·　동참금 ${won(total)}　·　이전 수납 ${won(total-due)}　·　미납 ${won(due)}`;

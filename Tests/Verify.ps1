@@ -70,7 +70,10 @@ try {
         Register-DeskTest heavy-book @('--commit-both')
         Register-DeskTest scale @('17000')
         Register-DeskTest sync-pages @('20000','19')
-        if ($Browser) { Register-DeskTest search-load @('50000') }
+        if ($Browser) {
+            Register-DeskTest search-load @('50000')
+            Register-DeskTest exact-ledger
+        }
     }
     if ($OfficeSeats) {
         Register-DeskTest kit-office @("$OfficeSeats")

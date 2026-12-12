@@ -159,7 +159,7 @@ actions.printList=()=>{
  if(lines.length>1000)throw Error('기간이나 검색 조건으로 인쇄 범위를 1,000건 이하로 줄여 주세요.');
  const hide=['메모','비고','이전번호','우편번호','축원 내용','집전화','접수번호','영가명','성별','음양','처리자'];
  const project=list=>list.filter((_,i)=>!hide.includes(cols[i])||S.page==='spirit'&&cols[i]==='영가명');
- const totals=S.page==='ledger'?`<p>수입 ${won(sum(filtered().filter(r=>r.flow==='in')))} · 지출 ${won(sum(filtered().filter(r=>r.flow==='out')))}</p>`:'';
+ const totals=S.page==='ledger'?`<p>수입 ${won(exactSum(filtered().filter(r=>r.flow==='in')))} · 지출 ${won(exactSum(filtered().filter(r=>r.flow==='out')))}</p>`:'';
  paper(listDefs[S.page][0],`<p>${esc([S.when,S.start,S.end].filter(Boolean).join(' ~ '))} · 총 ${lines.length}건</p>${totals}${gridPrint(project(cols),lines.map(project))}`,'listprint')
 };
 actions.print=id=>{

@@ -288,7 +288,7 @@ function details(id){
     else if(r.category==='이전 축원')commands.push(btn('축원 접수','priorPrayer','plus','',id))
    }
    if(r.kind==='event'){
-    named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,currentDue)));if(entries.some(scheduled))named('향후 납부 예정',won(sum(entries.filter(scheduled),balance)));
+    named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(exactSum(entries,paid)));named('미납 합계',won(exactSum(entries,currentDue)));if(entries.some(scheduled))named('향후 납부 예정',won(exactSum(entries.filter(scheduled),balance)));
     if(r.originId){
      const m=find(r.originId);named('금강 행사번호',m?.legacyEventNo);
      if(S.status.admin)commands.push(btn('금강 명단 이어받기','previousRoster','bridge','soft',id));
