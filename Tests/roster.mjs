@@ -32,9 +32,11 @@ await deskTest(async({api,state,save,command})=>{
  assert.equal(item.openingPaid,20000);assert.equal(posted.find(x=>x.originId===second.id).openingPaid,30000);
  assert.equal(posted.find(x=>x.originId===single.id).place,'5');
  const pay={kind:'ledger',name:item.name,requestId:item.id,day:'2026-12-08',flow:'in',link:item.link,amount:4500};
- await save(pay);await save({...pay,amount:5501},{},409);
+ const observed={requestRev:item.rev,expectedDue:item.amount-item.openingPaid};
+ await save(pay,observed);const remaining={...observed,expectedDue:observed.expectedDue-4500};
+ await save({...pay,amount:5501},remaining,409);
  const again=await stage(true,1000);assert.equal(again.held,1);assert.match(again.issues[0].reason,/배정/);assert.equal(again.updated,1);
- await api('bridge/apply',{ticket:again.ticket});await save({...pay,amount:1000},{},409);
+ await api('bridge/apply',{ticket:again.ticket});await save({...pay,amount:1000},remaining,409);
  const status=await state();assert.equal(status.rows.filter(r=>r.kind==='ledger').reduce((n,r)=>n+r.amount,0),4500);
  backup=await api('backup',{password},200,true);
  console.log('PASS previous event carries paid and partial amounts once, preserves intentions, blocks unconfirmed and conflicting slots and pauses payments after source changes');

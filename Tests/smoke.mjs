@@ -58,8 +58,9 @@ try{
  const trial=await A.save({kind:'request',link:m.id,name:'기도',amount:100,day},{paid:50,day});
  assert.equal((await api('state')).rows.filter(x=>x.kind==='ledger').length,1);
  const pay={kind:'ledger',name:'잔금',flow:'in',amount:50,day,requestId:trial.id},key=nonce();
- await A.save(pay,{nonce:key});assert((await A.save(pay,{nonce:key})).repeated);
- await A.save(pay,{},409);
+ const observed={nonce:key,expectedDue:50,requestRev:(await api('state')).rows.find(x=>x.id===trial.id).rev};
+ await A.save(pay,observed);assert((await A.save(pay,observed)).repeated);
+ await A.save(pay,{...observed,nonce:nonce()},409);
  await A.save({kind:'ledger',name:'negative',flow:'out',amount:-10,day},{},400);
  await A.save((await api('state')).rows.find(x=>x.kind==='ledger'),{op:'void',reason:'정정'});
  console.log('PASS authentication, origin, family links, stale edits, atomic partial payment, replay, overpayment and void');

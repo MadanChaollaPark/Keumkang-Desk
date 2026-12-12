@@ -48,9 +48,13 @@
 
 공식 기부금영수증 발급, 세무 신고, 외부 문자·우편 발송, 금강 전용 보고서와 동일한 출력은 지원하지 않습니다. 내부 수납 확인서는 세무 증빙용이 아닙니다. 금강의 모든 표와 개별 사찰의 업무 양식을 그대로 재현하지 않습니다.
 
+**모든 창구를 함께 업데이트하세요.** 여러 창구가 같은 미납을 열었을 때 일반 입금 화면도 접수 변경과 미납 잔액을 저장 직전에 확인합니다. 다른 창구에서 먼저 입금하면 원장에서 실제 수납을 확인한 후 다시 여세요. 수납이 남아 있는 접수의 신청자를 바꾸려면 주 PC에서 원장부터 확인하세요. 기존 수납이 없는 경우에만 변경할 수 있습니다.
+
 **2.1 백업 호환성**　해주 2.1에서 새로 저장한 백업에는 중복 처리를 막는 저장 확인 번호와 간편 창구 수납 근거도 들어갑니다. 해주 2.0 및 이전 버전의 백업은 2.1에서 복원할 수 있습니다. 과거 파일에 없던 확인 번호는 복구할 수 없으므로 원장과 영수증을 대조하세요. 새 백업을 복원할 때는 2.1 이상을 사용합니다. 전환 전에 원본과 이전 백업을 따로 보관하세요.
 
 ## Running the office
+
+Upgrade the primary and every connected counter together. A 2.1 primary declines linked payments submitted without the original request revision and displayed balance. If the balance changes, first compare what the other desk received. Reopen the transaction only for a genuinely separate payment.
 
 Version 2.1 includes completed operation identifiers and counter evidence in newly created encrypted backups. Opening an existing 2.0 working book in 2.1 preserves the evidence it contains. Archives produced by 2.0 or earlier omit those identifiers. Compare receipts and the ledger manually when a payment is uncertain. Use 2.1 or later to restore a new archive. Keep a pre-upgrade backup separately. The local pending marker, invitations, workstation identity and database credentials stay outside the portable book.
 

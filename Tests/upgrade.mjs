@@ -14,7 +14,7 @@ await deskTest(async({save,api,state})=>{
 await deskTest(async({api,state,save})=>{
  const s=await state();assert.equal(s.instance,initial.instance);assert.equal(s.version,3);
  const request=s.rows.find(x=>x.kind==='request');
- await save({kind:'ledger',name:'입금',day:'2026-12-14',amount:19000,flow:'in',requestId:request.id});
+ await save({kind:'ledger',name:'입금',day:'2026-12-14',amount:19000,flow:'in',requestId:request.id},{requestRev:request.rev,expectedDue:19000});
  const snaps=await api('copies');assert.equal(snaps.length,1);assert.match(snaps[0].name,/-upgrade-/);
  const data=await api('backup',{password},200,true);assert.equal(Buffer.from(data).subarray(0,8).toString(),'HAEJUK02');
  await deskTest(async d=>{

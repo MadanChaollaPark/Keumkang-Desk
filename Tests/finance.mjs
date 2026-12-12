@@ -34,7 +34,7 @@ await deskTest(async({api,state,save,command})=>{
  await save(old,{op:'void',reason:'마감 후 취소'},409);
  await save(incoming,{},409);
  await save(req,{paid:1,day},409);
- await save({...incoming,requestId:receipt.id},{},409);
+ await save({...incoming,requestId:receipt.id},{requestRev:(await state()).rows.find(x=>x.id===receipt.id).rev,expectedDue:300},409);
  await command('enroll',{mode:'each',id:ev.id,rev:ev.rev,picks:[{id:member.id,rev:member.rev}],day,amount:200,paid:170,paymentDay:day},409);
  await save(first,{op:'void',reason:'변경 시도'},403);
  assert.deepEqual(prior,await state());

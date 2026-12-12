@@ -163,8 +163,15 @@ internal sealed partial class Store : IDisposable
                 if(!input.AllowDuplicate&&DuplicateKey(r) is string proposed&&(old==null||DuplicateKey(old)!=proposed)&&
                     rows.Values.Any(x=>!x.Deleted&&x.Id!=r.Id&&DuplicateKey(x)==proposed))
                     throw new DeskError("같은 이름과 휴대전화로 등록된 신도가 있습니다. 기존 신도를 확인하세요.",409);
-                if(r.Kind=="ledger" && r.RequestId!=null && Find(r.RequestId)?.State=="done" && Paid(r.RequestId)>=Find(r.RequestId)!.Amount)
-                    throw new DeskError("이미 완납된 접수입니다.",409);
+                if(old is {Kind:"request"}&&(old.Link!=r.Link||old.Guest!=r.Guest)&&(old.OriginId!=null||Paid(old.Id)>0))
+                    throw new DeskError("기존 수납과 신청자를 분리할 수 없습니다. 신청자를 정정하려면 주 PC에서 원장과 수납을 먼저 대조하세요.",409);
+                if(r.Kind=="ledger"&&r.RequestId!=null){
+                    if(input.RequestRev==null||input.ExpectedDue==null)
+                        throw new DeskError("입금 전 확인한 미납액이 없습니다. 모든 창구의 해주 버전을 맞추고 입금 창을 다시 열어 주세요.",409);
+                    var request=Current(r.RequestId,input.RequestRev.Value,"request");
+                    if(input.ExpectedDue.Value!=request.Amount-Paid(request.Id))
+                        throw new DeskError("다른 창구의 입금이나 정정으로 미납액이 달라졌습니다. 내역을 다시 열고 실제 받은 금액을 대조하세요.",409);
+                }
                 CheckReferences(r);
                 list.Add(r);
                 if(input.Paid!=0){

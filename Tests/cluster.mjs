@@ -64,7 +64,8 @@ try{
  for(const client of clients){assert(!(await client.state()).rows.some(r=>r.kind==='memo'))}
  const last=await host.save({kind:'request',name:'중복 결제 검사',link:members[0],day,amount:1200});
  const settle=()=>({kind:'ledger',flow:'in',name:'마지막 입금',requestId:last.id,day,amount:1200});
- const attempts=await Promise.allSettled(all().map(d=>d.save(settle())));
+ const observed={requestRev:(await host.state()).rows.find(r=>r.id===last.id).rev,expectedDue:1200};
+ const attempts=await Promise.allSettled(all().map(d=>d.save(settle(),observed)));
  assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);
  assert(attempts.filter(x=>x.status==='rejected').every(x=>x.reason.message.includes('409')));paid=1200;
  const check=async()=>{

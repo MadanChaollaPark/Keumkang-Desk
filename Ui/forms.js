@@ -53,7 +53,7 @@ actions.choose=(id,b)=>{
  input.value=r.name+' · '+r.code;box.querySelector('input[type=hidden]').value=r.id;
  hideSuggestions(input);input.focus({preventScroll:true});
  if(r.kind==='member' && $('#field-guest'))$('#field-guest').value='';
- if(r.kind==='spirit' && !$('#record [name=link]').value && find(r.link)){
+ if(r.kind==='spirit' && $('#record [name=link]') && !$('#record [name=link]').value && find(r.link)){
   const member=find(r.link);$('#record [name=link]').value=r.link;$('#pick-link').value=member.name+' · '+member.code
  }
  S.dirty=true
@@ -103,8 +103,11 @@ function edit(kind,v={}){
    field('기록일','day',r.day||S.today,'date',{required:true})+field('다음 연락일 (선택)','end',r.end,'date',{wide:true})+
    field('상담 내용','note',r.note,'area',{required:true,limit:4000,wide:true,lines:5});
  }
+ const openPayment=kind==='ledger'&&r.requestId?find(r.requestId):null;
+ const observed=openPayment?{requestRev:openPayment.rev,expectedDue:balance(openPayment)}:{};
+ const lockApplicant=req&&!isNew&&(r.originId||paid(r)>0);
  if(req||kind==='event'){
-  if(req)html+=personLink()+
+  if(req)html+=(lockApplicant?`<div class="note wide" id="paidApplicant">신청자　<b>${esc(person(r))}</b><br>수납 또는 이전 장부와 연결되어 신청자를 변경할 수 없습니다.</div>`:personLink())+
    `<label class="field wide"><span>등록된 행사 선택</span><select name="eventId" id="eventInput">${opts([['','별도 접수 · 직접 입력'],...rows('event').map(e=>[e.id,e.name+' · '+e.day])],r.eventId)}</select></label>`;
   html+=field(req?'접수 내용':'행사명','name',r.name,'text',{required:true,placeholder:'예: 백일기도'})+
    select('구분','category',r.category||'기도',kinds)+
@@ -117,7 +120,7 @@ function edit(kind,v={}){
   html+=noteField(r);submit=req&&isNew?'접수 저장':'저장'
  }
  if(kind==='ledger'){
-  const base=find(r.requestId);
+  const base=openPayment;
   if(base){
    html=`<div class="note wide">${esc(person(base))} · ${esc(base.name)}<br>남은 금액 <b>${won(balance(base))}</b></div>`;submit='입금 저장'
   }else html=select('입출금','flow',r.flow||'in',[['in','수입'],['out','지출']])+select('계정과목','category',r.category||'',accountOptions(r.flow))+
@@ -164,7 +167,7 @@ function edit(kind,v={}){
       if(!allowDuplicate)return;
     }
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
-    const result=await api('save',{op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today});
+    const result=await api('save',{op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today,...observed});
     closeLayer(true);await sync(true);draw();toast('저장했습니다. '+result.code);
     if(kind==='member'&&isNew&&S.page==='counter')actions.counterChoose(result.id);
     else if(kind!=='office')details(result.id)

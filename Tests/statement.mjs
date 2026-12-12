@@ -25,7 +25,8 @@ await launch(async(page,errors,root,url)=>{
  assert.equal(child.link,head.id);
  const previous=s.rows.find(x=>x.category==='이전 행사'&&x.link===head.id);
  const carried=await api('work',{op:'carry',nonce:nonce(),id:previous.id,rev:previous.rev,amount:10000,due:4000});
- await save({kind:'ledger',name:'나머지',flow:'in',requestId:carried.id,day:'2026-12-11',amount:1000});
+ const requestRev=(await api('state')).rows.find(r=>r.id===carried.id).rev;
+ await save({kind:'ledger',name:'나머지',flow:'in',requestId:carried.id,day:'2026-12-11',amount:1000},{requestRev,expectedDue:4000});
  await save({kind:'request',name:'가족 기도',link:child.id,day:'2026-12-12',amount:30000},{paid:20000,day:'2026-12-12'});
  await save({kind:'ledger',flow:'in',name:'개인 시주',link:head.id,day:'2026-12-10',amount:12000,note:'TEST-PRIVATE-NOTE'});
  await page.reload();await page.locator('.hero').waitFor();
@@ -52,7 +53,7 @@ await launch(async(page,errors,root,url)=>{
   await page.emulateMedia({media:'print'});await page.pdf({path:'artifacts/print-statement.pdf',format:'A4',printBackground:true,preferCSSPageSize:true});await page.emulateMedia({media:'screen'})
  }
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
- await save({kind:'ledger',name:'후속 입금',flow:'in',requestId:carried.id,day:'2026-12-12',amount:3000});
+ await save({kind:'ledger',name:'후속 입금',flow:'in',requestId:carried.id,day:'2026-12-12',amount:3000},{requestRev,expectedDue:3000});
  await click('#statementExport');await page.locator('#layer .alert:not([hidden])').waitFor();
  assert.equal(await value('due'),'10,000원');assert.equal(await value('local'),'36,000원');
  console.log('PASS individual and household statements, distinct books, dated filters, no carried double count, printed report and changed payment protection');
