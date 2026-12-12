@@ -32,14 +32,15 @@ async function loopbackPort(){
  const port=s.address().port;
  await new Promise(resolve=>s.close(resolve));return port;
 }
-export async function withMaria(fn,{tls=false}={}){
+export async function withMaria(fn,{tls=false,disableTls=false}={}){
  assert(process.env.MARIADB_BIN,'MARIADB_BIN must point at the MariaDB bin directory');
  const base=path.resolve(process.env.MARIADB_BIN),run=temp('maria-'),data=path.join(run,'data');
  const bin=name=>path.join(base,name+'.exe');
  const password=newPassword(),readPass=newPassword(),port=await loopbackPort();
  const init=spawnSync(bin('mariadb-install-db'),['--datadir='+data,'--password='+password,'--port='+port,'--silent'],{windowsHide:true,encoding:'utf8',timeout:60000});
  if(init.status!==0)throw Error('Temporary database initialization failed ('+init.status+')');
- const tlsArgs=[];
+ assert(!(disableTls&&tls));
+ const tlsArgs=disableTls?['--skip-ssl']:[];
  let pin;
  if(tls){
   const cert=spawnSync('pwsh',['-NoLogo','-NoProfile','-NonInteractive','-File',path.resolve('Tests/tls-fixture.ps1')],{cwd:run,windowsHide:true,encoding:'utf8',timeout:30000});

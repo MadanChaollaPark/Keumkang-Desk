@@ -80,6 +80,28 @@ internal static class MySqlSource
             throw new DeskError("금강 서버와 연결하지 못했습니다. 서버 상태와 인증서를 확인하세요. SQL 백업을 열어도 됩니다. 해주 장부는 유지됩니다.",503);
         }
     }
+    static DeskError TransportFailure(Exception ex,bool pinned,System.Net.Security.SslPolicyErrors? rejected)
+    {
+        if(rejected!=null){
+            if(pinned)return new DeskError("금강 서버의 인증서 지문이 일치하지 않습니다. 연결을 중단했습니다. 관리자에게 별도 경로로 지문을 확인하거나 SQL 백업을 여세요.",503);
+            bool name=rejected.Value.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch);
+            bool trust=rejected.Value.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors);
+            string cause=(name,trust) switch{
+                (true,true)=>"인증서의 서버 이름과 발급 경로를 모두 확인할 수 없습니다.",
+                (true,_)=>"서버 주소와 인증서의 이름이 일치하지 않습니다.",
+                (_,true)=>"인증서 발급 경로나 유효 기간을 확인할 수 없습니다.",
+                _=>"서버 인증서를 확인할 수 없습니다."
+            };
+            return new DeskError("금강 서버가 TLS에 응답했지만 "+cause+" 관리자에게 올바른 주소와 인증서를 요청하거나 SQL 백업을 여세요.",503);
+        }
+        for(Exception? err=ex;err!=null;err=err.InnerException){
+            if(err.Message.Contains("Server does not support SSL",StringComparison.OrdinalIgnoreCase))
+                return new DeskError("금강 서버가 암호화 연결(TLS)을 제공하지 않습니다. 관리자에게 TLS 지원 주소를 요청하거나 금강에서 만든 SQL 백업을 여세요. 외부 서버에 평문으로 연결하지 않습니다.",503);
+            if(err.Message.Contains("specified TLS versions",StringComparison.OrdinalIgnoreCase))
+                return new DeskError("금강 서버와 이 PC의 TLS 버전이 맞지 않습니다. 관리자에게 최신 TLS 지원을 요청하거나 SQL 백업을 여세요.",503);
+        }
+        return new DeskError("금강 서버의 보안 연결 또는 인증서를 확인할 수 없습니다. 보안 확인을 생략하지 말고 금강 SQL 백업을 사용하세요.",503);
+    }
     static bool TransportIssue(Exception ex)
     {
         for(Exception? e=ex;e!=null;e=e.InnerException){
@@ -103,10 +125,17 @@ internal static class MySqlSource
         // or a clean OS chain AND host name. Do not delegate an exception for
         // self-signed certificates to the server's authentication protocol.
         bool verified=false;
-        if(!input.LocalPlain)db.RemoteCertificateValidationCallback=(_,cert,_,errors)=>
+        System.Net.Security.SslPolicyErrors? rejected=null;
+        if(!input.LocalPlain)db.RemoteCertificateValidationCallback=(_,cert,_,errors)=>{
             verified=cert!=null&&(pinned?Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),input.Pin!):
                 errors==System.Net.Security.SslPolicyErrors.None);
-        await db.OpenAsync(ct);
+            if(!verified)rejected=errors;
+            return verified;
+        };
+        try{await db.OpenAsync(ct);}
+        catch(Exception e) when(!input.LocalPlain&&(rejected!=null||TransportIssue(e))){
+            throw TransportFailure(e,pinned,rejected);
+        }
         if(!input.LocalPlain&&!verified)throw new System.Security.Authentication.AuthenticationException("Certificate not verified.");
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);

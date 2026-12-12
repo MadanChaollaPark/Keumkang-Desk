@@ -15,6 +15,9 @@ await withMaria(async({client,query,seed})=>{
    const first=await save({kind:'member',name:'해주 자체 등록'});
    const original=await state();
    const id=(await api('source-id',{})).code;
+   const encrypted=await api('bridge/check',{installed:true});
+   assert.equal(encrypted.ready,false);assert.match(encrypted.message,/TLS.*제공하지/);
+   for(const x of [client.password,client.server,client.database,client.user,'연습구름','연습동'])assert(!JSON.stringify(encrypted).includes(x));
    const ready=await api('bridge/check',installed);
    assert(ready.ready&&ready.consistent);assert(ready.tables.includes('sindo2'));assert(!ready.tables.includes('outside_scope'));
    const info=JSON.stringify(ready);
@@ -96,7 +99,7 @@ await withMaria(async({client,query,seed})=>{
    assert.equal(query("SELECT bigo FROM sindo2 WHERE rcode='01';"),'금강 수정 메모');
  },{folder});
  await deskTest(async({api})=>{await api('bridge/preview',installed,403)},{demo:true});
-});
+},{disableTls:true});
 await deskTest(async({api,state,save})=>{
  assert.equal((await api('bridge/check',installed)).ready,false);
  await api('bridge/refresh',{},503);assert.deepEqual((await state()).rows,retained.rows);

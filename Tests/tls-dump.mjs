@@ -15,7 +15,8 @@ await withMaria(async({query,client,seed,pin,dump})=>{
  await deskTest(async({api,state})=>{
   const bad={...client,pin:'F'.repeat(64)};
   const untrusted=await api('bridge/check',client);
-  assert.equal(untrusted.ready,false);
+  assert.equal(untrusted.ready,false);assert.match(untrusted.message,/인증서.*발급 경로/);
+  assert.match((await api('bridge/check',bad)).message,/지문이 일치하지/);
   await api('bridge/preview',client,503);
   const reject=await api('bridge/preview',bad,503);
   assert(!JSON.stringify(reject).includes(client.password));
