@@ -62,11 +62,18 @@ actions.slots=id=>{
  filter()
 };
 actions.refreshSlots=async id=>{await sync(true);draw();actions.slots(id)};
+function enrollmentKey(r){
+ if(r.spiritId)return 's'+r.spiritId;
+ if(r.participants?.length>1)return 'f'+[...r.participants].sort().join(',');
+ return r.link?'m'+r.link:'g'+(r.guest||'')
+}
 actions.enroll=id=>{
  const e=find(id);if(!e)return;
  const key=nonce(),checked=new Map();let matches=[],mode='each',page=0;
  const limit=40;
  const previous=eventOptions(id),groups=allGroups();
+ const enrolled=rows('request').filter(r=>r.eventId===id);
+ let reviewed=[];
  formLayer('일괄 접수 · '+e.name,`<div class="formgrid">
  ${select('접수 방법','mode','each',[['each','신도별 한 건씩'],['family','한 가족이 함께 한 건'],['spirits','영가별 한 건씩'],['renew','이전 행사에서 갱신']])}
  ${field('접수일','day',S.today,'date',{required:true})}</div>
@@ -84,10 +91,12 @@ actions.enroll=id=>{
  ${select('결제 수단','method','현금',paymentWays)}${field('입금일','paymentDay',S.today,'date',{required:true})}
  ${field('공통 축원 내용','intention','','area',{wide:true,limit:1200,lines:2,placeholder:'갱신할 때 이 칸을 비우면 이전 축원 내용을 유지합니다.'})}</div>
  <p id="enrollTotal" class="note" aria-live="polite"></p>
+ <div id="enrollReview" aria-live="polite" hidden></div>
  <label class="agree"><input type="checkbox" name="checked" required>선택한 대상과 금액을 확인했습니다. 이전 입금액은 옮기지 않습니다.</label>`,
  '일괄 접수하기',async d=>{
   if(!checked.size||checked.size>200)throw Error('한 번에 1 ~ 200명까지 선택해 주세요.');
-  await workDone({op:'enroll',nonce:key,id,rev:e.rev,mode,day:d.get('day'),paymentDay:d.get('paymentDay'),amount:Number(d.get('amount')),paid:Number(d.get('paid')),method:d.get('method'),link:d.get('link')||null,intention:d.get('intention'),picks:[...checked.values()].map(r=>({id:r.id,rev:r.rev}))},'접수와 입금을 함께 저장했습니다.',false);
+  if(reviewed.length&&!d.has('additional'))throw Error('기존 내역과 별도 접수인지 확인하세요.');
+  await workDone({op:'enroll',nonce:key,id,rev:e.rev,mode,enrollReview:reviewed.length?reviewed:undefined,day:d.get('day'),paymentDay:d.get('paymentDay'),amount:Number(d.get('amount')),paid:Number(d.get('paid')),method:d.get('method'),link:d.get('link')||null,intention:d.get('intention'),picks:[...checked.values()].map(r=>({id:r.id,rev:r.rev}))},'접수와 입금을 함께 저장했습니다.',false);
   details(e.id)
  },'largeModal');
  const label=r=>r.kind==='request'?person(r):r.name;
@@ -95,6 +104,16 @@ actions.enroll=id=>{
  const score=()=>{
   const n=mode==='family'?Number(checked.size>0):checked.size;
   $('#enrollTotal').textContent='선택 '+checked.size+'건　접수 '+n+'건　동참금 합계 '+won(n*Number($('#field-amount').value))+'　입금 합계 '+won(n*Number($('#field-paid').value))+(e.numberFrom?'　· 번호 자동 배정':'');
+  const day=$('#field-day').value,amount=Number($('#field-amount').value);
+  const keys=new Set(mode==='family'?(n?[enrollmentKey({participants:[...checked.keys()],link:$('#field-link')?.value})]:[]):
+   [...checked.values()].map(r=>mode==='each'?'m'+r.id:mode==='spirits'?'s'+r.id:enrollmentKey(r)));
+  const existing=keys.size?enrolled.filter(r=>r.day===day&&r.amount===amount&&keys.has(enrollmentKey(r))):[];
+  reviewed=existing.map(r=>r.rev);
+  const panel=$('#enrollReview');panel.hidden=!existing.length;
+  panel.innerHTML=existing.length?`<div class="note warn"><strong>같은 행사·날짜·금액의 기존 접수 ${fmt(existing.length)}건</strong>
+   <p>새로 접수하지 않을 분은 위에서 선택을 해제하세요.</p>
+   <ul>${existing.map(r=>`<li>${esc(person(r))} · ${esc(r.code)}${r.place?' · '+esc(r.place)+'번':''}${r.spiritId?' · '+esc(find(r.spiritId)?.name):''}</li>`).join('')}</ul></div>
+   <label class="agree"><input name="additional" type="checkbox" required>위 내역과 별개로 추가 접수하고 입금할 건입니다.</label>`:'';
   $('#utility [name=checked]').checked=false
  };
  function review(){
@@ -136,6 +155,7 @@ actions.enroll=id=>{
  $('#enrollClear').onclick=()=>{checked.clear();drawPage()};
  $('#enrollChips').onclick=ev=>{const b=ev.target.closest('[data-remove]');if(b){checked.delete(b.dataset.remove);drawPage()}};
  $('#enrollNext').onclick=()=>{page++;drawPage()};$('#enrollBack').onclick=()=>{page--;drawPage()};
- $('#field-paid').oninput=score;$('#field-amount').oninput=score;
+ $('#field-paid').oninput=score;$('#field-amount').oninput=score;$('#field-day').oninput=score;
+ $('#representative').onchange=score;$('#field-method').onchange=score;$('#field-paymentDay').oninput=score;
  filter()
 };

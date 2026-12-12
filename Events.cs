@@ -25,6 +25,7 @@ internal sealed record Pick(string Id,long Rev,long? Balance=null);
 internal sealed partial class Work
 {
     public Pick[]? Picks {get;set;}
+    public long[]? EnrollReview {get;set;}
     public long Paid {get;set;}
     public string? Method {get;set;}
     public string? Category {get;set;}
@@ -78,10 +79,28 @@ internal sealed partial class Store
             Day=day,Category=r.Category??"동참금",Flow="in",Method=method??"현금"};
         payment.Normalize();return payment;
     }
+    // Use the same identities as the roster dialog. A family remains the
+    // same family even if a different member was chosen as representative.
+    // Search once for the whole batch while holding the store write lock.
+    static string EnrollmentKey(Row r)
+    {
+        if(r.SpiritId!=null)return "s"+r.SpiritId;
+        if(r.Participants is {Length:>1})return "f"+string.Join(",",r.Participants.Order(StringComparer.Ordinal));
+        return r.Link!=null?"m"+r.Link:"g"+r.Guest;
+    }
+    void CheckEnrollment(Work cmd,List<Row> list)
+    {
+        var keys=list.Where(r=>r.Kind=="request").Select(EnrollmentKey).ToHashSet(StringComparer.Ordinal);
+        var existing=rows.Values.Where(r=>r.Kind=="request"&&!r.Deleted&&r.EventId==cmd.Id&&
+            r.Day==cmd.Day&&r.Amount==cmd.Amount&&keys.Contains(EnrollmentKey(r))).Select(r=>r.Rev).Order();
+        if(!existing.SequenceEqual((cmd.EnrollReview??[]).Order()))
+            throw new DeskError("선택한 분의 같은 행사·날짜·금액 접수가 바뀌었습니다. 이번 일괄 접수는 저장하지 않았습니다. 접수 목록을 확인하고 다시 열어 주세요.",409);
+    }
     (List<Row>,string) Enroll(Work cmd)
     {
         var ev=Current(cmd.Id,cmd.Rev,"event");
-        if(cmd.Picks==null||cmd.Picks.Length is <1 or >200||cmd.Picks.Select(x=>x.Id).Distinct().Count()!=cmd.Picks.Length)
+        if(cmd.Picks==null||cmd.Picks.Length is <1 or >200||cmd.Picks.Any(x=>x==null||!Util.IsId(x.Id))||
+           cmd.Picks.Select(x=>x.Id).Distinct().Count()!=cmd.Picks.Length)
             throw new DeskError("중복 없이 1명부터 200명까지 선택하세요.");
         if(!Util.Date(cmd.Day)||cmd.Amount is not long amount||amount<0||amount>999999999999||cmd.Paid<0||
             cmd.Paid>amount||cmd.Paid>0&&!Util.Date(cmd.PaymentDay))
@@ -106,6 +125,7 @@ internal sealed partial class Store
             var representative=selected.FirstOrDefault(x=>x.Id==cmd.Link)??throw new DeskError("접수 대표자를 포함하세요.");
             if(selected.Any(x=>(x.Link??x.Id)!=(representative.Link??representative.Id)))throw new DeskError("한 가구에 속한 가족만 함께 접수할 수 있습니다.");
             Add(representative.Id,null,null,selected.Select(x=>x.Id).ToArray());
+            CheckEnrollment(cmd,list);
             return (list,"가족 함께 접수");
         }
         foreach(var r in selected){
@@ -116,6 +136,7 @@ internal sealed partial class Store
                 Add(r.Link,r.Guest,r.SpiritId,r.Participants,r);
             }
         }
+        CheckEnrollment(cmd,list);
         return (list,cmd.Mode=="renew"?"행사 갱신 접수":"행사 일괄 접수");
     }
 }
