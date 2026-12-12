@@ -30,6 +30,9 @@ internal sealed partial class Sharing
     string? issue;
     string? fingerprint;
     readonly HashSet<string> incompatible=new();
+    // This is a last-seen hint. The primary never receives the local marker,
+    // its amount or its confirmation number as part of a status update.
+    readonly Dictionary<string,bool> pendingAtDesk=new();
     readonly Dictionary<string,Invite> invites=new();
     readonly string localId;
     string Ready=>Path.Combine(folder,"network.ready");
@@ -72,7 +75,7 @@ internal sealed partial class Sharing
     public object Info(){
         lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
             viewOnly=config.Client?.ViewOnly??false,counterOnly=config.Client?.CounterOnly??false,bookCheck=config.Client?.BookCheck,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
-            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.CounterOnly,x.BookCheck,versionMismatch=incompatible.Contains(x.Id),release=seen.ContainsKey(x.Id)?ReleaseInfo.Version:null,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
+            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.CounterOnly,x.BookCheck,versionMismatch=incompatible.Contains(x.Id),pendingSave=pendingAtDesk.TryGetValue(x.Id,out var pending)?(bool?)pending:null,release=seen.ContainsKey(x.Id)?ReleaseInfo.Version:null,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
     }
     X509Certificate2 Certificate(string address){
         var file=Path.Combine(folder,"identity.dat");
@@ -217,7 +220,7 @@ internal sealed partial class Sharing
             return new(invite.Name,token,invite.ViewOnly,invite.CounterOnly);
         }
     }
-    public Peer? Authorize(string auth,bool compatible=true){
+    public Peer? Authorize(string auth,bool compatible=true,string? pending=null){
         if(!auth.StartsWith("Bearer ",StringComparison.Ordinal)||auth.Length!=71)return null;
         var h=Util.Dig(auth[7..]);
         lock(gate){
@@ -225,6 +228,7 @@ internal sealed partial class Sharing
             if(peer!=null){
                 if(!compatible){incompatible.Add(peer.Id);seen.Remove(peer.Id);return null;}
                 incompatible.Remove(peer.Id);seen[peer.Id]=Util.Stamp();
+                if(pending is "yes" or "no")pendingAtDesk[peer.Id]=pending=="yes";
             }
             return peer;
         }
@@ -239,12 +243,13 @@ internal sealed partial class Sharing
         http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token);
         return http;
     }
-    public async Task<IResult> Forward(HttpContext ctx){
+    public async Task<IResult> Forward(HttpContext ctx,bool pending){
         var r=ctx.Request;
         if(!((r.Path=="/api/state"&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
         HttpClient proxy;
         lock(gate)proxy=client??throw new DeskError("연결이 중단되었습니다.",409);
         using var request=new HttpRequestMessage(new HttpMethod(r.Method),ReleaseInfo.Route+r.Path.Value+r.QueryString.Value);
+        request.Headers.Add("X-Haeju-Pending",pending?"yes":"no");
         if(r.Method=="POST"){
             if(!r.HasJsonContentType() || r.ContentLength is null or >256000)throw new DeskError("요청을 확인해 주세요.");
             var buffer=new MemoryStream();await r.Body.CopyToAsync(buffer,ctx.RequestAborted);

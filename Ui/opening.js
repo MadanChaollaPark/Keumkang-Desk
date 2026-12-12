@@ -7,7 +7,7 @@ function bookNumber(){
 const openingSeats=new Map();
 function officeSummary(c,status,seats){
  const net=status.network,peers=net.peers||[],active=peers.filter(x=>x.recent).length;
- const warnings=peers.filter(p=>p.versionMismatch).length;
+ const warnings=peers.filter(p=>p.versionMismatch).length,pending=peers.filter(p=>p.pendingSave).length;
  const different=peers.filter(p=>p.bookCheck==='different').length,unknown=peers.filter(p=>p.bookCheck!=='different'&&p.bookCheck!=='match').length;
  const date=s=>(s||'').slice(0,10),b=c.source,backup=c.portable;
  const items=[];
@@ -21,6 +21,7 @@ function officeSummary(c,status,seats){
  const mixed=warnings||different;
  const exact=seats===1?!net.hosting&&!peers.length:net.hosting&&active===seats-1&&peers.length===seats-1;
  check('창구 연결',!!exact&&!warnings,`주 PC ${net.hosting?'공유 중':'공유 안 함'} · 최근 90초 ${active}대 연결 · ${peers.length}대 등록 · 창구 목표 ${seats-1}대.${warnings?' 버전 확인 '+warnings+'대.':''}`,'network');
+ check('창구 저장 대조',!pending, pending?`마지막 연결 때 저장 확인 중 ${pending}대. 해당 창구에서 대조하고 새로 고침하세요.`:'최근 전송된 상태에 미확인 건이 없습니다. 꺼진 창구는 직접 확인하세요.','network');
  check('금강 장부 구분',!mixed&&!unknown&&exact,peers.length?`다른 코드 ${different}대 · 미확인 ${unknown}대. 각 창구와 같은 해주 장부 번호인지 대조하세요.`:seats===1?'한 대만 사용할 장부입니다.':'먼저 여러 PC 대조로 같은 금강 장부인지 확인하세요.','bridge');
  const conflicts=b?b.held+b.absent+b.skipped+b.reviewed:0;
  const origin=b?.mode==='db'?b.at:b?.dumpedAt;

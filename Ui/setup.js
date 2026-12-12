@@ -18,6 +18,7 @@ function deskProgress(net){
  <p>처음 등록할 때 금강 장부 코드　${codeBadge(net.bookCheck)}　${net.bookCheck==='different'?'다른 장부일 수 있습니다. 접수 전에 꼭 확인하세요.':'가구와 금액도 대조하세요.'}</p></div>
  ${btn('연결 확인','testDesk','refresh')}</section>`;
  if(!net.hosting)return `<p class="setupClient hint">${goLink('처음 설정과 창구 점검','setup')}</p>`;
+ const pending=net.peers.filter(p=>p.pendingSave).map(p=>p.name);
  const peers=net.peers,online=peers.filter(p=>p.recent).length,changed=peers.filter(p=>p.bookCheck==='different').length;
  return `<section class="panel setupClient deskProgress"><div class="seatCounts">
   <div><span>주 PC 포함</span><strong>${peers.length+1}<small> 대 등록</small></strong></div>
@@ -25,6 +26,7 @@ function deskProgress(net){
   <div><span>금강 코드 다름</span><strong>${changed}<small> 대</small></strong></div>
   <div><span>코드 미확인</span><strong>${peers.filter(p=>!['different','match'].includes(p.bookCheck)).length}<small> 대</small></strong></div></div>
  <div class="slotStatus"><small class="grow">등록 시점의 설정 비교입니다. 최근 연결 시간은 화면을 열어 둔 상태에 따라 달라집니다.</small>${btn('창구 점검표','printDesks','print','mini')}</div>
+ ${pending.length?`<p class="note warn" id="deskPending">마지막 연결 때 저장 확인 중　${esc(pending.join(', '))}. 해당 창구에서 마지막 저장 확인을 마친 뒤 새로 고침하세요.</p>`:''}
  ${changed?'<p class="note warn">코드가 다른 창구는 주 PC와 같은 장부를 사용해야 하는지 다시 확인하세요.</p>':''}</section>`
 }
 actions.testDesk=async()=>{

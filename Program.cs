@@ -286,7 +286,7 @@ internal sealed class DeskServer
             }
             if(p=="/api/calendar" && HttpMethods.IsGet(r.Method))return Json(DateTools.Month(r.Query["month"].ToString()));
             if(p=="/api/calendar" && HttpMethods.IsPost(r.Method))return Json(DateTools.ConvertDay(await Body<CalendarInput>(ctx,1000)));
-            if(net.IsClient)return await net.Forward(ctx);
+            if(net.IsClient)return await net.Forward(ctx,store.LastCounter()?.Pending==true);
             if(p.StartsWith("/api/bridge/",StringComparison.Ordinal)){
                 if(demo)throw new DeskError("연습 장부에서는 실제 DB에 연결하지 않습니다.",403);
                 // A Windows picker can stay open while staff continue working. Never
@@ -431,7 +431,7 @@ internal sealed class DeskServer
         ctx.Request.Path=route;
         if(ctx.Request.Path=="/api/enroll" && HttpMethods.IsPost(ctx.Request.Method))
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
-        var who=net.Authorize(ctx.Request.Headers.Authorization.ToString());
+        var who=net.Authorize(ctx.Request.Headers.Authorization.ToString(),pending:ctx.Request.Headers["X-Haeju-Pending"].ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
         if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly));
         if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
