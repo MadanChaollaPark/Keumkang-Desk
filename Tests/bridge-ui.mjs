@@ -20,10 +20,10 @@ await launch(async(page,errors,root,url)=>{
  assert.equal(await page.locator('.sourceCode').textContent(),code);
  populate(root,'other');await click('[data-fn=compareSource]');await page.waitForFunction(old=>document.querySelector('.sourceCode').textContent!==old,code);
  await page.screenshot({path:'artifacts/bridge.png',fullPage:true});
- await click('#page [data-fn=import]');await page.locator('input[type=file]').setInputFiles({name:'fixture.sql',mimeType:'text/plain',buffer:Buffer.from(data)});
- await submit();await page.locator('#layer input[type=checkbox]').waitFor();
+ await click('#page [data-fn=bridgeFile]');await page.locator('input[type=file]').setInputFiles({name:'fixture.sql',mimeType:'text/plain',buffer:Buffer.from(data)});
+ await submit();await page.locator('#layer input[name=verified]').waitFor();
  assert.equal((await state()).rows.length,0);
- await page.locator('#layer input[type=checkbox]').check();await submit();
+ await page.locator('#layer input[name=verified]').check();await submit();
  await page.locator('#layer .modal').waitFor({state:'hidden'});
  assert.equal((await state()).rows.length,4);
  await click('.legacyCounts [data-arg=member]');assert.equal(await page.locator('#results tbody tr').count(),2);

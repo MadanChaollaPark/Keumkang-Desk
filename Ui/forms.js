@@ -27,6 +27,8 @@ function showLayer(title,body,footer='',cl='',formId=''){
 function closeLayer(force=false){
  if(!$('#layer').childElementCount)return true;
  if(!force&&S.dirty&&!confirm('저장하지 않은 입력 내용이 있습니다. 닫을까요?'))return false;
+ const last=$('#layer [data-bridge-ticket]')?.dataset.bridgeTicket;
+ if(last)api('bridge/cancel',{ticket:last}).catch(()=>{});
  $('#layer').replaceChildren();document.body.classList.remove('overlay');$('#shell').inert=false;S.dirty=false;editor=null;
  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});return true
 }

@@ -1,0 +1,113 @@
+'use strict';
+const sourceNames={sindo1:'가구',sindo2:'신도',youngga:'영가',hmaster:'행사명',haengsa:'행사 접수',suib:'이전 회계',sunab:'수납',jeonggi_hs:'정기납부',keumcld:'일정',chuck_memo:'축원'};
+async function refreshBridge(){
+ S.status=await api('status');await sync(true);draw()
+}
+async function readBridge(route,payload,form){
+ const button=form?.querySelector('[type=submit]');
+ const initial=button?.innerHTML;
+ if(button)button.textContent='금강 자료를 읽는 중…';
+ try{
+  const p=await api('bridge/'+route,payload);
+  if(form&&!form.isConnected){await api('bridge/cancel',{ticket:p.ticket});return}
+  reviewBridge(p,route==='refresh')
+ }finally{if(button?.isConnected)button.innerHTML=initial}
+}
+actions.bridgeConnect=()=>{
+ const present=S.status.installed;
+ const choices=[...(present?[['installed','이 PC의 금강 설정 사용']]:[]),['manual','직접 입력 · 읽기 전용 계정']];
+ const scope=select('읽을 자료','scope',S.bridge?.scope||'all',[['all','지원하는 모든 표'],['people','신도 · 가족 · 영가만']]);
+ const manual=field('서버 주소','server','','text',{required:true,limit:253,attr:'autocomplete="off"'})+
+  field('포트','port','3306','number',{required:true,attr:'min="1" max="65535" step="1"'})+
+  field('장부 이름','database','','text',{required:true,wide:true,limit:64})+
+  field('읽기 전용 계정','user','','text',{required:true,attr:'autocomplete="off"'})+
+  field('비밀번호','password','','password',{required:true,limit:1024,attr:'autocomplete="new-password"'});
+ formLayer('금강 DB 연결',`<p class="note">금강에서 읽기만 합니다. 새 접수와 입금은 해주에 저장됩니다. 미리 보기에서 장부와 건수를 대조한 뒤 반영하세요.</p>
+  <div class="formgrid">${select('연결 방법','source',present?'installed':'manual',choices)}${scope}</div>
+  <p class="hint" id="fromInstalled">이 PC의 금강장사 설정으로 원래 서버에 연결합니다. 계정 정보는 이 화면과 공유 PC에 표시되지 않습니다.</p>
+  <fieldset class="formgrid manualSource" id="manualSource">${manual}</fieldset>
+  <details class="advanced"><summary>서버 인증서 · 이 PC의 복사본</summary>
+   <p class="hint">기본값은 서버 인증서와 이름을 확인하는 TLS입니다. 담당자가 별도로 확인해 준 인증서 지문이 있을 때만 입력하세요.</p>
+   ${field('서버 인증서 SHA-256 지문','pin','','text',{limit:110,placeholder:'기본 인증서를 사용할 때는 비워 두세요.'})}
+   <label class="agree"><input type="checkbox" name="localPlain">이 PC에서만 실행되는 복사본입니다. 127.0.0.1 또는 ::1에만 암호화 예외를 허용합니다.</label>
+  </details>
+  <p class="hint">서버가 닫혔거나 인증서로 확인할 수 없다면 SQL 백업 열기로 진행하세요.</p>`,'연결하고 미리 보기',async(data,form)=>{
+   const installed=data.get('source')==='installed';
+   const input={installed,scope:data.get('scope'),localPlain:data.has('localPlain'),pin:data.get('pin')};
+   if(!installed)Object.assign(input,{server:data.get('server'),port:Number(data.get('port')),user:data.get('user'),password:data.get('password'),database:data.get('database')});
+   await readBridge('preview',input,form)
+  },'');
+ const mode=$('#field-source');
+ const toggle=()=>{const local=mode.value==='installed';$('#manualSource').disabled=local;$('#manualSource').hidden=local;$('#fromInstalled').hidden=!local};
+ mode.onchange=toggle;toggle()
+};
+actions.bridgeFile=()=>{
+ formLayer('금강 SQL 백업 열기',`<p class="note">금강에서 만든 SQL 백업의 복사본을 선택하세요. 원본 파일은 실행하거나 변경하지 않습니다. 새 백업을 같은 방법으로 갱신할 수 있습니다.</p>
+ ${filePick('금강 SQL 백업 · 100MB 이하','.sql')}
+ ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부의 백업입니다. 이 PC의 장부 코드를 연결합니다.</label>':''}
+ ${S.bridge?' <label class="agree"><input type="checkbox" required>이전에 연결한 장부와 같은 곳에서 받은 백업입니다.</label>':''}
+ <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>`,'미리 보기',(data,form)=>readBridge('file',data,form))
+};
+actions.bridgeRefresh=async()=>{
+ showLayer('금강 DB 갱신',`<p class="note" id="checking">저장된 설정으로 최신 자료를 읽고 있습니다. 현재 해주 장부는 그대로입니다.</p>`);
+ const progress=$('#checking');
+ try{await readBridge('refresh',{},progress)}
+ catch(e){if(progress.isConnected){progress.textContent='불러오지 못했습니다. 현재 해주 장부로 계속 일할 수 있습니다.';problem(e)}}
+};
+actions.bridgeForget=async()=>{
+ if(!confirm('저장한 금강 연결 정보를 이 PC에서 지울까요? 자동 갱신은 멈추고 이미 불러온 장부와 새 접수는 남습니다.'))return;
+ await api('bridge/forget',{});await refreshBridge();toast('연결 설정을 지웠습니다. 장부는 그대로입니다.')
+};
+actions.bridgePause=async()=>{
+ await api('bridge/pause',{});await refreshBridge();toast('자동 갱신을 중지했습니다.')
+};
+function reviewBridge(p,refresh){
+ const conflict=p.issues.map(v=>`<article class="conflict">
+  <b>${esc(labels[v.kind])}　${esc(v.code)} · ${esc(v.reason)}</b>
+  <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
+  ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox">이 항목은 금강 쪽 내용을 반영합니다.</label>`:''}
+ </article>`).join('');
+ const refreshChoice=S.status.bridgeOptions||{};
+ let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)} 기준</p>
+ <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
+ <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
+ ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
+ ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
+ ${conflict?`<h3>양쪽 자료 대조</h3><p>선택하지 않은 보류 항목은 해주 기록을 유지합니다. 선택하면 금강의 내용으로 변경됩니다.</p><div class="conflictList">${conflict}</div>`:''}
+ ${p.held>p.issues.length?'<p class="note warn">앞의 75건만 표시합니다. 그 외 항목은 그대로 유지합니다.</p>':''}
+ ${p.skipped?`<p class="note warn">보류 항목과 연결된 ${fmt(p.skipped)}건도 보류합니다.</p>`:''}
+ ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
+ <tbody>${p.example.map(r=>`<tr>${cell(r.op)}${cell(labels[r.kind])}${cell(r.name)}${cell(r.day)}</tr>`).join('')}</tbody></table></div>`:''}
+ ${p.warnings.map(x=>`<p class="hint">${esc(x)}</p>`).join('')}
+ ${p.live?`<div class="refreshOptions">
+  <label class="agree"><input name="remember" type="checkbox" ${refresh?'checked':''}>이 Windows 계정에 연결 설정 저장 · 다음에는 ‘지금 갱신’으로 열기</label>
+  ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
+  <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
+ <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
+ formLayer('금강 자료 대조',html,'해주에 반영',async(d,form)=>{
+   const params={ticket:p.ticket,remember:d.has('remember'),accept:d.getAll('accept'),minutes:Number(d.get('minutes')||0)};
+   const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
+   let response;
+   try{response=await api('bridge/apply',params)}finally{button.textContent='해주에 반영'}
+   if(form.isConnected){form.querySelector('[data-bridge-ticket]')?.removeAttribute('data-bridge-ticket');closeLayer(true)}
+   await refreshBridge();
+   toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. 금강 원본은 그대로입니다.',!!response.warning)
+ },'broad');
+ const remember=$('#utility input[name=remember]'),minutes=$('#field-minutes');
+ if(remember&&minutes){const toggle=()=>{minutes.disabled=!remember.checked;if(!remember.checked)minutes.value='0'};remember.onchange=toggle;toggle()}
+}
+actions.copies=async()=>{
+ const all=await api('copies');
+ if(!all.length)return showLayer('복구 사본',empty('저장된 사본이 없습니다.','book','기존 자료가 있을 때 금강 변경을 반영하기 전에 사본을 만듭니다.'));
+ const choices=all.map(x=>{
+  const f=x.name,tag=({auto:'자동 갱신 전',day:'하루 백업',bridge:'금강 전환 전',manual:'직접 저장',import:'가져오기 전'})[f.split('-')[2]];
+  return [f,`${f.slice(0,4)}-${f.slice(4,6)}-${f.slice(6,8)} ${f.slice(9,11)}:${f.slice(11,13)}:${f.slice(13,15)} · ${tag} · ${fmt(Math.ceil(x.bytes/1024))} KB`]
+ });
+ formLayer('복구 사본',`<p class="note">사본을 새 비밀번호로 암호화해 내려받습니다. 현재 장부는 그대로입니다. 비어 있는 해주 장부에서만 복원할 수 있습니다.</p>
+ ${select('저장 시각 · 최근 100건','copy',choices[0][0],choices)}
+ ${passwordField('새 비밀번호 · 8자 이상','password')}${passwordField('비밀번호 확인','again')}`,'백업 내려받기',async d=>{
+  if(d.get('password')!==d.get('again'))throw Error('비밀번호가 일치하지 않습니다.');
+  const blob=await api('copies',{name:d.get('copy'),password:d.get('password')},true);
+  download(blob,filename('복구사본')+'.kdb');closeLayer(true);toast('복구 사본을 백업 파일로 저장했습니다.')
+ })
+};

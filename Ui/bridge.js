@@ -21,13 +21,23 @@ function legacyCounts(){
   return `<button type="button" data-fn="legacyList" data-arg="${kind}">${ico(icon,22)}<span>${label}<b>${fmt(n)}<small>${unit}</small></b></span>${ico('right',16)}</button>`
  }).join('')}</div>`
 }
+function bridgeState(){
+ const b=S.bridge,o=S.status.bridgeOptions||{},different=sourceCode&&b&&!b.code.startsWith('FILE')&&b.code!==sourceCode;
+ const caption=o.checking?'자동 확인 중':o.issue?'갱신 확인 필요':o.minutes?'자동 갱신 · '+o.minutes+'분':b?.mode==='db'?'직접 갱신':'백업 파일';
+ return (b?`<section class="panel bridgeStatus">
+ <div><div class="bridgeLabel">${badge(caption,o.issue?'sand':'green')}<b>${b.mode==='db'?'금강 DB':'금강 SQL'} · ${esc(b.code)}</b></div>
+ <p>마지막 읽기　<strong>${esc(b.at)}</strong>　·　${b.scope==='people'?'신도·가족·영가':'지원하는 모든 표'}${o.next?'　·　다음 확인 '+esc(o.next):''}</p>
+ <p>추가 ${fmt(b.added)}건　갱신 ${fmt(b.updated)}건　유지 ${fmt(b.same)}건　보류 ${fmt(b.held+b.skipped)}건　원본에서 찾지 못함 ${fmt(b.absent)}건</p></div>
+ ${S.status.admin?`<div class="actions">${o.saved?btn('지금 갱신','bridgeRefresh','refresh','primary'):''}${o.minutes?btn('자동 갱신 중지','bridgePause'):''}${o.saved?btn('연결 정보 지우기','bridgeForget','','subtle'):''}</div>`:''}
+ </section>`:'')+(o.issue?`<p class="note warn">${esc(o.issue)} 마지막으로 불러온 자료는 계속 사용할 수 있습니다.</p>`:'')+(different?'<p class="note warn">이 PC의 금강 코드와 해주에서 불러온 장부의 코드가 다릅니다. 담당자와 확인해 주세요.</p>':'')
+}
 function bridgeView(){
  const admin=S.status.admin;
  return pageHeading('전환 모드','금강장사 자료와 해주 장부를 한 화면에서 확인합니다.',admin?btn('해주 백업','backup','download'):'')+
- sourcePanel()+
+ bridgeState()+sourcePanel()+
  `<section class="bridgeFlow panel">
   <div><span class="eyebrow">금강장사</span><h2>기존 자료 불러오기</h2><p>신도와 가족, 영가, 이전 행사와 회계 자료를 확인합니다. 금강 원본은 그대로 유지됩니다.</p>
-   <div class="actions">${admin?btn('백업 파일 열기','import','upload','primary'):goLink('주 PC 연결 확인','network')}</div></div>
+   <div class="actions">${admin?(S.status.demo?btn('연습 파일 열기','import','upload'):btn('금강 DB 연결','bridgeConnect','db','primary')+btn('SQL 백업 열기','bridgeFile','upload')):goLink('주 PC 연결 확인','network')}</div></div>
   <span class="flowArrow">${ico('right',26)}</span>
   <div><span class="eyebrow">해주 종무실</span><h2>오늘부터 여기서 접수</h2><p>F2로 금강 신도를 찾아 새 접수와 입금을 기록하세요. 새 내역은 해주에만 저장됩니다.</p>
   <div class="actions">${btn('금강 신도 보기','legacyList','people','','member')}${btn('새 접수','new','plus','soft','request')}</div></div>

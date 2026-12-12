@@ -12,20 +12,64 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
 {
     sealed record Pending(string Ticket,DateTime Expires,BridgeBatch Preview,SourceInput? Input);
     Pending? pending;
+    volatile int minutes;
+    volatile string? issue;
+    volatile string? next;
+    volatile bool checking;
+    DateTime due;
+    static bool Interval(int n)=>n is 0 or 5 or 15 or 30 or 60;
+    void Schedule(int n){
+        minutes=Interval(n)?n:0;
+        due=DateTime.UtcNow.AddMinutes(minutes);
+        next=minutes==0?null:due.AddHours(9).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
+    }
+    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking};
+    public async Task Run(SemaphoreSlim manage,Func<bool> primary,CancellationToken ct)
+    {
+        if(File.Exists(SavedPath)&&store.SourceInfo?.Mode=="db"){
+            try{Schedule(Load().Minutes);}
+            catch(DeskError ex){issue=ex.Message;}
+        }
+        using var timer=new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try{
+            while(await timer.WaitForNextTickAsync(ct)){
+                if(!await manage.WaitAsync(0,ct))continue;
+                try{
+                    Expire();
+                    if(pending!=null||minutes==0||DateTime.UtcNow<due||!primary())continue;
+                    checking=true;
+                    var input=Load();
+                    if(input.Minutes!=minutes||store.SourceInfo?.Mode!="db"||store.SourceInfo.Site!=input.ExpectedSite)
+                        throw new DeskError("저장한 설정과 장부가 다릅니다. 전환 모드에서 연결을 확인하세요.",409);
+                    var source=await MySqlSource.Read(input.Resolve(locator),ct);
+                    ct.ThrowIfCancellationRequested();
+                    var preview=store.Prepare(source);
+                    store.Apply(preview,[],true);
+                    issue=null;Schedule(minutes);
+                }catch(DeskError ex){
+                    issue=ex.Message;
+                    Schedule(ex.Status is 503 or 504?minutes:0);
+                }catch(OperationCanceledException) when(ct.IsCancellationRequested){break;}
+                catch{issue="자동 갱신을 중지했습니다. 전환 모드에서 직접 확인하세요.";Schedule(0);}
+                finally{checking=false;manage.Release();}
+            }
+        }catch(OperationCanceledException) when(ct.IsCancellationRequested){}
+        finally{pending=null;}
+    }
     string SavedPath=>Path.Combine(store.Folder,"source.dpapi");
     static readonly byte[] Entropy="Haeju.MySqlSource.v1"u8.ToArray();
     public object Status(){
         Expire();
-        return new {saved=File.Exists(SavedPath),info=store.SourceInfo};
+        return new {saved=File.Exists(SavedPath),info=store.SourceInfo,options=Options()};
     }
     void Expire(){
         if(pending!=null&&pending.Expires<DateTime.UtcNow)pending=null;
     }
-    void Save(SourceInput input,string site)
+    void Save(SourceInput input,string site,int interval)
     {
         // For an installed source store only the choice and expected site, never a copy of db.ini.
         if(input.Installed)input=new SourceInput{Installed=true,Scope=input.Scope,LocalPlain=input.LocalPlain,Pin=input.Pin};
-        input.ExpectedSite=site;
+        input.ExpectedSite=site;input.Minutes=interval;
         var plain=JsonSerializer.SerializeToUtf8Bytes(input,Util.Json);
         try{
             var encrypted=ProtectedData.Protect(plain,Entropy,DataProtectionScope.CurrentUser);
@@ -90,18 +134,30 @@ internal sealed class BridgeManager(Store store,SourceLocator locator)
                 if(pending==null||action.Ticket==null||!Util.Eq(action.Ticket,pending.Ticket))
                     throw new DeskError("미리 보기가 만료되었습니다. 새로 읽은 뒤 다시 확인하세요.",409);
                 var item=pending;
+                if(!Interval(action.Minutes)||action.Minutes!=0&&(!action.Remember||item.Input==null||!item.Preview.Source.Consistent))
+                    throw new DeskError("일정한 간격으로 읽으려면 연결을 저장하고 읽기 조건을 확인하세요.");
                 var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal));
                 pending=null;
                 string? warning=null;
-                if(item.Input!=null){
-                    try{
-                        if(action.Remember)Save(item.Input,item.Preview.Source.Site);
-                        else if(File.Exists(SavedPath))File.Delete(SavedPath);
-                    }catch{warning="자료는 반영했습니다. 연결 설정을 저장하지 못했습니다. 다시 확인하세요.";}
-                }
+                issue=null;Schedule(0);
+                try{
+                    if(item.Input!=null&&action.Remember){
+                        Save(item.Input,item.Preview.Source.Site,action.Minutes);
+                        Schedule(action.Minutes);
+                    }else if(File.Exists(SavedPath)){
+                        if(item.Input!=null)File.Delete(SavedPath);
+                        else Save(Load(),item.Preview.Source.Site,0);
+                    }
+                }catch{issue=warning="자료는 반영했습니다. 연결 설정을 저장하지 못했습니다. 다시 확인하세요.";}
                 return new {result,warning};
             }
+            case "/api/bridge/pause":{
+                Schedule(0);
+                if(File.Exists(SavedPath)&&store.SourceInfo is { } info)Save(Load(),info.Site,0);
+                return new{ok=true};
+            }
             case "/api/bridge/forget":
+                Schedule(0);issue=null;
                 if(File.Exists(SavedPath))File.Delete(SavedPath);
                 pending=null;return new{ok=true};
             case "/api/bridge/cancel":{

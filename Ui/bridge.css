@@ -32,3 +32,21 @@
  .flowArrow{transform:rotate(90deg);align-self:flex-start;width:28px;height:28px}
 }
 @media(max-width:500px){.hero .actions .bridgeEntry{font-size:13px}.brand b small{font-size:.63em}}
+
+.bridgeStatus{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;padding:20px 25px;border-left:4px solid var(--primary)}
+.bridgeLabel{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.bridgeStatus p{font-size:14px;line-height:1.7;color:#536861;word-break:keep-all}
+.manualSource{margin:18px 0 0;padding:0;border:none;min-width:0}
+#fromInstalled,.advanced,.refreshOptions,.compareTable,.conflictList{margin:16px 0}
+.advanced,.refreshOptions{padding:15px;background:var(--hint);border:1px solid var(--line);border-radius:var(--r)}
+.advanced summary{cursor:pointer;font-weight:650;color:var(--primary);font-size:14px}
+.advanced .hint,.advanced .agree,.refreshOptions .hint,.refreshOptions .field{margin:10px 0}
+.refreshOptions .agree{margin:0}
+.compareCounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-bottom:14px}
+.compareCounts>div{border-radius:12px;border:1px solid var(--line);padding:12px 15px;color:var(--muted);font-size:13px}
+.compareCounts strong{display:block;color:var(--ink);font-size:24px;line-height:1.35;word-break:break-word}
+.compareCounts>div:first-child strong{color:var(--primary)}
+.conflict{font-size:14px;padding:16px;border-left:3px solid #ae741c;background:#fff9ed;line-height:1.7;overflow-wrap:anywhere}
+.conflict+.conflict{margin-top:12px}
+.conflict .agree{margin-top:9px}
+@media(max-width:700px){.bridgeStatus{padding:16px}.compareCounts{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.compareCounts>div{padding:8px}}

@@ -46,6 +46,7 @@ function dataView(){
  ${card('upload','신도 자료 가져오기','금강장사 SQL 백업 또는 신도 엑셀·CSV 파일의 내용을 미리 확인합니다. 원본 파일은 변경하지 않습니다.',btn('파일 선택','import','upload','primary')+btn('CSV 양식','template','download'))}
  ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',btn('백업 저장','backup','download','primary'))}
  ${card('refresh','장부 복원','해주 또는 금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
+ ${card('book','복구 사본','금강 자료를 반영하기 전 해주의 기존 장부를 이 PC에 암호화해 보관합니다. 백업 파일로 변환해 빈 장부에서 확인할 수 있습니다.',btn('사본 보기','copies','book'))}
  ${card('clock','변경 이력','최근 등록, 수정 및 취소 내역과 작업한 PC를 확인합니다. 취소한 거래는 잔액에서 제외됩니다.',btn('이력 보기','audit','clock'))}
  </div><p class="hint">${S.status.demo?'현재 연습 장부입니다. 실제 자료를 가져오지 마세요.':'저장 위치 · 이 PC의 사용자 폴더 안에 있는 KeumkangDesk 장부입니다. Windows 알림 영역의 연꽃 아이콘에서 자료 폴더를 열 수 있습니다.'}</p>`
 }

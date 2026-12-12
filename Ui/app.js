@@ -32,7 +32,7 @@ async function api(path,data,blob=false){
  const headers={Authorization:'Bearer '+token,'X-Desk-Instance':S.instance};let body=data;
  if(data && !(data instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(data)}
  let res;
- try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(path.startsWith('import')?180000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
+ try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(/^(bridge|import|restore|backup|copies)/.test(path)?210000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
  if(!res.ok){let err;try{err=await res.json()}catch{}throw Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.')}
  return blob?res.blob():res.json()
 }
@@ -75,11 +75,11 @@ function sync(force=false){
   let response;
   try{response=await api('state?since='+S.version+'&instance='+encodeURIComponent(S.instance))}
   catch(e){S.connected=false;statusMark('연결 끊김');throw e}
-  let changed=force||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  let changed=force||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
-  S.instance=response.instance;S.version=response.version;S.today=response.today;S.lunar=response.lunar;
+  S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.today=response.today;S.lunar=response.lunar;
   if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today}
   statusMark(S.status.network.client?'주 PC 연결됨':S.status.network.hosting?'공유 중':'이 PC에 저장');
   return changed
@@ -197,6 +197,12 @@ window.addEventListener('DOMContentLoaded',async()=>{
  setInterval(async()=>{
    if(document.hidden||S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea'))return;
    S.loading=true;
-   try{if(await sync())draw()}catch{}finally{S.loading=false}
+   try{
+    let different=false;
+    if(S.status.admin&&S.page==='bridge'){
+     const prev=JSON.stringify(S.status.bridgeOptions);S.status=await api('status');different=prev!==JSON.stringify(S.status.bridgeOptions);
+    }
+    if(await sync()||different)draw()
+   }catch{}finally{S.loading=false}
  },12000)
 });

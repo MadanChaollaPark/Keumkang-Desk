@@ -99,7 +99,8 @@ internal sealed class DeskServer
     }
     public bool IsSharing=>net.IsHosting;
     public Task StartSharing()=>!demo?net.AutoStart(Remote):Task.CompletedTask;
-    public Task Close()=>net.Close();
+    Task refreshing=Task.CompletedTask;
+    public async Task Close(){await refreshing;await net.Close();}
     public static WebApplication Create(Action<KestrelServerOptions> listen)
     {
         var builder=WebApplication.CreateSlimBuilder(new WebApplicationOptions{ContentRootPath=AppContext.BaseDirectory,Args=[]});
@@ -143,6 +144,9 @@ internal sealed class DeskServer
         var source=new SourceLocator(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
+        if(!demo)app.Lifetime.ApplicationStarted.Register(()=>{
+            refreshing=transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping);
+        });
         app.Run(ctx=>Response(ctx,async ()=>{
             var r=ctx.Request;string p=r.Path.Value??"";
             if(r.Host.Host!="127.0.0.1" || r.Host.Port!=ctx.Connection.LocalPort || (r.Headers.Origin.Count>0 && r.Headers.Origin.ToString()!="http://"+r.Host))
@@ -152,7 +156,7 @@ internal sealed class DeskServer
             if(!Util.Eq("Bearer "+token,r.Headers.Authorization.ToString()))throw new DeskError("이 창의 연결이 만료됐습니다. 종무실 아이콘을 다시 열어 주세요.",401);
             string pref=Path.Combine(store.Folder,"layout.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
-            if(p=="/api/status")return Json(new {demo,installed=!demo && source.Installed,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
