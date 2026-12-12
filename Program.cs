@@ -191,6 +191,8 @@ internal sealed class DeskServer
         var picker=new BackupPicker(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source,picker);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
+        var shift=new SharingShift(quiet);
+        app.Lifetime.ApplicationStopping.Register(shift.Dispose);
         if(!demo)app.Lifetime.ApplicationStarted.Register(()=>{
             refreshing=transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping);
         });
@@ -217,7 +219,15 @@ internal sealed class DeskServer
                 if(!net.IsClient&&book!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
                 return Json(store.CounterWatch(book,request));
             }
-            if(p=="/api/status")return Json(new {demo,counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/shift"&&HttpMethods.IsPost(r.Method)){
+                var cmd=await Body<ShiftCommand>(ctx,256);
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(demo||!net.IsHosting)throw new DeskError("공유 중인 주 PC에서만 설정합니다.",403);
+                    return Json(shift.Change(cmd.Hours));
+                }finally{manage.Release();}
+            }
+            if(p=="/api/status")return Json(new {demo,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
@@ -252,6 +262,7 @@ internal sealed class DeskServer
                     string? comparison=cmd.Op switch{
                         "connect"=>source.LocalCode(),"batch" or "invite"=>ShareCode(),_=>null
                     };
+                    if(cmd.Op=="stop")shift.Change(0);
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
                     return Json(await net.Manage(cmd,Remote,comparison));
                 }

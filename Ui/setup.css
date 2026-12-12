@@ -31,3 +31,6 @@
 .offlineDesk .actions{flex-wrap:wrap}
 .offlineDesk>.note.warn{margin:5px 0}
 .offlineDesk>div:last-child{color:var(--muted);font-size:14px}
+.shiftPanel{padding:15px 0;margin:6px 0;border-block:1px solid var(--line)}
+.shiftPanel h3{font-size:16px;word-break:keep-all}
+.shiftPanel .hint{margin:4px 0;word-break:keep-all}

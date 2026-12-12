@@ -100,3 +100,24 @@ actions.moveHost=()=>{
   closeLayer(true);S.status=await api('status');await sync(true);draw();toast('같은 주 PC에 다시 연결했습니다.')
  })
 };
+function shiftPanel(){
+ const s=S.status.shift||{};
+ return `<section class="launchLine shiftPanel"><span class="chip green">${ico('screen',22)}</span>
+ <div class="grow"><h3>${s.hours?'자동 절전 방지 중　·　'+esc(s.until)+'까지':'근무 중 주 PC가 자동 절전되지 않도록 설정할 수 있습니다'}</h3>
+ <p class="hint">${s.hours?'공유나 해주를 종료하면 이 기능도 종료됩니다.':'주 PC가 잠자기 상태가 되면 다른 창구의 작업이 중단됩니다.'} 화면 잠금은 그대로 유지됩니다.</p></div>
+ ${s.hours?btn('절전 방지 해제','stopShift','x'):btn('자동 절전 방지','chooseShift','screen','soft')}</section>`
+}
+async function changeShift(hours){
+ const result=await api('shift',{hours});
+ S.status.shift=result;closeLayer(true);draw();
+ toast(result.hours?'주 PC에 '+result.hours+'시간 동안 자동 절전 방지를 요청했습니다.':'자동 절전 방지를 해제했습니다.')
+}
+actions.chooseShift=()=>{
+ if(!S.status.network.hosting)return;
+ formLayer('주 PC 자동 절전 방지',`<p class="note">근무 중에만 사용하세요. 전원을 연결하고 노트북 덮개는 열어 두세요.</p>
+ ${select('오늘 사용할 시간','shiftHours','8',['2','4','8','12'].map(v=>[v,v+'시간']))}
+ <p class="hint">주 PC의 Windows에 자동 절전 방지를 요청합니다. 화면 잠금, 전원 설정과 화면 로그아웃 시간은 바뀌지 않습니다. 직접 절전하거나 덮개를 닫거나 전원이 꺼지면 다른 창구의 작업이 중단될 수 있습니다.</p>
+ <p>시간이 끝나거나 공유를 중지하거나 해주를 종료하면 요청을 해제합니다. 공유 기능은 지정한 시간이 끝난 뒤에도 유지됩니다.</p>`,
+ '절전 방지 시작',d=>changeShift(Number(d.get('shiftHours'))))
+};
+actions.stopShift=()=>changeShift(0);

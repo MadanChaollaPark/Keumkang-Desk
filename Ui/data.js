@@ -61,6 +61,7 @@ function networkView(){
   <div class="heading"><div><h2>주 PC에서 장부 공유 중</h2><p>${esc(net.address)} · TCP ${net.port} · 등록된 PC ${net.peers.length}대 · 남은 초대 ${net.waiting||0}개</p></div>
    <div class="actions">${btn('공유 중지','stopShare')}${btn('한 대 초대','invite','plus')}${btn('여러 대 초대','batchInvite','people','primary')}</div></div>
   <p class="note">여러 대 초대에서는 창구별로 다른 파일을 한 번에 만듭니다. 각 PC에 지정한 파일 하나만 전달하세요. 주 PC를 끄면 다른 창구에서 접수할 수 없습니다.</p>
+  ${shiftPanel()}
   ${net.waiting?`<div class="inlineActs">${btn('남은 초대 취소','withdraw','','subtle')}</div>`:''}
   ${net.peers.length?`<div class="scroll"><table><thead><tr><th>PC 이름</th><th>권한</th><th>장부 코드</th><th>등록 일시</th><th>최근 연결</th><th>관리</th></tr></thead><tbody>${net.peers.map(p=>`<tr>${cell(p.name)}${cell(deskRole(p))}<td>${codeBadge(p.bookCheck)}</td>${cell(p.date)}<td>${p.recent?badge('최근 연결','green'):''} ${esc(p.seen||'연결 대기')}</td><td>${btn('등록 취소','revoke','','mini',p.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('아직 연결된 PC가 없습니다.','screen')}</div>`;
  return s+`<div class="supportGrid">${card('db','이 PC를 주 PC로 사용','이 컴퓨터의 장부를 다른 직원과 공유합니다. 자료를 보관할 컴퓨터 한 대에서만 시작하세요.',btn('공유 시작','startShare','link','primary'))}

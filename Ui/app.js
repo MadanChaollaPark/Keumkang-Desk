@@ -246,7 +246,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
    try{
     let different=false;
     if(S.status.admin&&['bridge','network','setup'].includes(S.page)){
-     const property=S.page==='bridge'?'bridgeOptions':'network';const prev=JSON.stringify(S.status[property]);S.status=await api('status');different=prev!==JSON.stringify(S.status[property]);
+     const property=S.page==='bridge'?'bridgeOptions':'network';const prev=JSON.stringify(S.status[property]),shift=S.status.shift?.until;
+     S.status=await api('status');different=prev!==JSON.stringify(S.status[property])||shift!==S.status.shift?.until;
     }
     if(await sync()||different)draw()
    }catch{}finally{S.loading=false}

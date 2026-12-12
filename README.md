@@ -24,7 +24,7 @@
 
 간편 창구에서 저장 중에 창이 닫히면 해주를 열고 **마지막 저장 확인**을 누릅니다. 주 PC가 확인한 접수번호, 수납번호와 저장 당시 받은 금액을 대조합니다. 번호를 찾지 못했을 때는 주 PC 원장을 먼저 확인합니다. 저장 결과 확인은 새 접수나 수납을 만들지 않습니다.
 
-연결을 복구하는 동안 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
+연결을 복구하는 동안 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 공유 중 **PC 연결 → 자동 절전 방지**에서 2·4·8·12시간을 선택할 수 있습니다. 전원과 화면 잠금 설정은 그대로이며, 요청 시간 종료·공유 중지·해주 종료 시 해제됩니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
 
 ### 20대의 금강 장부가 같은지 모를 때
 
@@ -90,6 +90,8 @@ The transition reader extracts selected fields from these 15 source tables. It n
 - **Limits.** Use the transition screen for larger exports. It supports UTF-8 and CP949 SQL, `.sql.gz` and ZIP containing one SQL file. Limits include 512 MiB per archive, 32 MiB per SQL line or statement, and 200,000 selected rows. Choose people only when appropriate. The separate member importer accepts UTF-8/CP949 CSV and simple unlocked XLSX data from the first worksheet. Start from the provided template and preserve leading zeros as text. This importer has a 100 MiB file limit and a 150,000 row CSV limit.
 
 ### Sharing and recovery
+
+If needed, select **PC 연결 → 자동 절전 방지** on the sharing primary to request a temporary 2, 4, 8 or 12 hour hold on automatic system sleep. This is off by default. It ends on timeout, stopping sharing or exit. The display can still lock, and the primary must remain powered on. Headless tests simulate the request without changing the workstation’s power state.
 
 A single primary PC serves each shared book over a trusted private IPv4 network on TCP 47831. Keep that computer awake. The desktop client forwards requests to the enrolled host over HTTPS with its certificate fingerprint pinned. No firewall or router settings are changed. Do not expose the service to the public internet. Single invitations last 15 minutes. A batch supports 15, 60 or 120 minutes. Unused invitations expire on host restart. Treat each invitation like a temporary credential. Distribute only one to its intended computer and remove used copies.
 
