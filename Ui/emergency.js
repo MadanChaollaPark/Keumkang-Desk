@@ -14,6 +14,7 @@ actions.paperMenu=()=>{
  <div class="sheetWays">
  <button type="button" data-fn="blankForms">${ico('print',22)}<span><b>빈 양식 인쇄</b>창구별 10줄씩 미리 준비합니다.</span>${ico('right')}</button>
  ${disabled?'':`<button type="button" data-fn="enterSheet">${ico('edit',22)}<span><b>종이 한 줄 옮기기</b>날짜와 창구, 줄 번호를 확인하고 접수합니다.</span>${ico('right')}</button>`}
+ ${disabled?'':`<button type="button" data-fn="trail">${ico('book',22)}<span><b>이 창구 저장 대조</b>백업 복원 후 빠진 건을 확인합니다.</span>${ico('right')}</button>`}
  <button type="button" data-fn="sheetReport">${ico('checklist',22)}<span><b>옮긴 내역 대조</b>종이 번호별 금액과 결제 수단을 확인합니다.</span>${ico('right')}</button>
  </div><p class="hint">이미 저장했는지 불분명한 건은 기존 거래부터 찾으세요. 창구마다 한 날짜에 같은 줄 번호를 두 번 쓰지 마세요.</p>`)
 };

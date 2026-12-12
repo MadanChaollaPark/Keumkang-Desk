@@ -188,7 +188,7 @@ function reviewCounter(heading,member,cmd){
    if([400,403,409,413,422,426].includes(err.status)){try{await updateCounterWatch('dismiss',cmd.nonce,true)}catch{}}
    back.disabled=false;throw err
   }
-  try{await updateCounterWatch('confirmed',cmd.nonce)}catch{}
+  try{await updateCounterWatch('confirmed',cmd.nonce,false,result.code)}catch{}
   if(form.isConnected)closeLayer(true);
   if(result.voided){await actions.lastCounter();return}
   lessonSaved(cmd,result);
@@ -202,8 +202,8 @@ function reviewCounter(heading,member,cmd){
 
 // Keep a request number on the desk, never a copy of a pending form. The
 // confirmation path only reads the receipt associated with the original nonce.
-async function updateCounterWatch(op,nonce,reviewed=false){
- const status=await api('counter-watch',{op,nonce,reviewed});
+async function updateCounterWatch(op,nonce,reviewed=false,code){
+ const status=await api('counter-watch',{op,nonce,reviewed,code});
  S.status.counterWatch=status.marker||null;counterWatchBanner()
 }
 function counterWatchBanner(){
@@ -242,12 +242,12 @@ actions.lastCounter=async()=>{
     ${saved?`<span>내용</span><b>${esc(person(saved))} · ${esc(saved.name)}</b>`:''}
     <span>${expense?'지출 금액':'받은 금액'}</span><b>${won(proof.spent??proof.received)}</b></div>
    <p class="hint">저장 당시의 결과입니다. 조회해도 새 거래가 생기지 않습니다.</p>`;
-  showLayer('마지막 저장 확인',detail,(saved?btn('상세 보기','detail','book','',saved.id):'')+
+  showLayer('마지막 저장 확인',detail,(saved?btn('상세 보기','detail','book','',saved.id):'')+(S.status.network.viewOnly?'':btn('이 창구 저장 대조','trail','checklist'))+
    `<button class="btn primary" id="acknowledgeCounter" type="button">확인 완료</button>`,'narrow');
   const ack=$('#acknowledgeCounter');
   ack.onclick=async()=>{
    ack.disabled=true;
-   try{await updateCounterWatch(same?'confirmed':'dismiss',mark.nonce,!same);if(ack.isConnected){closeLayer(true);draw()}}
+   try{await updateCounterWatch(same?'confirmed':'restored',mark.nonce,!same,proof.code);if(ack.isConnected){closeLayer(true);draw()}}
    catch(e){if(ack.isConnected)problem(e)}finally{ack.disabled=false}
   };return
  }
@@ -255,7 +255,7 @@ actions.lastCounter=async()=>{
  formLayer('주 PC 대조 필요',`<p class="note warn" id="counterUnresolved">${esc(warning)}</p>
  <p>이 창구에서 요청한 시각　<b>${esc(mark.at)}</b></p>
  <p>저장되지 않았다고 단정할 수 없습니다. 중복 입력하지 마세요.</p>
- ${same?btn('다시 조회','lastCounter','refresh','soft'):''}
+ ${same?btn('다시 조회','lastCounter','refresh','soft'):''}${S.status.network.viewOnly?'':btn('이 창구 저장 대조','trail','checklist')}
  <label class="agree"><input type="checkbox" required name="manualReview">주 PC의 원장과 받은 금액을 확인했습니다. 이 창구의 알림만 지웁니다.</label>`,
  '대조 후 알림 닫기',async(d,form)=>{
    if(!d.has('manualReview'))return;

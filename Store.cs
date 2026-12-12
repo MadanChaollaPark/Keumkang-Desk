@@ -47,6 +47,7 @@ internal sealed partial class Store : IDisposable
             CREATE TABLE IF NOT EXISTS audit(rev INTEGER PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, fingerprint TEXT);
             CREATE TABLE IF NOT EXISTS local_counter(slot INTEGER PRIMARY KEY CHECK(slot=1), book TEXT NOT NULL, nonce TEXT NOT NULL, stamp TEXT NOT NULL, pending INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS local_confirmed(tag TEXT PRIMARY KEY, stamp TEXT NOT NULL, code TEXT, book TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS counter_proof(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, payment TEXT, stamp TEXT NOT NULL, paid INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS restored_counter(tag TEXT PRIMARY KEY, nonce TEXT NOT NULL UNIQUE, origin TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS imports(digest TEXT PRIMARY KEY);

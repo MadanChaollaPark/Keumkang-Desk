@@ -346,7 +346,7 @@ async function verifiedEntry(form,operation){
   }else counterWatchBanner();
   return null
  }
- try{await updateCounterWatch('confirmed',key)}catch{}
+ try{await updateCounterWatch('confirmed',key,false,result.code)}catch{}
  if(result.repeated&&form.isConnected){await actions.lastCounter();return null}
  return result
 }

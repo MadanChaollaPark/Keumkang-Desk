@@ -239,6 +239,8 @@ internal sealed class DeskServer
             string reading=Path.Combine(store.Folder,"large.txt");
             if(p=="/api/survey"&&HttpMethods.IsPost(r.Method)&&!demo)return Json(OfficeSurvey.Inspect(source,picker));
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
+            if(p=="/api/desk-receipts"&&HttpMethods.IsPost(r.Method))
+                return Json(store.DeskReceipts(await Body<TrailDay>(ctx,512)));
             if(p=="/api/counter-watch"&&HttpMethods.IsPost(r.Method)){
                 var request=await Body<WatchRequest>(ctx,768);
                 string book=r.Headers["X-Desk-Instance"].ToString();
@@ -446,6 +448,10 @@ internal sealed class DeskServer
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
             if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit,maskContacts));
             return Json(store.State(since,r.Query["instance"],admin,maskContacts));
+        }
+        if(r.Path=="/api/check-receipts"&&HttpMethods.IsPost(r.Method)){
+            if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+            return Json(store.CompareReceipts(await Body<TrailMatch>(ctx,20000)));
         }
         if(r.Path=="/api/list-find"&&HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);

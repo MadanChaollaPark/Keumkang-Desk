@@ -54,7 +54,7 @@ try {
         Register-DeskTest upgrade-network @($Haeju20Executable)
     }
     if ($Browser) {
-        foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','kumgang-list-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','backup-compare','dated','issues','member-link-ui','busy-transition','invitations-ui','invitation-check','desk-kits','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','enroll-review-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','repeat-ui','office-check-ui') {
+        foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','kumgang-list-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','backup-compare','dated','issues','member-link-ui','busy-transition','invitations-ui','invitation-check','desk-kits','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','enroll-review-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','desk-trail','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','repeat-ui','office-check-ui') {
             Register-DeskTest $name
         }
     }
@@ -68,6 +68,7 @@ try {
     }
     if ($Scale) {
         Register-DeskTest interrupted-postings
+        Register-DeskTest trail-volume
         Register-DeskTest heavy-book @('--commit-both')
         Register-DeskTest scale @('17000')
         Register-DeskTest sync-pages @('20000','19')

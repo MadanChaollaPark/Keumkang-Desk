@@ -53,6 +53,12 @@
 
 연결을 복구하는 동안 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 공유 중 **PC 연결 → 자동 절전 방지**에서 2·4·8·12시간을 선택할 수 있습니다. 전원과 화면 잠금 설정은 그대로이며, 요청 시간 종료·공유 중지·해주 종료 시 해제됩니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
 
+### 백업 복원 후 이 창구의 저장 대조
+
+원래 해주 Windows 계정에서 예비 주 PC의 새 초대로 연결합니다. 각 창구의 **간편 창구 → 종이 접수 → 이 창구 저장 대조**에서 요청했던 날짜를 선택하세요. 자정을 넘겼으면 전날도 확인합니다. 취소와 미확인 건부터 실제 받은 금액, 원장, 출력물과 대조하세요. 같은 번호가 보여도 확인 정보가 다르거나 누락될 수 있습니다. 대조는 저장을 반복하지 않습니다.
+
+각 PC에 최근 확인된 5,000건의 요청 시각, 짧은 장부 번호, 처리 번호와 확인용 지문을 보관합니다. 대조할 때 연결된 주 PC에는 확인용 지문만 전송합니다. 이름과 금액은 이 PC의 대조 목록에 별도로 저장하지 않습니다. 창구의 대조 목록은 다른 PC로 복원되지 않습니다. 간편 창구와 일반 신규 접수·수입·지출이 대상입니다. 응답을 확인하지 못한 건은 **마지막 저장 확인**, 행사 일괄 등록·정기 수납과 취소·변경은 원장에서 확인하세요.
+
 ### 20대의 금강 장부가 같은지 모를 때
 
 각 컴퓨터에 01~20번을 붙이고 전환 모드의 **여러 PC 대조**에서 해당 번호로 점검표를 저장합니다. 금강 서버에 접속하지 않습니다. USB에 푼 해주 배포 폴더에서 **Check-PC.cmd**를 열어도 같은 점검표를 만들 수 있습니다. 실행 중인 해주 장부를 전환할 필요가 없습니다.
@@ -151,6 +157,8 @@ The transition reader extracts selected fields from these 15 source tables. It n
 - **Limits.** Use the transition screen for larger exports. It supports UTF-8 and CP949 SQL, `.sql.gz` and ZIP containing one SQL file. Limits include 512 MiB per archive, 32 MiB per SQL line or statement, and 200,000 selected rows. Choose people only when appropriate. The separate member importer accepts UTF-8/CP949 CSV and simple unlocked XLSX data from the first worksheet. Start from the provided template. The first tab must be visible. Both the 1900 and 1904 Excel date systems are recognized. Keep phone numbers, member codes and postal codes as text and compare leading zeros with the original. Convert a copy of an older `.xls` workbook in Excel before opening it here. Formula cells, overlapping columns, damaged sheet checksums, and ambiguous column headings stop the preview. This importer has a 100 MiB file limit and a 150,000 row CSV limit.
 
 ### Sharing and recovery
+
+After restoring an earlier backup onto a spare and pairing again, check **간편 창구 → 종이 접수 → 이 창구 저장 대조** at each original station. Choose the day when the operator made the request. This explicitly compares opaque fingerprints for the desk's last 5,000 acknowledged single-counter and regular new receipts, expenses and registrations. The list stays on that station. A reused receipt number can refer to a different person after a restore. Compare unresolved entries with cash, original slips and the source book before re-entering anything. Check unacknowledged submissions through **마지막 저장 확인** and check batches, installment collections and later edits separately in the ledger.
 
 Use **전환 모드 → 백업끼리 대조** to compare 2–6 SQL copies before choosing a source. The SQL completion stamp and the last usable posting date are separate from the file modification time. A shared database name alone does not establish that two offices use the same ledger.
 

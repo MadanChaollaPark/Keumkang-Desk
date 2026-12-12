@@ -114,7 +114,7 @@ internal sealed partial class Store
             // still receives a fresh instance and requires new desk invitations.
             string book=record.Origin??source;
             origin.Parameters["$key"].Value=saved.Nonce;origin.Parameters["$source"].Value=book;
-            origin.Parameters["$tag"].Value=Util.Dig("haeju-counter-v1|"+book+"|"+saved.Nonce);
+            origin.Parameters["$tag"].Value=ProofTag(book,saved.Nonce);
             origin.ExecuteNonQuery();
         }
     }

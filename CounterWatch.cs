@@ -8,7 +8,7 @@ internal sealed partial class Work
 {
     public string? RestoreTag {get;set;}
 }
-internal sealed record WatchRequest(string Op,string Nonce,bool Reviewed=false);
+internal sealed record WatchRequest(string Op,string Nonce,bool Reviewed=false,string? Code=null);
 internal sealed record CounterMarker(string Book,string Nonce,string At,bool Pending);
 internal sealed partial class Store
 {
@@ -36,15 +36,21 @@ internal sealed partial class Store
                 q.Parameters.AddWithValue("$book",book);q.Parameters.AddWithValue("$nonce",request.Nonce);
                 q.Parameters.AddWithValue("$stamp",Util.Stamp());
             }else{
-                if(!same&&!(request is {Op:"dismiss",Reviewed:true}&&last?.Nonce==request.Nonce))
+                if(!same&&!(request is {Op:"dismiss" or "restored",Reviewed:true}&&last?.Nonce==request.Nonce))
                     throw new DeskError("다른 요청으로 바뀌었습니다. 마지막 저장을 다시 확인하세요.",409);
                 q.CommandText=request.Op switch{
                     "confirmed"=>"UPDATE local_counter SET pending=0 WHERE slot=1",
-                    "dismiss" when request.Reviewed=>"DELETE FROM local_counter WHERE slot=1",
+                    "dismiss" or "restored" when request.Reviewed=>"DELETE FROM local_counter WHERE slot=1",
                     _=>throw new DeskError("원장과 실제 수납을 대조한 뒤 확인하세요.")
                 };
             }
-            q.ExecuteNonQuery();return new{marker=LastCounter()};
+            if(request.Op is "confirmed" or "restored"){
+                using var tx=db.BeginTransaction();
+                q.Transaction=tx;
+                RememberProof(tx,last!,request.Code);
+                q.ExecuteNonQuery();tx.Commit();
+            }else q.ExecuteNonQuery();
+            return new{marker=LastCounter()};
         }
     }
 
