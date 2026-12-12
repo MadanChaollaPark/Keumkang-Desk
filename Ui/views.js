@@ -13,7 +13,7 @@ function recentTable(items){
  ${items.map(r=>`<tr data-fn="detail" data-arg="${r.id}"><td>${rowButton(r,person(r))}</td><td>${esc(r.name)}</td><td class="num">${won(r.amount)}</td><td>${paymentStatus(r)}</td><td class="arrow">${ico('right',16)}</td></tr>`).join('')}</tbody></table>${items.length?'':empty('오늘 접수한 내역이 없습니다.','checklist','기도나 행사 신청을 받으면 이곳에 표시됩니다.')}</div>`
 }
 function dayItems(day){
- return [...rows('plan').filter(r=>r.day===day),...rows('event').filter(r=>r.day===day)].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
+ return agendaItems(day)
 }
 function agenda(day,limit=30){
  const items=dayItems(day);
@@ -61,7 +61,7 @@ function filtered(ignoreTabs=false){
   if(ignoreTabs)return true;
   switch(S.filter){
    case 'all':return true;case 'legacy':return fromKumgang(r);case 'heads':return !r.link;case 'family':return !!r.link;
-   case 'birth':case 'anniv':return r.day?.slice(5,7)===S.today.slice(5,7);
+   case 'birth':case 'anniv':return inThisMonth(r);
    case 'due':return balance(r)>0;case 'review':return needsReview(r);case 'pendingLegacy':return canCarry(r);case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
    case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;case 'future':return r.day>S.today;
    case 'in':case 'out':return r.flow===S.filter;
@@ -108,8 +108,8 @@ function calendarView(){
  let grid=['일','월','화','수','목','금','토'].map(w=>`<div class="dow">${w}</div>`).join('');
  for(let i=0;i<42;i++){
   const day=offset(base,i),items=dayItems(day);
-  grid+=`<button type="button" class="datebox ${day===S.picked?'picked':''} ${day===S.today?'now':''} ${day.startsWith(S.month)?'':'outside'}" data-fn="pickDay" data-arg="${day}"><b>${Number(day.slice(-2))}</b>${items.slice(0,2).map(x=>`<small class="${x.kind}">${esc(x.name)}</small>`).join('')}${items.length>2?'<span>+'+(items.length-2)+'</span>':''}</button>`
+  grid+=`<button type="button" class="datebox ${day===S.picked?'picked':''} ${day===S.today?'now':''} ${day.startsWith(S.month)?'':'outside'}" data-fn="pickDay" data-arg="${day}"><span class="calNums"><b>${Number(day.slice(-2))}</b>${moonCaption(day)}</span>${items.slice(0,2).map(x=>`<small class="${x.kind}">${esc(x.name)}</small>`).join('')}${items.length>2?'<span>+'+(items.length-2)+'</span>':''}</button>`
  }
- return pageHeading('일정 관리','행사 시작일과 주요 일정을 한 달 단위로 확인합니다.',btn('일정 추가','new','plus','primary','plan'))+
+ return pageHeading('일정 관리','양력 날짜 아래에 음력이 표시됩니다. 윤달과 기일은 등록한 구분을 따릅니다.',btn(S.showDates?'생일 · 기일 숨기기':'생일 · 기일 보기','showDates','people')+btn('음양력 변환','convertDay','calendar')+btn('월간 인쇄','printMonth','print')+btn('일정 추가','new','plus','primary','plan'))+
  `<div class="planning"><section class="panel"><div class="panelHead"><h2>${first.getFullYear()}년 ${first.getMonth()+1}월</h2><div class="actions">${tool('이전 달','month','left','-1')}${btn('오늘','month','','mini','0')}${tool('다음 달','month','right','1')}</div></div><div class="calendar">${grid}</div></section><section class="panel today"><div class="panelHead"><h2>${smDate(S.picked)} 일정</h2>${tool('이 날짜에 일정 추가','new','plus','plan')}</div>${agenda(S.picked)}</section></div>`
 }

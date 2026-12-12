@@ -177,6 +177,8 @@ internal sealed class DeskServer
                 try{return Json(await net.Manage(cmd,Remote));}
                 finally{manage.Release();}
             }
+            if(p=="/api/calendar" && HttpMethods.IsGet(r.Method))return Json(DateTools.Month(r.Query["month"].ToString()));
+            if(p=="/api/calendar" && HttpMethods.IsPost(r.Method))return Json(DateTools.ConvertDay(await Body<CalendarInput>(ctx,1000)));
             if(net.IsClient)return await net.Forward(ctx);
             if(p.StartsWith("/api/bridge/",StringComparison.Ordinal)){
                 if(demo)throw new DeskError("연습 장부에서는 실제 DB에 연결하지 않습니다.",403);

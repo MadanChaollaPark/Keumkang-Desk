@@ -51,7 +51,8 @@ function indexRows(){
   if(r.originId)carried.set(r.originId,r);
   if(r.kind==='ledger' && r.requestId)received.set(r.requestId,(received.get(r.requestId)||0)+r.amount)
  }
- for(let k in groups)groups[k].sort((a,b)=>b.rev-a.rev)
+ for(let k in groups)groups[k].sort((a,b)=>b.rev-a.rev);
+ buildDates();
 }
 function includes(row,needle,direct=false){
  if(!needle)return true;
@@ -81,7 +82,7 @@ function sync(force=false){
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
   S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.today=response.today;S.lunar=response.lunar;
-  if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today}
+  if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today;await ensureCalendar(S.today.slice(0,7))}
   statusMark(S.status.network.client?'주 PC 연결됨':S.status.network.hosting?'공유 중':'이 PC에 저장');
   return changed
  };
@@ -141,7 +142,7 @@ actions.office=()=>S.status.admin?edit('office',office()):toast('사찰 정보�
 actions.filter=k=>{S.filter=k;S.pageIndex=0;paintPage()};
 actions.pager=k=>{S.pageIndex=Math.max(0,+k);listBody();$('#page').scrollIntoView({block:'start'})};
 actions.pickDay=k=>{S.picked=k;paintPage()};
-actions.month=k=>{let d=localDate(S.month+'-01');d.setMonth(d.getMonth()+Number(k));S.month=k==='0'?S.today.slice(0,7):iso(d).slice(0,7);S.picked=S.month===S.today.slice(0,7)?S.today:S.month+'-01';paintPage()};
+actions.month=async k=>{let d=localDate(S.month+'-01');d.setMonth(d.getMonth()+Number(k));const month=k==='0'?S.today.slice(0,7):iso(d).slice(0,7);await ensureCalendar(month);if(S.page!=='plan')return;S.month=month;S.picked=month===S.today.slice(0,7)?S.today:month+'-01';paintPage()};
 actions.todayRequests=()=>go('request',{when:S.today});
 actions.todayLedger=()=>go('ledger',{start:S.today,end:S.today});
 actions.outstanding=()=>go('request',{filter:'due'});

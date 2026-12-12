@@ -135,6 +135,8 @@ internal sealed partial class Store : IDisposable
                 if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
                 r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;
                 r.OpeningPaid=old?.OpeningPaid??0;r.OriginId=old?.OriginId;r.OriginHash=old?.OriginHash;r.ReviewNote=old?.ReviewNote;
+                r.Series=old?.Series;r.Sequence=old?.Sequence;
+                if(r.Kind=="plan")r.SpiritId=old?.SpiritId;
                 if(old is {Kind:"request",OriginId:not null}&&(old.Amount!=r.Amount||old.Link!=r.Link))
                     throw new DeskError("이어받은 접수의 금액과 신청자는 미납 대조에서 확인하세요.");
                 r.Deleted=false;r.VoidReason=null;

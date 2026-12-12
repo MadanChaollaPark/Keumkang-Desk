@@ -1,0 +1,15 @@
+.calNums{display:flex;flex-wrap:wrap;align-items:center}
+.moon{color:#6b8179;font-size:11px;font-style:normal;font-weight:500;display:inline-block;margin-left:3px}
+.datebox small.spirit{color:#704a79;background:#f5eaf6}
+.datebox small.member{color:#24547b;background:#eaf2fb}
+.dateResult{margin-top:18px}
+.memorialDays{border:1px solid var(--line);border-radius:12px;margin:18px 0;overflow:hidden}
+.memorialDays label{display:grid;grid-template-columns:20px 50px 1fr 145px;gap:12px;align-items:center;font-size:14px;padding:11px 14px;cursor:pointer}
+.memorialDays label+label{border-top:1px solid var(--line)}
+.memorialDays label:hover{background:var(--hint)}
+.memorialDays input{width:17px;height:17px;accent-color:var(--primary)}
+.memorialDays label:has(input:disabled){opacity:.7;cursor:default}
+.memorialDays label b{color:var(--primary)}
+@media(max-width:1150px){.moon{font-size:10px;margin-left:0}.datebox{padding:4px}.datebox b{width:22px}}
+@media(max-width:700px){.moon{display:block;line-height:1.3}.datebox small.member,.datebox small.spirit{font-size:10px}.datebox{height:98px;overflow:hidden}.calendar{grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:7px}}
+@media(max-width:510px){.memorialDays label{grid-template-columns:20px 42px 1fr;gap:4px 7px}.memorialDays small{grid-column:3}}

@@ -89,6 +89,8 @@ function edit(kind,v={}){
     field('우편번호','zip',r.zip,'text',{limit:15})+field('주소','address',r.address,'text',{limit:400,wide:true})+
     picker('가족으로 연결할 대주 (선택)','link','member',r.link,true,r.id||'')+
     field('대주와의 관계','relation',r.relation,'text',{wide:true,placeholder:'대주를 선택한 경우 배우자, 자녀 등 입력'});
+  html+=field(spirit?'매년 제사일 (별도)':'매년 생일 (별도)','annual',r.annual,'text',{limit:5,placeholder:'MM-DD',hint:'다른 날에 챙기거나 연도를 모를 때 입력'})+
+    select('별도 날짜 구분','annualCalendar',r.annualCalendar||r.calendar||'양력',['양력','음력','윤달','미확인']);
   html+=noteField(r)
  }
  if(req||kind==='event'){
@@ -175,6 +177,9 @@ function details(id){
     named('복위자',person(r));named('복위자와의 관계',r.relation);named('본관',r.category);named('기일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);named('위패 위치',r.place);
     relate('관련 접수',rows('request').filter(x=>x.spiritId===id))
    }
+   if(r.annual)named('매년 챙길 날',r.annual+' · '+(r.annualCalendar||'미확인'));
+   if(r.day)commands.push(btn('음양력 변환','convertDay','calendar','',r.id));
+   if(r.kind==='spirit'){commands.push(btn('49재 일정','memorial','calendar','',r.id));relate('재일 일정',rows('plan').filter(x=>x.spiritId===id).sort((a,b)=>a.day.localeCompare(b.day)))}
    right.push(btn('기도 접수','requestFor','plus','primary',id))
  }else{
    named('날짜',r.day);named('종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
@@ -189,6 +194,7 @@ function details(id){
     if(balance(r)&&!needsReview(r))right.push(btn('입금','pay','coins','primary',id));
     relate('입금 내역',rows('ledger').filter(x=>x.requestId===id))
    }
+   if(r.kind==='plan'&&r.spiritId)relate('연결 영가',[find(r.spiritId)].filter(Boolean));
    if(r.kind==='ledger'){
     named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
     if(r.requestId)relate('접수 내역',[find(r.requestId)].filter(Boolean))

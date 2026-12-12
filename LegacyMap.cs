@@ -6,6 +6,13 @@ namespace KeumkangDesk;
 // A projection of selected business columns. Both file and live reads use the same mapper.
 internal static partial class Import
 {
+    static string? Annual(Dict d,string calendar)
+    {
+        var mm=V(d,"mm");var dd=V(d,"dd");
+        if(mm==""||dd=="")return null;
+        var value=mm.PadLeft(2,'0')+"-"+dd.PadLeft(2,'0');
+        return DateTools.ValidMonthDay(value,calendar)?value:null;
+    }
     static string CalendarKind(string value)=>value switch{
         "양력" or "양"=>"양력","음력" or "음"=>"음력","윤" or "윤달" or "윤월"=>"윤달",_=>"미확인"
     };
@@ -71,6 +78,7 @@ internal static partial class Import
                 if(V(person,"stime")!="")memo=Join(memo,"[태어난 시 "+V(person,"stime")+"]");
                 records.Add(new Row{Id=uid,Kind="member",Name=name,External="sindo:"+key,
                     Link=main?null:headId,Relation=main?"대주":V(person,"famiry"),Dharma=V(person,"birum"),Day=birthday,
+                    Annual=birthday==null?Annual(person,calendar):null,AnnualCalendar=birthday==null?calendar:null,
                     Calendar=calendar,Phone=V(person,"handphone") is {Length:>0} p?p:main?V(address,"handphone"):null,
                     Land=V(person,"phone1") is {Length:>0} l?l:main?Join(V(address,"ddd"),V(address,"phone1")):null,
                     Zip=V(address,"zcode"),Address=Join(V(address,"juso","dong"),V(address,"bunji")),Note=memo});
@@ -101,7 +109,8 @@ internal static partial class Import
             var n=V(d,"num")!=""?Id(d,"mcode","num"):"";
             var calendar=CalendarKind(V(d,"pm"));
             records.Add(new Row{Kind="spirit",Id=Util.Id(),Name=V(d,"yirum"),Category=V(d,"bon"),Relation=V(d,"bgwoan","ygwoan"),
-                Day=LegacyDay(V(d,"ibil"),calendar),Calendar=calendar,Link=link,Guest=link==null?(V(d,"birum")==""?"복위자 미확인":V(d,"birum")):null,
+                Day=LegacyDay(V(d,"ibil"),calendar),Calendar=Annual(d,calendar)==null?calendar:"미확인",
+                Annual=Annual(d,calendar),AnnualCalendar=calendar,Link=link,Guest=link==null?(V(d,"birum")==""?"복위자 미확인":V(d,"birum")):null,
                 External=Unique("youngga",n,d),Note=Join(V(d,"mang"),V(d,"sex"),V(d,"mangend"),
                     V(d,"ygwoan")==""?"":"[영가와의 관계 "+V(d,"ygwoan")+"]",
                     V(d,"ibil")==""?"":"[이전 사망일 "+V(d,"ibil")+"]",

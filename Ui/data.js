@@ -26,8 +26,8 @@ function csvText(records){
 }
 function exportRows(){
  const definitions={
-  member:[['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','관계','대주','생년월일','음양','성별','비고','이전번호'],r=>[r.code,r.name,r.dharma,r.phone,r.land,r.address,r.zip,r.relation,find(r.link)?.name,r.day,r.calendar,r.category,r.note,r.external]],
-  spirit:[['영가번호','영가명','불명','복위자','본관','관계','기일','음양','위패 위치','비고'],r=>[r.code,r.name,r.dharma,person(r),r.category,r.relation,r.day,r.calendar,r.place,r.note]],
+  member:[['신도번호','이름','불명','휴대전화','집전화','주소','우편번호','관계','대주','생년월일','음양','성별','비고','이전번호','별도 생일','생일 구분'],r=>[r.code,r.name,r.dharma,r.phone,r.land,r.address,r.zip,r.relation,find(r.link)?.name,r.day,r.calendar,r.category,r.note,r.external,r.annual,r.annualCalendar]],
+  spirit:[['영가번호','영가명','불명','복위자','본관','관계','기일','음양','위패 위치','비고','별도 제사일','제사일 구분'],r=>[r.code,r.name,r.dharma,person(r),r.category,r.relation,r.day,r.calendar,r.place,r.note,r.annual,r.annualCalendar]],
   request:[['접수번호','접수일','신청자','구분','내용','종료일','동참금','입금액','미납금','등번호','영가명','축원 내용','비고','금강 수납분','해주 수납분','대조 필요'],r=>[r.code,r.day,person(r),r.category,r.name,r.end,r.amount,paid(r),balance(r),r.place,find(r.spiritId)?.name,r.intention,r.note,r.openingPaid||0,localPaid(r),needsReview(r)?'확인':'']],
   event:[['행사번호','행사명','구분','시작일','종료일','장소','기준 금액','비고'],r=>[r.code,r.name,r.category,r.day,r.end,r.place,r.amount,r.note]],
   ledger:[['거래번호','거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액','접수번호','비고','처리자'],r=>[r.code,r.day,r.flow==='in'?'수입':'지출',r.category,r.name,person(r),r.method,r.amount,find(r.requestId)?.code,r.note,r.author]],

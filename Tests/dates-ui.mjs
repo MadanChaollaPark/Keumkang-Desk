@@ -1,0 +1,24 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const nav=k=>click('#nav [data-go='+k+']'),action=k=>click('#layer [data-fn='+k+']'),field=(key,v)=>page.locator('#field-'+key).fill(v);
+ const title=k=>page.locator('#window-title').filter({hasText:k}).waitFor();
+ await nav('spirit');await click('#page [data-fn=new]');await field('name','연습 영가');await field('guest','연습 복위');
+ await field('day','2024-02-10');await field('annual','02-01');await page.locator('#field-annualCalendar').selectOption('윤달');
+ await submit();await title('영가 상세');assert.match(await page.locator('.fields').innerText(),/02-01 · 윤달/);
+ await action('memorial');await submit();await title('49재 일정 선택');
+ assert.equal(await page.locator('.memorialDays label').count(),7);
+ await field('place','대웅전');await page.locator('#field-time').fill('10:30');
+ await page.screenshot({path:'artifacts/memorial.png',fullPage:true});
+ await submit();await page.locator('.calendar').waitFor();await page.locator('.slot').waitFor();
+ assert.match(await page.locator('.slot').first().innerText(),/초재/);
+ await page.screenshot({path:'artifacts/calendar.png',fullPage:true});
+ await click('[data-fn=convertDay]');await field('day','2023-02-01');await page.locator('#field-calendar').selectOption('윤달');await submit();
+ await page.locator('#converted .fields').waitFor();
+ assert.match(await page.locator('#converted .fields').innerText(),/2023년 3월 22일/);
+ await action('jumpDay');await page.locator('.datebox.picked[data-arg="2023-03-22"]').waitFor();
+ const target=page.locator('.datebox.picked');assert.match(await target.innerText(),/기일/);
+ await click('[data-fn=showDates]');assert(!/기일/.test(await target.innerText()));
+ console.log('PASS browser memorial schedule, lunar conversion, leap observance and privacy toggle');
+},{demo:false,width:1440,height:940});

@@ -44,7 +44,7 @@ internal static class Util
 }
 
 // Shared record vocabulary for the desk, independent of any vendor schema.
-internal sealed record Row
+internal sealed partial record Row
 {
     public string Id {get;set;}="";
     public string Kind {get;set;}="";
@@ -112,7 +112,8 @@ internal sealed record Row
         if(Kind is "plan" or "request")State=State=="done"?"done":"open";
         if(Kind!="ledger")RequestId=null;
         if(Kind!="history")LegacyDue=null;
-        if(Kind!="request"){SpiritId=null; EventId=null;}
+        AnnualDates();
+        if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }
 }
