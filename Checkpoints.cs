@@ -11,6 +11,7 @@ internal sealed partial class Store
     string Copies=>Path.Combine(Folder,"safety");
     Bundle Snapshot()
     {
+        VerifyChecksum();
         var digests=new List<string>();
         using var q=db.CreateCommand();q.CommandText="SELECT digest FROM imports";
         using(var reader=q.ExecuteReader())while(reader.Read())digests.Add(reader.GetString(0));

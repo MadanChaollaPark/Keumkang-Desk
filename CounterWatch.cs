@@ -50,7 +50,7 @@ internal sealed partial class Store
 
     // Store the exact relationship between a registration and its initial payment
     // even when the registration is subsequently edited or a posting is voided.
-    void RecordCounterProof(SqliteTransaction tx,string nonce,string stamp,List<Row> batch)
+    void RecordCounterProof(SqliteTransaction tx,string nonce,string stamp,List<Row> batch,BookChecksum checksum)
     {
         var money=batch.SingleOrDefault(r=>r.Kind=="ledger");
         using var q=db.CreateCommand();q.Transaction=tx;
@@ -58,6 +58,7 @@ internal sealed partial class Store
         q.Parameters.AddWithValue("$nonce",nonce);q.Parameters.AddWithValue("$ref",batch[0].Id);
         q.Parameters.AddWithValue("$payment",(object?)money?.Id??DBNull.Value);
         q.Parameters.AddWithValue("$stamp",stamp);q.Parameters.AddWithValue("$paid",money?.Amount??0L);
+        checksum.Counter(nonce,batch[0].Id,money?.Id,stamp,money?.Amount??0L);
         q.ExecuteNonQuery();
     }
     object LookupCounter(string nonce,string? restoreTag)

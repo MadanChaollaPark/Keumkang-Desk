@@ -50,7 +50,7 @@ internal static class BookSafety
 
 internal sealed partial class Store
 {
-    internal const int CurrentFormat=4;
+    internal const int CurrentFormat=5;
     static bool CheckCode(Row row)
     {
         return row.Kind!=null&&Prefixes.TryGetValue(row.Kind,out var prefix)&&row.Code!=null&&
@@ -70,6 +70,7 @@ internal sealed partial class Store
         if(!meta.Read()||!Util.IsId(meta.GetString(0)))throw BookSafety.Corrupt();
         var format=meta.GetInt64(1);
         if(format is <1 or >CurrentFormat)throw new DeskError("다른 버전의 장부입니다. 최신 해주로 열어 주세요. 원본은 지우지 마세요.");
+        if((format>=5)!=names.Contains("book_check"))throw BookSafety.Corrupt();
         if(format>=2&&!names.IsSupersetOf(["bridge","local_counter","counter_proof"])||
             format>=3&&(!names.Contains("restored_counter")||!File.Exists(marker)))throw BookSafety.Corrupt();
         if(File.Exists(marker)&&(new FileInfo(marker).Length!=32||File.ReadAllText(marker)!=meta.GetString(0)))
@@ -97,6 +98,7 @@ internal sealed partial class Store
         var bundle=new Bundle(3,Util.Stamp(),instance,version,rows.Values.ToArray(),[],bridge,null,ReadOperations());
         VerifyContents(bundle,true);
         CheckOperations(bundle);
+        VerifyChecksum();
     }
     void FinishUpgrade(string path,string mode,bool existing,int previous)
     {
@@ -105,7 +107,9 @@ internal sealed partial class Store
         if(existing&&!Empty)Checkpoint("upgrade");
         if(!File.Exists(path))BookSafety.CreateMarker(path,instance);
         using var tx=db.BeginTransaction();
+        InitializeChecksum(tx);
         MarkCurrent(tx);
         tx.Commit();
+        hasChecksum=true;
     }
 }

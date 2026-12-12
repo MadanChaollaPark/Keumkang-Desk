@@ -120,11 +120,17 @@ internal sealed partial class Store
         string content=string.Join(" · ",new[]{r.Name,r.Place,r.Guest,r.Dharma,r.Affiliation,r.Phone,r.Land,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         return content.Length<=240?content:content[..238]+"…";
     }
-    void WriteBridge(SqliteTransaction tx,BridgeInfo value)
+    void WriteBridge(SqliteTransaction tx,BridgeInfo value,BookChecksum? checksum=null)
     {
         using var save=db.CreateCommand();save.Transaction=tx;
+        string raw=JsonSerializer.Serialize(value,Util.Json);
+        if(checksum!=null){
+            save.CommandText="SELECT body FROM bridge WHERE id=1";
+            if(save.ExecuteScalar() is string old)checksum.Toggle('B',old);
+            checksum.Toggle('B',raw);
+        }
         save.CommandText="INSERT OR REPLACE INTO bridge VALUES (1,$b)";
-        save.Parameters.AddWithValue("$b",JsonSerializer.Serialize(value,Util.Json));save.ExecuteNonQuery();
+        save.Parameters.AddWithValue("$b",raw);save.ExecuteNonQuery();
     }
     static Row HoldBalance(Row previous)=>previous with {
         SourceHeld=true,ReviewNote="최근 금강 자료에서 확인하지 못했습니다. 전환 모드에서 행사 내역을 다시 불러오세요."

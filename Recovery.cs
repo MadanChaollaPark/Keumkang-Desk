@@ -30,7 +30,8 @@ internal sealed partial class Store
     // Prevent an older desk from silently erasing fields it cannot represent.
     void MarkCurrent(SqliteTransaction tx){
         using var c=db.CreateCommand();c.Transaction=tx;
-        c.CommandText="UPDATE meta SET format=4 WHERE id=1 AND format IN (1,2,3)";c.ExecuteNonQuery();
+        c.CommandText="UPDATE meta SET format=$current WHERE id=1 AND format<$current";
+        c.Parameters.AddWithValue("$current",CurrentFormat);c.ExecuteNonQuery();
     }
     static void VerifyContents(Bundle b,bool historyChecked=false)
     {

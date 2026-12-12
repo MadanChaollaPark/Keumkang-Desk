@@ -36,6 +36,7 @@ internal sealed partial class Store : IDisposable
         init.CommandText="PRAGMA trusted_schema=OFF; PRAGMA locking_mode=EXCLUSIVE";
         init.ExecuteNonQuery();
         var previous=existing?PreviousSchema(identity):0;
+        hasChecksum=previous>=5;
         init.CommandText="""
             PRAGMA journal_mode=WAL;
             PRAGMA synchronous=FULL;
@@ -64,7 +65,7 @@ internal sealed partial class Store : IDisposable
         using var check=db.CreateCommand();
         check.CommandText="PRAGMA quick_check;";
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
-        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3,4)";
+        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3,4,5)";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
         check.CommandText="SELECT body FROM bridge WHERE id=1";
         if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
@@ -220,6 +221,10 @@ internal sealed partial class Store : IDisposable
         var next=new Dictionary<string,int>(counters);
         var v=version;
         using var tx=db.BeginTransaction();
+        var checksum=LoadChecksum(tx);
+        using var prior=db.CreateCommand();prior.Transaction=tx;
+        prior.CommandText="SELECT body FROM item WHERE id=$id";
+        prior.Parameters.Add("$id",SqliteType.Text);
         using var set=db.CreateCommand();set.Transaction=tx;
         set.CommandText="INSERT INTO item(id, rev, body) VALUES($id,$rev,$body) ON CONFLICT(id) DO UPDATE SET rev=excluded.rev, body=excluded.body;";
         set.Parameters.Add("$id",SqliteType.Text);set.Parameters.Add("$rev",SqliteType.Integer);set.Parameters.Add("$body",SqliteType.Text);
@@ -237,23 +242,33 @@ internal sealed partial class Store : IDisposable
             var old=Find(r.Id);
             var entryAction=transfer!=null&&old is {Kind:"member",External:null}&&r.External!=null?"금강 신도 연결":action;
             var c=new Change(v,stamp,actor,entryAction,r.Kind,r.Id,r.Code,reason??r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
-            set.Parameters["$id"].Value=r.Id;set.Parameters["$rev"].Value=v;set.Parameters["$body"].Value=JsonSerializer.Serialize(r,Util.Json);
+            if(old!=null){
+                prior.Parameters["$id"].Value=r.Id;
+                if(prior.ExecuteScalar() is not string previous)throw BookSafety.Corrupt();
+                checksum.Toggle('I',previous);
+            }
+            string item=JsonSerializer.Serialize(r,Util.Json),change=JsonSerializer.Serialize(c,Util.Json);
+            checksum.Toggle('I',item);checksum.Toggle('A',change);
+            set.Parameters["$id"].Value=r.Id;set.Parameters["$rev"].Value=v;set.Parameters["$body"].Value=item;
             set.ExecuteNonQuery();
-            log.Parameters["$rev"].Value=v; log.Parameters["$body"].Value=JsonSerializer.Serialize(c,Util.Json);log.ExecuteNonQuery();
+            log.Parameters["$rev"].Value=v;log.Parameters["$body"].Value=change;log.ExecuteNonQuery();
         }
         if(nonce!=null){
             if(fingerprint==null)throw new InvalidOperationException();
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO processed(nonce,ref,fingerprint) VALUES($n,$ref,$fingerprint)";
             c.Parameters.AddWithValue("$fingerprint",fingerprint);
             c.Parameters.AddWithValue("$n",nonce);c.Parameters.AddWithValue("$ref",list[0].Id);c.ExecuteNonQuery();
-            if(counter)RecordCounterProof(tx,nonce,stamp,list);
+            checksum.Processed(nonce,list[0].Id,fingerprint);
+            if(counter)RecordCounterProof(tx,nonce,stamp,list,checksum);
         }
         if(digest!=null){
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO imports VALUES($d)";
             c.Parameters.AddWithValue("$d",digest);c.ExecuteNonQuery();
+            checksum.Toggle('F',digest);
         }
         MarkCurrent(tx);
-        if(transfer!=null)WriteBridge(tx,transfer);
+        if(transfer!=null)WriteBridge(tx,transfer,checksum);
+        WriteChecksum(tx,checksum,v);
         tx.Commit();
         if(transfer!=null)bridge=transfer;
         foreach(var r in list)AddToCache(r);
@@ -335,6 +350,7 @@ internal sealed partial class Store : IDisposable
                 c.Parameters.Clear();c.CommandText="INSERT OR IGNORE INTO imports VALUES($digest)";c.Parameters.Add("$digest",SqliteType.Text);
                 foreach(var d in b.Imports){c.Parameters["$digest"].Value=d;c.ExecuteNonQuery();}
             }
+            WriteChecksum(tx,ScanChecksum(tx),b.Version);
             tx.Commit();
             bridge=b.Bridge;
             foreach(var r in b.Rows)AddToCache(r);
