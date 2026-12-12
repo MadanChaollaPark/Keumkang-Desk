@@ -56,13 +56,13 @@ function networkView(){
  if(S.status.demo)return s+empty('연습 모드에서는 다른 PC에 연결하지 않습니다.','screen');
  s+=deskProgress(net);
  if(net.issue)s+=`<p class="note warn">${esc(net.issue)}${btn('공유 설정 해제','stopShare')}</p>`;
- if(net.client)return s+`<div class="panel pad"><h2>${esc(S.status.operatorName)} · ${net.viewOnly?'조회 전용':'조회 및 입력'}</h2><p>주 PC 주소 ${esc(net.address)} · 이 PC는 주 PC의 장부를 사용합니다. 연결을 해제하면 이 컴퓨터의 별도 장부로 돌아갑니다.</p><div class="actions">${btn('주 PC 주소 변경','moveHost','screen','soft')}${btn('연결 해제','disconnect','x','dangerText')}</div></div>`;
+ if(net.client)return s+`<div class="panel pad"><h2>${esc(S.status.operatorName)} · ${deskRole(net)}</h2><p>주 PC 주소 ${esc(net.address)} · 이 PC는 주 PC의 장부를 사용합니다. 연결을 해제하면 이 컴퓨터의 별도 장부로 돌아갑니다.</p><div class="actions">${btn('주 PC 주소 변경','moveHost','screen','soft')}${btn('연결 해제','disconnect','x','dangerText')}</div></div>`;
  if(net.hosting)return s+`<div class="panel pad">
   <div class="heading"><div><h2>주 PC에서 장부 공유 중</h2><p>${esc(net.address)} · TCP ${net.port} · 등록된 PC ${net.peers.length}대 · 남은 초대 ${net.waiting||0}개</p></div>
    <div class="actions">${btn('공유 중지','stopShare')}${btn('한 대 초대','invite','plus')}${btn('여러 대 초대','batchInvite','people','primary')}</div></div>
   <p class="note">여러 대 초대에서는 창구별로 다른 파일을 한 번에 만듭니다. 각 PC에 지정한 파일 하나만 전달하세요. 주 PC를 끄면 다른 창구에서 접수할 수 없습니다.</p>
   ${net.waiting?`<div class="inlineActs">${btn('남은 초대 취소','withdraw','','subtle')}</div>`:''}
-  ${net.peers.length?`<div class="scroll"><table><thead><tr><th>PC 이름</th><th>권한</th><th>장부 코드</th><th>등록 일시</th><th>최근 연결</th><th>관리</th></tr></thead><tbody>${net.peers.map(p=>`<tr>${cell(p.name)}${cell(p.viewOnly?'조회 전용':'조회 및 입력')}<td>${codeBadge(p.bookCheck)}</td>${cell(p.date)}<td>${p.recent?badge('최근 연결','green'):''} ${esc(p.seen||'연결 대기')}</td><td>${btn('등록 취소','revoke','','mini',p.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('아직 연결된 PC가 없습니다.','screen')}</div>`;
+  ${net.peers.length?`<div class="scroll"><table><thead><tr><th>PC 이름</th><th>권한</th><th>장부 코드</th><th>등록 일시</th><th>최근 연결</th><th>관리</th></tr></thead><tbody>${net.peers.map(p=>`<tr>${cell(p.name)}${cell(deskRole(p))}<td>${codeBadge(p.bookCheck)}</td>${cell(p.date)}<td>${p.recent?badge('최근 연결','green'):''} ${esc(p.seen||'연결 대기')}</td><td>${btn('등록 취소','revoke','','mini',p.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('아직 연결된 PC가 없습니다.','screen')}</div>`;
  return s+`<div class="supportGrid">${card('db','이 PC를 주 PC로 사용','이 컴퓨터의 장부를 다른 직원과 공유합니다. 자료를 보관할 컴퓨터 한 대에서만 시작하세요.',btn('공유 시작','startShare','link','primary'))}
  ${card('screen','다른 주 PC에 연결','주 PC가 만든 초대 파일을 여세요. 연결 중에는 주 PC의 자료만 보입니다. 각 PC의 별도 장부는 자동으로 합쳐지지 않습니다.',btn('초대 파일 열기','connect','upload'))}</div>
  <div class="panel pad"><h2>여러 PC에서 사용하기</h2><ol><li>신뢰할 수 있는 사내 네트워크에서 주 PC 한 대만 공유를 켭니다.</li><li>주 PC에서 창구별로 초대 파일을 만들고 해당 직원에게만 전달합니다.</li><li>각 PC에서 프로그램을 실행하고 <b>PC 연결 → 초대 파일 열기</b>를 선택합니다.</li><li>연결 후에는 주 PC에서만 전체 백업과 회계 내역 취소가 가능합니다. 모든 등록 PC에서 신도 정보와 거래 내역을 볼 수 있습니다. 상담 기록은 주 PC에서만 볼 수 있습니다.</li></ol><p class="hint">포트 ${net.port}를 인터넷에 공개하지 마세요. 공유를 중지하면 다른 PC는 이 장부에 접근할 수 없습니다.</p></div>`
@@ -118,7 +118,7 @@ actions.startShare=()=>{
  <label class="agree"><input type="checkbox" required>신뢰하는 내부망이며 다른 PC의 장부 열람과 입력을 허용합니다.</label>`,'공유 시작',d=>changeNetwork({op:'start',address:d.get('address')}))
 };
 actions.invite=()=>formLayer('새 PC 초대',field('직원 또는 창구 이름','name','','text',{required:true,limit:30,placeholder:'예: 접수 2번 창구'})+inviteRole()+'<p class="hint">초대 파일은 한 번만 사용할 수 있습니다. 등록 후에는 파일을 폐기하세요.</p>','초대 파일 저장',async d=>{
- const data=await changeNetwork({op:'invite',name:d.get('name'),viewOnly:d.get('access')==='view'});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
+ const data=await changeNetwork({op:'invite',name:d.get('name'),viewOnly:d.get('access')==='view',counterOnly:d.get('access')==='counter'});textFile(data.ticket,'종무실_초대_'+d.get('name').replace(/[^\w가-힣 ]/g,'')+'.kdesk');toast('초대 파일을 15분 안에 사용하세요.')
 });
 actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk)','.kdesk')+'<p class="hint">한 창구에 배정된 .kdesk 파일 하나만 사용하세요. 사용을 마친 파일은 폐기하세요.</p><label class="agree"><input type="checkbox" required>주 PC에서 직접 전달받은 파일입니다. 이 PC의 장부는 따로 유지됩니다.</label>','연결',async d=>{
  if(d.get('file').size>4096)throw Error('올바른 초대 파일을 선택하세요.');
@@ -171,8 +171,10 @@ actions.print=id=>{
  if(r.kind==='event')return paper(r.name+' · 접수 명단',gridPrint(['신청자','접수일','등번호','동참금','남은 금액'],sortByPlace(rows('request').filter(x=>x.eventId===id)).map(x=>[person(x),x.day,x.place,won(x.amount),won(balance(x))])))
 };
 
+function deskRole(peer){return peer.viewOnly?'조회 전용':peer.counterOnly?'간편 접수 입력':'조회 및 입력'}
 function inviteRole(){
- return select('창구 권한','access','write',[['write','조회 및 입력'],['view','조회 전용']])
+ return select('창구 권한','access','write',[['write','조회 및 입력'],['counter','간편 접수 입력'],['view','조회 전용']])+
+ '<p class="hint wide">모든 창구에서 공유 장부를 볼 수 있습니다. ‘간편 접수 입력’은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 기존 내역을 수정하거나 취소할 수 없습니다.</p>'
 }
 actions.batchInvite=()=>{
  formLayer('여러 대 초대',`<p class="note">압축 파일에는 PC마다 한 번씩만 사용할 수 있는 초대 파일이 들어 있습니다. 주 PC를 1번으로 정했다면 2번부터 19개를 만들면 됩니다.</p>
@@ -183,7 +185,7 @@ actions.batchInvite=()=>{
   </div><p id="batchRange" class="hint"></p>
   <label class="agree"><input type="checkbox" required>주 PC에서만 압축을 풉니다. 각 창구에는 그 PC의 파일 하나만 전달합니다. 같은 이름으로 다시 만들면 이전의 미사용 초대가 취소됩니다.</label>`,
   '초대 파일 만들기',async d=>{
-   const payload={op:'batch',name:d.get('name'),minutes:Number(d.get('minutes')),start:Number(d.get('start')),count:Number(d.get('count')),viewOnly:d.get('access')==='view'};
+   const payload={op:'batch',name:d.get('name'),minutes:Number(d.get('minutes')),start:Number(d.get('start')),count:Number(d.get('count')),viewOnly:d.get('access')==='view',counterOnly:d.get('access')==='counter'};
    const blob=await api('network',payload,true);
    download(blob,filename('창구초대')+'.zip');closeLayer(true);S.status=await api('status');draw();
    toast('초대 파일 '+payload.count+'개를 압축해 저장했습니다.')

@@ -127,11 +127,12 @@ function frame(){
  document.documentElement.dataset.layout=S.layout;
  document.documentElement.classList.toggle('readLarge',!!S.large);
  const net=S.status.network;
- document.documentElement.classList.toggle('viewOnly',!!net.viewOnly);
+ document.documentElement.classList.toggle('viewOnly',!!net.viewOnly||!!net.counterOnly);
+ document.documentElement.classList.toggle('limitedCounter',!!net.counterOnly);
  const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${(S.page===k||subPages[S.page]?.[1]===k)?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
  $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
- $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits" placeholder="이름, 초성, 불명, 전화번호로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" role="listbox" aria-label="신도 검색 결과" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
+ $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits" placeholder="이름, 초성, 불명, 전화번호로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" role="listbox" aria-label="신도 검색 결과" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):net.counterOnly?badge('간편 접수 입력','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
  if(S.page==='counter'||net.client&&!S.connected)$('#bar .global').outerHTML=`<div class="counterHeader">${ico('lotus',22)}<span>${esc(office().name||'해주 종무실')}</span></div>`;
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
@@ -229,7 +230,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
  try{
   S.status=await api('status');S.large=!!S.status.large;S.layout=S.status.layout||'modern';watchScreen();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
-  if(initialRoute==='counter')S.page='counter';
+  if(initialRoute==='counter'||!initialRoute&&S.status.network.counterOnly)S.page='counter';
   await sync();draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
   if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){

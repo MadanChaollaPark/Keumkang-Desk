@@ -41,7 +41,7 @@ actions.subscribe=id=>{
 };
 actions.monthSheet=id=>{
  const r=find(id);if(!monthly(r))return;
- const all=monthlyRows(r),due=all.filter(x=>currentDue(x)>0),canWrite=!S.status.network.viewOnly;
+ const all=monthlyRows(r),due=all.filter(x=>currentDue(x)>0),canWrite=!S.status.network.viewOnly&&!S.status.network.counterOnly;
  const amount=sum(all),current=sum(due,balance),upcoming=sum(all.filter(scheduled),balance);
  const stamp=person(r)+' · '+r.name;
  const summary=`<div class="slotStatus"><b>${esc(stamp)}</b><span class="grow"></span>${badge('현재 미납 '+won(current),'sand')}${badge('납부 예정 '+won(upcoming),'blue')}</div>

@@ -60,7 +60,7 @@ actions.printDesks=()=>{
  const lines=[['01','주 PC','관리자',net.hosting?'공유 중':'공유 전',S.bridge?.code||'','□']];
  for(let i=0;i<Math.max(19,peers.length);i++){
   const p=peers[i];
-  lines.push([String(i+2).padStart(2,'0'),p?.name||'',p?.viewOnly?'조회':p?'입력':'',p?.recent?'최근 연결':p?'등록':'',p?codeStatus(p.bookCheck):'','□'])
+  lines.push([String(i+2).padStart(2,'0'),p?.name||'',p?.viewOnly?'조회':p?.counterOnly?'간편':p?'입력':'',p?.recent?'최근 연결':p?'등록':'',p?codeStatus(p.bookCheck):'','□'])
  }
  paper('해주 창구 점검표',`<p>${esc(S.today)}　·　${esc(office().name)}　　담당자 __________________</p>
  <p>한 장부마다 주 PC는 한 대입니다. 각 창구에서 F2로 같은 신도를 조회한 뒤 확인란에 표시하세요. 초대 파일 번호는 지정된 창구 이름과 대조하세요.</p>`+

@@ -7,12 +7,12 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 internal sealed record NetAction(string Op,string? Address=null,string? Name=null,string? Data=null,string? Id=null,
-    int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false);
-internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null);
-internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false);
-internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false);
-internal sealed record Access(string Name,string Token,bool ViewOnly=false);
-internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null);
+    int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false,bool CounterOnly=false);
+internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false);
+internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false);
+internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false);
+internal sealed record Access(string Name,string Token,bool ViewOnly=false,bool CounterOnly=false);
+internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false);
 internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client);
 
 // The browser only talks to its local process. A paired Windows client forwards allowlisted
@@ -59,8 +59,8 @@ internal sealed partial class Sharing
         .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(a=>a.Address).Where(IsPrivate).Select(x=>x.ToString()).Distinct().ToArray();
     public object Info(){
         lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
-            viewOnly=config.Client?.ViewOnly??false,bookCheck=config.Client?.BookCheck,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
-            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.BookCheck,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
+            viewOnly=config.Client?.ViewOnly??false,counterOnly=config.Client?.CounterOnly??false,bookCheck=config.Client?.BookCheck,waiting=invites.Count(x=>x.Value.Expires>DateTime.UtcNow),
+            peers=config.Peers.Select(x=>new{x.Id,x.Name,x.Date,x.ViewOnly,x.CounterOnly,x.BookCheck,seen=seen.GetValueOrDefault(x.Id),recent=seen.TryGetValue(x.Id,out var last)&&string.CompareOrdinal(last,Util.Now.AddSeconds(-90).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture))>=0}).ToArray(),addresses=Addresses(),issue,port};
     }
     X509Certificate2 Certificate(string address){
         var file=Path.Combine(folder,"identity.dat");
@@ -122,13 +122,14 @@ internal sealed partial class Sharing
             case "invite":
                 lock(gate){
                     if(host==null)throw new DeskError("먼저 주 PC에서 공유를 켜 주세요.");
+                    if(a.ViewOnly&&a.CounterOnly)throw new DeskError("창구 권한은 한 가지만 선택하세요.");
                     var name=DeskName(a.Name,30);
                     foreach(var k in invites.Where(i=>i.Value.Expires<DateTime.UtcNow || i.Value.Name==name).Select(i=>i.Key).ToArray())invites.Remove(k);
                     if(config.Peers.Any(x=>x.Name==name))throw new DeskError("이미 등록된 이름입니다.");
                     if(config.Peers.Length+invites.Count>=50)throw new DeskError("먼저 사용하지 않는 연결을 정리하세요.");
                     var token=Util.Secret();
-                    invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15),a.ViewOnly);
-                    return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token,name,sourceCode,a.ViewOnly),Util.Json)};
+                    invites[Util.Dig(token)]=new(name,DateTime.UtcNow.AddMinutes(15),a.ViewOnly,a.CounterOnly);
+                    return new{ticket=JsonSerializer.Serialize(new Ticket(config.Address!,fingerprint!,token,name,sourceCode,a.ViewOnly,a.CounterOnly),Util.Json)};
                 }
             case "withdraw":
                 lock(gate){invites.Clear();}break;
@@ -148,7 +149,7 @@ internal sealed partial class Sharing
                     if(!result.IsSuccessStatusCode)throw new DeskError("이미 사용했거나 만료된 초대입니다. 새 파일을 받아 주세요.");
                     var access=await result.Content.ReadFromJsonAsync<Access>(Util.Json)??throw new DeskError("PC 등록 실패");
                     lock(gate){
-                        Change(config with{Client=new(access.Name,ticket.Address,ticket.Thumbprint,access.Token,access.ViewOnly,check)});
+                        Change(config with{Client=new(access.Name,ticket.Address,ticket.Thumbprint,access.Token,access.ViewOnly,check,access.CounterOnly)});
                         client=CreateClient(ticket.Address,ticket.Thumbprint,access.Token);
                     }
                 }
@@ -162,7 +163,7 @@ internal sealed partial class Sharing
         }
         return Info();
     }
-    internal sealed record PairStatus(string Name,bool ViewOnly);
+    internal sealed record PairStatus(string Name,bool ViewOnly,bool CounterOnly=false);
     // DHCP can change the host address. Never discover hosts, transmit a token
     // to a new identity, or drop a valid pairing on a failed address change.
     async Task ReconnectAt(string? candidate)
@@ -178,7 +179,7 @@ internal sealed partial class Sharing
             if(response.StatusCode==HttpStatusCode.Forbidden)throw new DeskError("이 창구 등록이 해제되었습니다. 주 PC에서 새 초대 파일을 받아 주세요.",403);
             if(!response.IsSuccessStatusCode)throw new DeskError("주 PC의 해주 버전을 확인하세요. 원래 주소를 유지했습니다.",409);
             var verified=await response.Content.ReadFromJsonAsync<PairStatus>(Util.Json,timeout.Token);
-            if(verified==null||verified.Name!=old.Name||verified.ViewOnly!=old.ViewOnly)
+            if(verified==null||verified.Name!=old.Name||verified.ViewOnly!=old.ViewOnly||verified.CounterOnly!=old.CounterOnly)
                 throw new DeskError("등록한 창구와 일치하지 않습니다. 원래 주소를 유지했습니다.",409);
             lock(gate){
                 if(config.Client!=old)throw new DeskError("등록 정보가 바뀌었습니다. 다시 확인하세요.",409);
@@ -197,8 +198,8 @@ internal sealed partial class Sharing
             if(!auth.StartsWith("Bearer ",StringComparison.Ordinal) || !invites.Remove(Util.Dig(auth[7..]),out var invite) || invite.Expires<=DateTime.UtcNow)
                 throw new DeskError("유효한 초대가 필요합니다.",403);
             string token=Util.Secret();
-            Change(config with{Peers=[..config.Peers,new Peer(Util.Id(),invite.Name,Util.Dig(token),Util.Stamp(),invite.ViewOnly,check)]});
-            return new(invite.Name,token,invite.ViewOnly);
+            Change(config with{Peers=[..config.Peers,new Peer(Util.Id(),invite.Name,Util.Dig(token),Util.Stamp(),invite.ViewOnly,check,invite.CounterOnly)]});
+            return new(invite.Name,token,invite.ViewOnly,invite.CounterOnly);
         }
     }
     public Peer? Authorize(string auth){

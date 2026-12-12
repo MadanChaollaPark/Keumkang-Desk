@@ -17,7 +17,7 @@ function counterPage(){
  if(!S.counter||S.counter.instance!==S.instance)resetCounter();
  const c=S.counter,r=counterPerson(),read=S.status.network.viewOnly;
  const stage=c.done?3:r?2:1;
- const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1></div>
+ const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1>${S.status.network.counterOnly?'<p class="hint">신규 신도와 접수·수납을 등록합니다. 수정과 취소는 담당자에게 문의하세요.</p>':''}</div>
  <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${S.status.counterWatch&&!S.status.counterWatch.pending&&stage===1?btn('마지막 저장 확인','lastCounter','book'):''}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
  const wrap=body=>`<div class="counterPage">${top}${paperWork()}${body}</div>`;
@@ -39,7 +39,7 @@ function counterPage(){
  <h2>어느 분이 오셨나요?</h2><p>이름, 불명, 초성 또는 전화번호 끝 네 자리를 입력하세요.</p>
  <div class="counterSearch">${ico('search',25)}<input type="search" id="counterFind" role="combobox" aria-label="간편 창구 신청자 찾기" aria-controls="counterMatches" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="이름 또는 1234"></div>
  <div id="counterMatches" role="listbox" aria-label="신청자 후보" hidden></div>
- <div class="counterHelp"><p>${read?'조회만 가능한 창구입니다.':'아직 장부에 없는 분인가요?'}</p><div class="actions">${read?'':btn('신도 등록','new','addUser','','member')+btn('이름만 입력','counterGuest','plus','soft')}</div></div>
+ <div class="counterHelp"><p>${read?'조회만 가능한 창구입니다.':'아직 장부에 없는 분인가요?'}</p><div class="actions">${read?'':btn('신도 등록',S.status.network.counterOnly?'counterSignup':'new','addUser','','member')+btn('이름만 입력','counterGuest','plus','soft')}</div></div>
  </section>`);
  const pending=r.guest?[]:rows('request').filter(t=>t.link===r.id&&balance(t)>0&&!scheduled(t));
  return wrap(`<section class="panel counterBox">
@@ -68,6 +68,7 @@ actions.counterChoose=id=>{
  if(!find(id))return;
  S.counter={instance:S.instance,id,paper:S.counter?.paper};paintPage();$('#page').focus({preventScroll:true})
 };
+actions.counterSignup=()=>{if(S.status.network.counterOnly)actions.new('member')};
 actions.counterGuest=()=>formLayer('이름만 입력',`<p class="note">신도 등록 없이 이번 접수에만 이름을 적습니다. 미납금을 나중에 받을 때는 기도 · 행사 접수 목록에서 이름으로 찾으세요.</p>${field('신청자 이름','guest','','text',{required:true})}`,'계속',async d=>{
  const guest=d.get('guest').trim();if(!guest)throw Error('이름을 입력하세요.');
  S.counter={instance:S.instance,guest,paper:S.counter?.paper};closeLayer(true);paintPage()

@@ -333,7 +333,7 @@ internal sealed class DeskServer
         }));
         return app;
     }
-    async Task<IResult> Data(HttpContext ctx,string actor,bool admin)
+    async Task<IResult> Data(HttpContext ctx,string actor,bool admin,bool counterOnly=false)
     {
         var r=ctx.Request;
         if(r.Path=="/api/state" && HttpMethods.IsGet(r.Method)){
@@ -343,11 +343,17 @@ internal sealed class DeskServer
         }
         if(r.Path=="/api/work" && HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
-            return Json(store.Execute(await Body<Work>(ctx),actor,admin));
+            var command=await Body<Work>(ctx);
+            if(counterOnly&&command.Op is not ("counter" or "lookupCounter"))
+                throw new DeskError("간편 접수 입력 창구입니다. 간편 창구에서 신도 등록과 접수·수납을 이용하세요.",403);
+            return Json(store.Execute(command,actor,admin));
         }
         if(r.Path=="/api/save" && HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
-            return Json(store.Save(await Body<Entry>(ctx),actor,admin));
+            var entry=await Body<Entry>(ctx);
+            if(counterOnly&&(entry.Op!="save"||entry.Row is not {Kind:"member",Id:"",Rev:0,Deleted:false}||entry.Paid!=0))
+                throw new DeskError("이 창구는 신도 등록과 간편 접수·수납만 할 수 있습니다. 수정과 취소는 주 PC에 문의하세요.",403);
+            return Json(store.Save(entry,actor,admin));
         }
         return Results.NotFound();
     }
@@ -357,8 +363,8 @@ internal sealed class DeskServer
             return Json(net.Enroll(ctx.Request.Headers.Authorization.ToString(),ctx.Request.Headers["X-Haeju-Source"].ToString()));
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
-        if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly));
+        if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly));
         if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method))throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
-        return await Data(ctx,who.Name,false);
+        return await Data(ctx,who.Name,false,who.CounterOnly);
     });
 }
