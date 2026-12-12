@@ -67,11 +67,17 @@ await deskTest(async d=>{
  await accept(d,disputed);assert((await selection(d)).a.sourceHeld);
  const again=await view(d,full);await accept(d,again);assert(!(await selection(d)).a.sourceHeld)
 });
-await deskTest(async d=>{
+if(process.argv[2]){
+ const prior=temp('earlier-sql-');
+ await deskTest(async d=>{
  const preview=await d.api('import',upload(full,'older.sql'));
  await d.api('import',upload(full,'older.sql',{confirm:'yes',version:preview.version,fingerprint:preview.fingerprint}));
+ },{folder:prior,exe:process.argv[2]});
+ await deskTest(async d=>{
  const {a,carry}=await selection(d);await carry(a,200);
  const next=await view(d,people);assert.equal(next.balanceHolds,2);
  await accept(d,next);await blocked(d)
-});
+ },{folder:prior});
+ console.log('PASS 2.0 generic SQL read protected after upgrade');
+}
 console.log('PASS missing and skipped registrations block collection across both counters, people-only refresh, restart and restore. Matching or reconciled data safely reopens collection.');

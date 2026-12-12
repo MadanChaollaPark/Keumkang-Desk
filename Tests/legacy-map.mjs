@@ -14,7 +14,8 @@ DROP DATABASE unused;`;
 await deskTest(async({api,state})=>{
  const preview=await api('import',upload(sample,'example.sql'));assert.equal(preview.total,11);
  assert.equal((await state()).rows.length,0);
- await api('import',upload(sample,'example.sql',{confirm:'yes',fingerprint:preview.fingerprint,version:preview.version}));
+ const proof=await api('bridge/file',upload(sample,'example.sql'));assert.equal(proof.held,0);
+ await api('bridge/apply',{ticket:proof.ticket,checkedDate:true});
  const {rows}=await state(),get=name=>rows.find(r=>r.name===name),cat=label=>rows.find(r=>r.category===label);
  assert.equal(get('연습자녀').day,'2000-02-30');assert.equal(get('연습자녀').calendar,'음력');
  assert.equal(get('연습자녀').link,get('연습부모').id);

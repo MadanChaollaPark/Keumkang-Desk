@@ -41,14 +41,20 @@ actions.bridgeConnect=()=>{
  const toggle=()=>{const local=mode.value==='installed';$('#manualSource').disabled=local;$('#manualSource').hidden=local;$('#fromInstalled').hidden=!local};
  mode.onchange=toggle;toggle()
 };
-actions.bridgeFile=()=>{
- formLayer('금강 SQL 백업 열기',`<p class="note">금강에서 만든 SQL 백업의 복사본을 선택하세요. 원본 파일은 실행하거나 변경하지 않습니다. 새 백업을 같은 방법으로 갱신할 수 있습니다.</p>
- ${filePick('금강 SQL 백업 · 512MB 이하','.sql,.zip,.gz')}${backupScope()}
+function backupOptions(){
+ return `${backupScope()}
  <p class="hint">.sql 또는 .sql.gz 파일과 SQL 백업 하나가 들어 있는 ZIP을 사용할 수 있습니다. 영수증 PDF와 설치 폴더에는 금강 장부가 없을 수 있습니다.</p>
  ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부의 백업입니다. 이 PC의 장부 코드를 연결합니다.</label>':''}
  ${S.bridge?' <label class="agree"><input type="checkbox" required>이전에 연결한 장부와 같은 곳에서 받은 백업입니다.</label>':''}
  <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>
- ${btn('백업끼리 대조','compareBackups','search','soft')}`,'미리 보기',(data,form)=>{data.set('scope',chosenScope(data));data.delete('scopeYear');return readBridge('file',data,form)})
+ ${btn('백업끼리 대조','compareBackups','search','soft')}`
+}
+function submitBackup(data,form){
+ data.set('scope',chosenScope(data));data.delete('scopeYear');return readBridge('file',data,form)
+}
+actions.bridgeFile=()=>{
+ formLayer('금강 SQL 백업 열기',`<p class="note">금강에서 만든 SQL 백업의 복사본을 선택하세요. 원본 파일은 실행하거나 변경하지 않습니다. 새 백업을 같은 방법으로 갱신할 수 있습니다.</p>
+ ${filePick('금강 SQL 백업 · 512MB 이하','.sql,.zip,.gz')}${backupOptions()}`,'미리 보기',submitBackup)
 };
 actions.bridgeRefresh=async()=>{
  showLayer('금강 DB 갱신',`<p class="note" id="checking">저장된 설정으로 최신 자료를 읽고 있습니다. 현재 해주 장부는 그대로입니다.</p>`);

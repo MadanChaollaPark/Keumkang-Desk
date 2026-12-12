@@ -430,6 +430,8 @@ internal sealed class DeskServer
                     }finally{manage.Release();}
                 }
                 var plan=Import.Parse(bytes,Path.GetExtension(file.FileName).TrimStart('.').ToLowerInvariant());
+                if(confirm&&!demo&&plan.Format.StartsWith("SQL",StringComparison.Ordinal))
+                    throw new DeskError("금강 SQL 백업은 전환 모드에서 장부와 자료 범위를 대조한 후 반영하세요.",409);
                 if(confirm && plan.Fingerprint!=form["fingerprint"].ToString())throw new DeskError("미리 본 파일과 다릅니다. 다시 확인해 주세요.");
                 var expected=long.TryParse(form["version"],out var ver)?ver:-1;
                 await manage.WaitAsync(ctx.RequestAborted);

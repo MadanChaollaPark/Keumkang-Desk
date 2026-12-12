@@ -70,8 +70,12 @@ try{
  const plan=await api('import',form(sql,'fixture.sql'));
  assert.equal(plan.total,4);assert.equal(plan.added.member,2);
  assert(!(await api('state')).rows.some(x=>x.name==='연습용'));
- await api('import',form(sql,'fixture.sql',{confirm:'yes',fingerprint:plan.fingerprint,version:plan.version}));
- await api('import',form(sql,'fixture.sql'),400);
+ await api('import',form(sql,'fixture.sql',{confirm:'yes',fingerprint:plan.fingerprint,version:plan.version}),409);
+ const reviewed=await api('bridge/file',form(sql,'fixture.sql'));
+ assert.equal(reviewed.added,4);
+ await api('bridge/apply',{ticket:reviewed.ticket,checkedDate:true});
+ assert.equal((await api('bridge/file',form(sql,'fixture.sql'))).added,0);
+ await api('import',form(sql,'fixture.sql'),409);
  await api('import',form("INSERT INTO sindo1 VALUES ('bad')",'broken.sql'),400);
  const csv='이름,불명,휴대전화,주소\r\n신규,봄,010-0000-2222,"서울, 연습동"';
  const layout=await api('import',form(csv,'sample.csv'));assert.equal(layout.total,1);
