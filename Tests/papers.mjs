@@ -12,14 +12,15 @@ await launch(async(page,errors,root,url)=>{
   const res=await fetch(url.origin+'/api/'+path,{method:'POST',headers,body:JSON.stringify({nonce:nonce(),...params})});
   assert.equal(res.status,status);return res.json()
  };
- const save=row=>send('save',{op:'save',row});
+ const save=(row,similarRev)=>send('save',{op:'save',row,similarRev});
  const day='2026-01-12';
  await save({kind:'office',name:'해주 연습 사찰'});
  const member=await save({kind:'member',name:'연습신도',address:'연습 주소 미출력',day:'1976-01-02',calendar:'양력',relation:'대주'});
  const e=await save({kind:'event',name:'새해 연등',day,numberFrom:1,numberTo:36});
+ let reviewed;
  for(let i=1;i<=9;i++){
   const s=i<=3?await save({kind:'spirit',name:'예시영가'+i,category:'연습',link:member.id}):null;
-  await save({kind:'request',eventId:e.id,name:'새해 연등',day,link:member.id,amount:2000,category:'연등',intention:'가정의 평안과 건강을 기원합니다.',spiritId:s?.id})
+  reviewed=(await save({kind:'request',eventId:e.id,name:'새해 연등',day,link:member.id,amount:2000,category:'연등',intention:'가정의 평안과 건강을 기원합니다.',spiritId:s?.id},reviewed)).version;
  }
  const before=(await state()).rows.filter(r=>r.kind==='request');
  const data={op:'prayers',mode:'replace',intention:'새 내용',reason:'연습',picks:before.map(x=>({id:x.id,rev:x.rev}))};

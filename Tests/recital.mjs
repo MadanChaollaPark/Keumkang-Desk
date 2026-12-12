@@ -5,14 +5,15 @@ await launch(async(page,errors,root,url)=>{
  const h={Authorization:'Bearer '+url.hash.slice(1),'Content-Type':'application/json'};
  const state=async()=>await (await fetch(url.origin+'/api/state',{headers:h})).json();
  h['X-Desk-Instance']=(await state()).instance;
- const save=async row=>{
-  const res=await fetch(url.origin+'/api/save',{method:'POST',headers:h,body:JSON.stringify({op:'save',row,nonce:nonce()})});
+ const save=async (row,similarRev)=>{
+  const res=await fetch(url.origin+'/api/save',{method:'POST',headers:h,body:JSON.stringify({op:'save',row,nonce:nonce(),similarRev})});
   if(!res.ok)throw Error(await res.text());return res.json()
  };
  const m=await save({kind:'member',name:'연습보살',phone:'010-0000-1000',address:'연습 주소',note:'비공개메모',day:'1965-11-23'});
  const spirit=await save({kind:'spirit',name:'연습영가',link:m.id});
  const event=await save({kind:'event',name:'정월 기도',day:'2026-01-01',numberFrom:1,numberTo:42});
- for(let i=1;i<=3;i++)await save({kind:'request',link:m.id,name:'정월 기도',eventId:event.id,amount:32500,day:'2026-01-01',intention:'온 가족의 건강과 평안을 기원합니다.',note:'비공개접수',spiritId:i===3?spirit.id:null});
+ let reviewed;
+ for(let i=1;i<=3;i++)reviewed=(await save({kind:'request',link:m.id,name:'정월 기도',eventId:event.id,amount:32500,day:'2026-01-01',intention:'온 가족의 건강과 평안을 기원합니다.',note:'비공개접수',spiritId:i===3?spirit.id:null},reviewed)).version;
  const initial=await state();
  const click=s=>page.locator(s).first().click();
  await page.reload();await page.locator('.hero').waitFor();
