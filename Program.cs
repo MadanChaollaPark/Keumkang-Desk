@@ -41,13 +41,13 @@ internal static class Program
             if(!File.Exists(marker))File.WriteAllText(marker,demo?"practice":"office");
             using var store=new Store(folder);
             if(demo && store.Empty)Sample.Seed(store);
-            string token=Util.Secret();
+            var session=new LocalSession(folder);
             using var cancel=new CancellationTokenSource();
             int testPort=quiet&&int.TryParse(Arg("--test-port"),out var tcp)&&tcp is >=49152 and <=65535?tcp:48571;
             var desk=new DeskServer(store,demo,quiet && args.Contains("--test-loopback"),testPort);
-            var web=desk.Local(token,cancel,quiet);
+            var web=desk.Local(session,cancel,quiet);
             web.StartAsync().GetAwaiter().GetResult();
-            string Url(string target)=>web.Urls.Single()+"/"+(target==""?"":"?open="+target)+"#"+token;
+            string Url(string target)=>web.Urls.Single()+"/"+(target==""?"":"?open="+target)+"#"+session.Open();
             desk.StartSharing().GetAwaiter().GetResult();
             void Open(string target=""){
                 try{Process.Start(new ProcessStartInfo(Url(target)){UseShellExecute=true});}
@@ -171,8 +171,9 @@ internal sealed class DeskServer
         if(c.Request.ContentLength is null || c.Request.ContentLength>limit || !c.Request.HasJsonContentType())throw new DeskError("요청 형식을 확인해 주세요.");
         return await JsonSerializer.DeserializeAsync<T>(c.Request.Body,Util.Json,c.RequestAborted)??throw new DeskError("입력 자료가 없습니다.");
     }
-    public WebApplication Local(string token,CancellationTokenSource cancel,bool quiet)
+    public WebApplication Local(LocalSession session,CancellationTokenSource cancel,bool quiet)
     {
+        string? shutdown=quiet?session.Open():null;
         var source=new SourceLocator(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source,new BackupPicker(quiet?store.Folder:null));
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
@@ -185,10 +186,16 @@ internal sealed class DeskServer
                 return Results.StatusCode(403);
             if(HttpMethods.IsGet(r.Method) && assets.TryGetValue(p=="/"?"/index.html":p,out var a))return Results.Bytes(a.Bytes,a.ContentType);
             if(!p.StartsWith("/api/",StringComparison.Ordinal))return Results.NotFound();
-            if(!Util.Eq("Bearer "+token,r.Headers.Authorization.ToString()))throw new DeskError("이 창의 연결이 만료됐습니다. 종무실 아이콘을 다시 열어 주세요.",401);
+            string header=r.Headers.Authorization.ToString();
+            if(p=="/api/test-stop"&&quiet&&HttpMethods.IsPost(r.Method)&&Util.Eq("Bearer "+shutdown,header)){
+                ctx.Response.OnCompleted(()=>{cancel.Cancel();return Task.CompletedTask;});return Json(new {ok=true});
+            }
+            session.Check(header);
+            if(p=="/api/screen"&&HttpMethods.IsPost(r.Method))
+                return Json(session.Handle(header,await Body<ScreenCommand>(ctx,512)));
             string pref=Path.Combine(store.Folder,"layout.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
-            if(p=="/api/status")return Json(new {demo,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
@@ -198,9 +205,6 @@ internal sealed class DeskServer
             if(p=="/api/practice" && HttpMethods.IsPost(r.Method) && !demo && !quiet){
                 Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--demo"){UseShellExecute=false,CreateNoWindow=true});
                 return Json(new {ok=true});
-            }
-            if(p=="/api/test-stop" && quiet && HttpMethods.IsPost(r.Method)){
-                ctx.Response.OnCompleted(()=>{cancel.Cancel();return Task.CompletedTask;});return Json(new {ok=true});
             }
             if(p=="/api/network" && HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("연습 장부에서는 공유하지 않습니다.");

@@ -35,7 +35,7 @@ async function api(path,data,blob=false){
  if(data && !(data instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(data)}
  let res;
  try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(/^(bridge|import|restore|backup|copies)/.test(path)?210000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
- if(!res.ok){let err;try{err=await res.json()}catch{}throw Object.assign(Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.'),{status:res.status})}
+ if(!res.ok){if(res.status===401)endScreen();let err;try{err=await res.json()}catch{}throw Object.assign(Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.'),{status:res.status})}
  return blob?res.blob():res.json()
 }
 function toast(text,error=false){
@@ -133,7 +133,7 @@ function frame(){
  const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${(S.page===k||subPages[S.page]?.[1]===k)?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
  $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
- $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
+ $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
  document.documentElement.classList.toggle('practice',!!S.status.demo);
@@ -219,10 +219,11 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.returnValue=''}});
 window.addEventListener('DOMContentLoaded',async()=>{
+ if(!token){endScreen();return}
  try{
   S.status=await api('status');S.layout=S.status.layout||'modern';await sync();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':'home';
-  draw();if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
+  draw();watchScreen();if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   frame();
   $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`

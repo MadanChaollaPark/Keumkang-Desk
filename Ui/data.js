@@ -11,7 +11,7 @@ actions.help=()=>showLayer('사용 안내',`
  <p>자료를 보관할 주 PC 한 대에서만 기존 장부를 가져오세요. 다른 PC는 PC 연결에서 초대 파일을 열어야 같은 장부를 봅니다. 공유 중에는 주 PC를 켜 두세요.</p>
  <h3>하루를 마칠 때</h3><p>주 PC에서 오늘 입출금을 확인한 뒤 자료 관리 → 백업 저장을 선택합니다. 다운로드한 .kdb 파일과 비밀번호를 따로 보관하세요.</p>
  <p>창을 닫아도 해주는 켜져 있습니다. Windows 알림 영역에서 연꽃 아이콘을 우클릭하면 종료할 수 있습니다.</p><p class="hint">해주보살, 해주새요!　·　해주 종무실</p></div>`,
- btn('닫기','close')+(!S.status.demo?btn('처음 설정','openSetup','settings'):'')+(!S.status.demo&&!S.status.sandbox?btn('연습 장부 열기','practice','book','primary'):''));
+ btn('닫기','close')+btn('화면 로그아웃','screenOptions','logout')+(!S.status.demo?btn('처음 설정','openSetup','settings'):'')+(!S.status.demo&&!S.status.sandbox?btn('연습 장부 열기','practice','book','primary'):''));
 actions.practice=async()=>{await api('practice',{});closeLayer(true);toast('별도의 연습 장부를 엽니다.')};
 function download(blob,name){
  const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
@@ -107,7 +107,7 @@ actions.audit=async()=>{
 };
 async function changeNetwork(payload){
  const data=await api('network',payload);closeLayer(true);
- if(['connect','disconnect'].includes(payload.op)){location.reload();return}
+ if(['connect','disconnect'].includes(payload.op)){screenChannel?.postMessage('role');location.reload();return}
  S.status=await api('status');draw();return data
 }
 actions.startShare=()=>{

@@ -1,5 +1,6 @@
 'use strict';
 const glyphs={
+logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
 bridge:'M3 7h17l-4-4m4 4-4 4M21 17H4l4-4m-4 4 4 4',
 help:'M12 21a9 9 0 1 0 0-18a9 9 0 1 0 0 18M9 9a3 3 0 1 1 4 3c-.8.4-1 1-1 2M12 17h.1',
 home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
