@@ -18,7 +18,7 @@ function counterPage(){
  const c=S.counter,r=counterPerson(),read=S.status.network.viewOnly;
  const stage=c.done?3:r?2:1;
  const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1></div>
- <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):btn('종이 접수','paperMenu','book')}${goLink('오늘의 종무','home')}</div></div>
+ <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
  const wrap=body=>`<div class="counterPage">${top}${paperWork()}${body}</div>`;
  if(!S.connected)return wrap(`<section class="panel counterBox">${empty('주 PC에 연결할 수 없습니다.','screen','저장 여부를 확인할 때까지 다시 입력하지 마세요.')}${btn('다시 연결','refresh','refresh','primary')}</section>`);

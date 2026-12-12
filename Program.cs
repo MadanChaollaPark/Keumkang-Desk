@@ -211,6 +211,10 @@ internal sealed class DeskServer
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
             if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
+            if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
+                if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
+                return Json(books.Shortcut(await Body<ShortcutCommand>(ctx,256)));
+            }
             if(p=="/api/reading"&&HttpMethods.IsPost(r.Method)){
                 var body=await Body<Dictionary<string,bool>>(ctx,128);
                 if(!body.TryGetValue("large",out bool large))throw new DeskError("글씨 크기를 선택하세요.");

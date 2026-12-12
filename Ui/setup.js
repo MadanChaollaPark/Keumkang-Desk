@@ -43,7 +43,7 @@ function setupView(){
  `<div class="panel launchLine setupGuide"><span class="chip green">${ico('db',24)}</span><div class="grow">
  <h2>${esc(client?S.status.operatorName+' · 연결 창구':hosting?'주 PC · 공유 중':'이 PC의 해주 장부')}</h2>
  <p>신도 ${fmt(s)}명 · 접수 ${fmt(r)}건 · ${b?'금강 최종 확인 '+esc(b.at):'금강 자료를 아직 연결하지 않았습니다.'}</p></div>
- ${!S.status.sandbox?btn('연습 장부 열기','practice','book'):''}</div>
+ ${btn('바탕화면 바로가기','shortcut','screen','soft',client?'counter':'home')}${!S.status.sandbox?btn('연습 장부 열기','practice','book'):''}</div>
  <div class="guideColumns">${client?'':`<section class="panel setupBody"><span class="eyebrow">자료를 보관할 한 대</span><h2>주 PC</h2>
  ${setupStep(1,'사찰과 원본을 확인하세요','기존 프로그램과 백업 원본은 그대로 두세요. 금강이 실행되는 PC에서 가장 최근 거래일과 낯익은 가구를 먼저 적어 두면 좋습니다.',btn('사찰 정보','office','settings')+homeButton('전환 모드','bridge','bridge','soft'),!!office().name)}
  ${setupStep(2,'금강 자료를 한 번만 불러오세요','외장 드라이브의 금강 SQL 백업 사본을 선택하거나 읽기 전용 연결을 사용하세요. 미리 보기에서 가구와 금액을 확인한 뒤 반영하세요.',btn('SQL 백업 열기','bridgeFile','upload','primary')+btn('외장 백업 찾기','externalFolder','search')+btn('금강 DB 연결','bridgeConnect','db'),!!b)}
@@ -66,4 +66,15 @@ actions.printDesks=()=>{
  <p>한 장부마다 주 PC는 한 대입니다. 각 창구에서 F2로 같은 신도를 조회한 뒤 확인란에 표시하세요. 초대 파일 번호는 지정된 창구 이름과 대조하세요.</p>`+
  gridPrint(['순번','창구 이름','권한','연결','장부 코드','조회 확인'],lines)+
  '<p>코드가 다른 창구는 같은 장부인지 다시 확인하세요. 사용한 초대 파일과 압축 파일은 안전하게 정리하세요. 하루를 마치면 주 PC에서 백업하세요.</p>','listprint')
+};
+
+actions.shortcut=mode=>{
+ if(S.status.demo)return;
+ formLayer('바탕화면 바로가기',`<p class="note">이 PC에서 해주를 시작할 화면을 선택하세요. 창구 직원은 ‘간편 창구’로 바로 들어갈 수 있습니다.</p>
+ ${select('바로 열 화면','mode',mode||'counter',[['counter','간편 창구 · 검색과 접수'],['home','종무실 · 전체 메뉴']])}
+ <p class="hint">이 Windows 계정의 해주 폴더에 실행 파일을 복사하고 바탕화면에 바로가기를 만듭니다. 금강과 장부는 그대로 둡니다. 공유 설정이나 초대 파일을 복사하지 않습니다.</p>
+ <p class="hint">새 버전을 받은 경우 새 Haeju.exe를 실행한 뒤 여기서 같은 바로가기를 다시 만드세요. 이미 실행 중이면 먼저 해주를 종료하세요.</p>`,'바로가기 만들기',async d=>{
+  const result=await api('shortcut',{mode:d.get('mode'),confirm:true});
+  showLayer('바로가기를 만들었습니다',`<p class="note">바탕화면에서 <b>${esc(result.label)}</b> 아이콘을 두 번 누르세요. 이 PC의 현재 해주 장부가 열립니다.</p>`,btn('확인','close','check','primary'),'narrow')
+ })
 };

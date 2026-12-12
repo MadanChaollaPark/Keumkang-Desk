@@ -8,7 +8,7 @@ internal sealed record BookAction(string Op,string? Name=null,string? Id=null,st
 
 // Named workspaces have independent databases, backup histories and pairing settings.
 // Only generated identifiers can be opened. A browser request cannot supply a path.
-internal sealed class Books
+internal sealed partial class Books
 {
     const string Default="main";
     readonly string primary;
