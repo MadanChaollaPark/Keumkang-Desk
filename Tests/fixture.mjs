@@ -1,4 +1,5 @@
 // Temporary executable profile and test-only requests to the local desk.
+import {testPort} from './loopback.mjs';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ export function upload(data,name,extra={}){
  return parts;
 }
 export async function launchDesk({folder=temp(),demo=false,lan=false,port=0,book='',rescue=false,offline=false,exe=process.env.EXE||'bin/Release/net10.0-windows/win-x64/Haeju.exe'}={}){
+ if(lan)port=await testPort(port);
  const ep=path.join(folder,nonce()+'.txt');
  const p=spawn(path.resolve(exe),['--headless','--data',folder,'--endpoint',ep,...(book?['--book',book]:[]),...(demo?['--demo']:[]),...(rescue?['--rescue']:[]),...(lan?['--test-loopback','--test-port',String(port)]:[])],{windowsHide:true,stdio:'ignore'});
  try{

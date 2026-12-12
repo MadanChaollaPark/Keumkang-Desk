@@ -73,10 +73,15 @@ try {
         if ($Browser) { Register-DeskTest search-load @('50000') }
     }
     if ($OfficeSeats) {
+        $continuity = $OfficeSeats -ge 4 -and ($OfficeSeats % 2) -eq 0
         if ($AlternateDeskExecutable) {
             if (!$List) { $AlternateDeskExecutable = (Resolve-Path -LiteralPath $AlternateDeskExecutable).Path }
+            if ($continuity) { Register-DeskTest continuity @("$OfficeSeats",$AlternateDeskExecutable) }
             Register-DeskTest browser-office @("$OfficeSeats",$AlternateDeskExecutable)
-        } else { Register-DeskTest browser-office @("$OfficeSeats") }
+        } else {
+            if ($continuity) { Register-DeskTest continuity @("$OfficeSeats") }
+            Register-DeskTest browser-office @("$OfficeSeats")
+        }
     }
     if ($Endurance) {
         Register-DeskTest idle

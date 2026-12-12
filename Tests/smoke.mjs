@@ -1,4 +1,5 @@
 // Synthetic data only. All test endpoints are on 127.0.0.1.
+import {testPort} from './loopback.mjs';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,9 +10,10 @@ const exe=path.resolve(process.argv[2]||'bin/Release/net10.0-windows/win-x64/Hae
 const parent=path.resolve(process.env.DESK_TEST_ROOT||'artifacts');fs.mkdirSync(parent,{recursive:true});
 const root=fs.mkdtempSync(path.join(parent,'check-')), active=new Set();
 const nonce=()=>crypto.randomUUID().replaceAll('-','');
+const port=await testPort();
 async function start(name,demo=false){
  const dest=path.join(root,nonce()+'.txt');
- const proc=spawn(exe,['--headless','--test-loopback','--endpoint',dest,'--data',path.join(root,name),...(demo?['--demo']:[])],{windowsHide:true,stdio:'ignore'});
+ const proc=spawn(exe,['--headless','--test-loopback','--test-port',String(port),'--endpoint',dest,'--data',path.join(root,name),...(demo?['--demo']:[])],{windowsHide:true,stdio:'ignore'});
  active.add(proc);
  for(let i=0;!fs.existsSync(dest)&&i<450;i++){
   if(proc.exitCode!=null)throw Error('Startup '+proc.exitCode+' '+(fs.existsSync(dest+'.error')?fs.readFileSync(dest+'.error','utf8'):''));
@@ -33,7 +35,7 @@ function form(data,name,more={}){let body=new FormData();body.set('file',new Blo
 function secure(invite,route,obj,instance=''){
  return new Promise((resolve,reject)=>{
   assert.equal(invite.address,'127.0.0.1');const body=Buffer.from(JSON.stringify(obj));
-  const req=request({hostname:'127.0.0.1',port:48571,method:'POST',path:'/haeju-'+invite.release+'/api/'+route,agent:false,rejectUnauthorized:false,
+  const req=request({hostname:'127.0.0.1',port,method:'POST',path:'/haeju-'+invite.release+'/api/'+route,agent:false,rejectUnauthorized:false,
     headers:{Authorization:'Bearer '+invite.secret,'Content-Type':'application/json','Content-Length':body.length,'X-Desk-Instance':instance}},res=>{
      let text='';res.setEncoding('utf8');res.on('data',s=>text+=s);res.on('end',()=>res.statusCode===200?resolve(JSON.parse(text)):reject(Error(route+' '+res.statusCode+' '+text.slice(0,100))));
     });

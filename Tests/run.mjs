@@ -1,3 +1,4 @@
+import {testPort} from './loopback.mjs';
 import {chromium} from 'playwright-core';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -7,6 +8,7 @@ import assert from 'node:assert/strict';
 const defaultExe='./bin/Release/net10.0-windows/win-x64/Haeju.exe';
 export async function launch(action,{demo=true,width=1440,height=960,seed=null,lan=false,port=0,offline=false,entry='',book='',exe=process.env.EXE||defaultExe}={}){
  fs.mkdirSync('artifacts',{recursive:true});const root=fs.mkdtempSync(path.resolve('artifacts/run-')), endpoint=path.join(root,'endpoint.txt');
+ if(lan)port=await testPort(port);
  if(seed)await seed(root);
  const proc=spawn(path.resolve(exe),['--headless','--data',root,...(demo?['--demo']:[]),...(lan?['--test-loopback','--test-port',String(port)]:[]),...(entry?[entry]:[]),...(book?['--book',book]:[]),'--endpoint',endpoint],{windowsHide:true,stdio:'ignore'});
  let url,browser;
