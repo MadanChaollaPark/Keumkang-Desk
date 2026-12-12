@@ -45,8 +45,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                         throw new DeskError("저장한 설정과 장부가 다릅니다. 전환 모드에서 연결을 확인하세요.",409);
                     var source=await MySqlSource.Read(input.Resolve(locator),ct);
                     ct.ThrowIfCancellationRequested();
-                    var preview=store.Prepare(source);
-                    store.Apply(preview,[],true);
+                    store.ApplyScheduled(source);
                     issue=null;Schedule(minutes);
                 }catch(DeskError ex){
                     issue=ex.Message;

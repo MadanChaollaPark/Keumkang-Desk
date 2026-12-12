@@ -1,5 +1,5 @@
 'use strict';
-const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|ysgs|sujicd|hsjeobsu|yghs|hmaster|kg):/.test(r.external||'');
+const fromKumgang=r=>!!r.sourceHash||/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|ysgs|sujicd|hsjeobsu|yghs|hmaster|kg):/.test(r.external||'');
 let sourceCode='',sourceCaution=false;
 actions.compareSource=async()=>{
  const response=await api('source-id',{});
@@ -23,6 +23,7 @@ function legacyCounts(){
 }
 function bridgeState(){
  const b=S.bridge,o=S.status.bridgeOptions||{},different=sourceCode&&b&&!b.code.startsWith('FILE')&&b.code!==sourceCode;
+ const paused=rows('history').filter(h=>h.sourceHeld).length;
  const caption=o.checking?'자동 확인 중':o.issue?'갱신 확인 필요':o.minutes?'자동 갱신 · '+o.minutes+'분':b?.mode==='db'?'직접 갱신':'백업 파일';
  return (b?`<section class="panel bridgeStatus">
  <div><div class="bridgeLabel">${badge(caption,o.issue?'sand':'green')}<b>${b.mode==='db'?'금강 DB':'금강 SQL'} · ${esc(b.code)}</b></div>
@@ -30,7 +31,7 @@ function bridgeState(){
  <p>마지막 읽기　<strong>${esc(b.at)}</strong>　·　${esc(scopeLabel(b.scope))}${o.next?'　·　다음 확인 '+esc(o.next):''}</p>
  <p>추가 ${fmt(b.added)}건　갱신 ${fmt(b.updated)}건${b.linked?' (신도 연결 '+fmt(b.linked)+'명 포함)':''}　유지 ${fmt(b.same)}건　보류 ${fmt(b.held+b.skipped)}건　원본에서 찾지 못함 ${fmt(b.absent)}건</p></div>
  ${S.status.admin?`<div class="actions">${o.saved?btn('지금 갱신','bridgeRefresh','refresh','primary'):''}${o.minutes?btn('자동 갱신 중지','bridgePause'):''}${o.saved?btn('연결 정보 지우기','bridgeForget','','subtle'):''}</div>`:''}
- </section>${S.status.admin?sourceInventory(b.coverage):''}`:'')+(o.issue?`<p class="note warn">${esc(o.issue)} 마지막으로 불러온 자료는 계속 사용할 수 있습니다.</p>`:'')+(different?'<p class="note warn">이 PC의 금강 코드와 해주에서 불러온 장부의 코드가 다릅니다. 담당자와 확인해 주세요.</p>':'')
+ </section>${paused?`<p class="note warn"><b>이전 행사 ${fmt(paused)}건 수납 보류</b>　주 PC에서 최신 행사 명단과 금액을 대조해 주세요. 보류된 접수는 확인 전까지 입금할 수 없습니다.</p>`:''}${S.status.admin?sourceInventory(b.coverage):''}`:'')+(o.issue?`<p class="note warn">${esc(o.issue)} 마지막으로 불러온 자료는 계속 사용할 수 있습니다.</p>`:'')+(different?'<p class="note warn">이 PC의 금강 코드와 해주에서 불러온 장부의 코드가 다릅니다. 담당자와 확인해 주세요.</p>':'')
 }
 function bridgeView(){
  const admin=S.status.admin;

@@ -126,6 +126,14 @@ internal sealed partial class Store
         save.CommandText="INSERT OR REPLACE INTO bridge VALUES (1,$b)";
         save.Parameters.AddWithValue("$b",JsonSerializer.Serialize(value,Util.Json));save.ExecuteNonQuery();
     }
+    static Row HoldBalance(Row previous)=>previous with {
+        SourceHeld=true,ReviewNote="최근 금강 자료에서 확인하지 못했습니다. 전환 모드에서 행사 내역을 다시 불러오세요."
+    };
+    static bool CheckCollection(Row? r,HashSet<string> carried)=>
+        r is {Kind:"history",Deleted:false,Category:"이전 행사",ReviewNote:null}&&
+        (r.LegacyDue>0||carried.Contains(r.Id));
+    HashSet<string> LinkedHistory()=>rows.Values.Where(r=>r is {Deleted:false,Kind:"request",OriginId:not null})
+        .Select(r=>r.OriginId!).ToHashSet(StringComparer.Ordinal);
     // Preview never mutates cached rows. Every link is mapped before comparison so stable
     // identities survive changes in source order and local IDs stay valid on subsequent reads.
     public BridgeBatch Prepare(LegacySnapshot source,HashSet<string>? takeSource=null,Dictionary<string,string>? matches=null)
@@ -249,15 +257,13 @@ internal sealed partial class Store
             // letting a cashier collect against the previous, unconfirmed snapshot.
             // A people-only pass neither sets nor clears this hold.
             var disputed=problems.Select(p=>p.Key).ToHashSet(StringComparer.Ordinal);
-            var taken=rows.Values.Where(r=>r is {Deleted:false,Kind:"request",OriginId:not null})
-                .Select(r=>r.OriginId!).ToHashSet(StringComparer.Ordinal);
+            var taken=LinkedHistory();
             // Use the aligned lookup key. When a backup first supplies serial
             // numbers, the stored external reference still contains the old key.
             var holds=source.Scope=="people"?Array.Empty<Row>():current.Where(kv=>
-                kv.Value is {Kind:"history",Deleted:false,Category:"이전 행사",ReviewNote:null} r&&
-                (r.LegacyDue>0||taken.Contains(r.Id))&&
-                (!incoming.Contains(kv.Key)||excluded.Contains(r.Id)||disputed.Contains(kv.Key)))
-                .Select(kv=>kv.Value with {SourceHeld=true,ReviewNote="최근 금강 자료에서 확인하지 못했습니다. 전환 모드에서 행사 내역을 다시 불러오세요."}).ToArray();
+                CheckCollection(kv.Value,taken)&&
+                (!incoming.Contains(kv.Key)||excluded.Contains(kv.Value.Id)||disputed.Contains(kv.Key)))
+                .Select(kv=>HoldBalance(kv.Value)).ToArray();
             var changes=add.Concat(update).ToDictionary(x=>x.Id);
             Row? Final(string id)=>changes.GetValueOrDefault(id)??Find(id);
             foreach(var r in rows.Values.Where(x=>!x.Deleted&&!changes.ContainsKey(x.Id)).Concat(changes.Values)){
@@ -275,6 +281,29 @@ internal sealed partial class Store
                     PriorDate=bridge?.LastDatedSource??(bridge?.Mode=="db"?bridge.At:null)
                 };
         }
+    }
+    // An unrelated cashier transaction cannot stale a scheduled read between
+    // comparison and application. Network I/O completes before taking this lock.
+    internal void ApplyScheduled(LegacySnapshot source)
+    {
+        lock(gate)Apply(Prepare(source),[],true);
+    }
+    void PauseUnverifiedCollections(BridgeBatch batch)
+    {
+        // No source edits are accepted when the scheduled pass is refused.
+        // Record only the collection holds, including for rows that would have
+        // changed if another conflict had not stopped the entire refresh.
+        if(batch.Source.Scope=="people")return;
+        var carried=LinkedHistory();
+        var holds=batch.BalanceHolds.ToList();
+        foreach(var row in batch.Update){
+            var old=Find(row.Id);
+            if(CheckCollection(old,carried)&&old!.SourceHash!=row.SourceHash)
+                holds.Add(HoldBalance(old));
+        }
+        if(holds.Count==0)return;
+        Checkpoint("auto",true);
+        Commit(holds,"주 PC","금강 수납 보류");
     }
     public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false,bool recheck=false)
     {
@@ -294,8 +323,10 @@ internal sealed partial class Store
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
             var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource,preview.Matches);
             var source=batch.Source;
-            if(automatic&&(source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
+            if(automatic&&(source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복")))){
+                PauseUnverifiedCollections(batch);
                 throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
+            }
             var list=batch.Add.Concat(batch.Update).Concat(batch.BalanceHolds).Select(x=>x with {}).ToList();
             string? checkpoint=null;
             if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint(automatic?"auto":"bridge",automatic);
