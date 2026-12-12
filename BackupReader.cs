@@ -20,6 +20,14 @@ internal static partial class Import
         public string Scope=>scope;
         public string? Year {get;}=SourceScope.Year(scope);
         public int Rows;
+        public SourceInventory Inventory {get;}=new();
+        public bool Relevant(string value)
+        {
+            if(Applies(value))return true;
+            if(value.StartsWith("INSERT",StringComparison.OrdinalIgnoreCase)||value.StartsWith("REPLACE",StringComparison.OrdinalIgnoreCase))
+                Inventory.OtherStatements++;
+            return false;
+        }
         public bool HasHeader;
         public bool Complete;
         public string? When;
@@ -101,8 +109,9 @@ internal static partial class Import
                 if(!tables["sindo1"].Any()&&!tables["sindo2"].Any())notes.Add("신도 원본이 없는 자료입니다. 신도와의 연결을 확인하세요.");
                 if(SourceScope.Description(scope) is { } scopeNote)notes.Add(scopeNote);
                 label=reader.CurrentEncoding.CodePage switch{1200 or 1201=>"UTF-16",12000 or 12001=>"UTF-32",65001=>"UTF-8",_=>label};
-                return MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes) with {
-                    DumpedAt=stats.When,Incomplete=stats.HasHeader&&!stats.Complete,DatabaseTag=stats.DatabaseTag
+                var mapped=MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes);
+                return mapped with {
+                    DumpedAt=stats.When,Incomplete=stats.HasHeader&&!stats.Complete,DatabaseTag=stats.DatabaseTag,Coverage=stats.Inventory.Report(mapped,scope)
                 };
             }
             try{return Read(new UTF8Encoding(false,true),"UTF-8");}
@@ -177,13 +186,13 @@ internal static partial class Import
                 if(c==';'){
                     if(!discard&&part.Length!=0){
                         part.Append(';');var value=part.ToString();
-                        if(Applies(value))yield return value;
+                        if(stats.Relevant(value))yield return value;
                     }
                     part.Clear();discard=false;continue;
                 }
                 if(discard)continue;
                 part.Append(c);
-                if(part.Length==1024&&!Applies(part.ToString())){discard=true;part.Clear();}
+                if(part.Length==1024&&!stats.Relevant(part.ToString())){discard=true;part.Clear();}
             }
             if(part.Length>LineLimit)throw new DeskError("한 SQL 구문이 32MB를 넘습니다. 작은 단위의 백업을 사용하세요.");
             if(part.Length>0)part.Append('\n');

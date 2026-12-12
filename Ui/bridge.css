@@ -78,3 +78,8 @@
 #surveyReview{margin-top:22px}
 #surveyPrint:disabled{cursor:default}
 @media print{#paper .surveyPaper :is(td,th){font-size:9pt;padding:2.1mm 1mm;white-space:nowrap}}
+.sourceCoverage{border:1px solid #d4e3df;border-radius:10px;margin:12px 0;padding:12px 14px;min-width:0;background:#fff}
+.sourceCoverage summary{font-weight:700;cursor:pointer;font-size:.94em}
+.sourceCoverage p{line-height:1.5}
+.sourceCoverage .scroll{max-height:320px}
+.sourceCoverage td:last-child{white-space:normal;word-break:keep-all}

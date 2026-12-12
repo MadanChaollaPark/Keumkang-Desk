@@ -12,6 +12,7 @@ internal sealed record BridgeInfo(string Site,string Mode,string Scope,string At
     public string? LastDatedSource {get;init;}
     public string? DatabaseTag {get;init;}
     public string? FileId {get;init;}
+    public SourceCoverage? Coverage {get;init;}
 }
 internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code)
 {
@@ -48,7 +49,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
     }
     public object Present(string ticket)=>new {
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
-        Source.Plan.DumpedAt,Source.Plan.Incomplete,PriorDate,Earlier,ReviewDate,
+        Source.Plan.DumpedAt,Source.Plan.Incomplete,Source.Plan.Coverage,PriorDate,Earlier,ReviewDate,
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
@@ -249,7 +250,7 @@ internal sealed partial class Store
             string? date=source.Live?source.At:source.Plan.DumpedAt;
             var info=new BridgeInfo(source.Site,source.Live?"db":"file",source.Scope,source.At,Util.Stamp(),source.Plan.Counts,
                 batch.Add.Count,batch.Update.Count,batch.Same,batch.Problems.Count,batch.Absent,batch.Skipped,version+list.Count){
-                    Linked=batch.Matches.Count,DumpedAt=source.Plan.DumpedAt,
+                    Linked=batch.Matches.Count,DumpedAt=source.Plan.DumpedAt,Coverage=source.Plan.Coverage,
                     LastDatedSource=string.CompareOrdinal(date,batch.PriorDate)>0?date:batch.PriorDate,
                     DatabaseTag=source.Plan.DatabaseTag??bridge?.DatabaseTag,
                     FileId=source.Live?null:source.Plan.Fingerprint[..12]

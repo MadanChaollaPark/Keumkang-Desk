@@ -240,6 +240,6 @@ internal static partial class Import
         if(uncertain>0)warnings.Add($"이름이 일치하지 않거나 동명이인인 {uncertain}건은 자동으로 연결하지 않았습니다.");
         if(partial>0)warnings.Add($"생일을 확인해야 하는 신도 {partial}명은 원본 표기를 메모에 보관합니다.");
         warnings.Add("신도·가족·영가의 주요 항목을 변환합니다. 생일 구분과 복위 관계를 확인하세요. 이전 내역은 조회용이며 새 결산에 합산하지 않습니다.");
-        return new ImportPlan(format,digest,records.ToArray(),counts,warnings){HeadReview=headReview,PriorKeys=priorKeys};
+        return new ImportPlan(format,digest,records.ToArray(),counts,warnings){HeadReview=headReview,PriorKeys=priorKeys,Unmapped=skipped,Uncertain=uncertain+unknown,PartialDates=partial};
     }
 }

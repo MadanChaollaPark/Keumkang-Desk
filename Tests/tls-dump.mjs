@@ -27,6 +27,8 @@ await withMaria(async({query,client,seed,pin,dump})=>{
   assert(ready.ready&&ready.consistent);
   assert(!JSON.stringify(ready).includes(client.password));assert(!JSON.stringify(ready).includes(pin));
   const live=await api('bridge/preview',pinned);assert(live.live&&live.consistent);assert.equal(live.total,6);
+  assert.equal(live.coverage.tables.length,15);
+  assert(live.coverage.tables.some(t=>t.table==='sindo1'&&t.state==='read'));
   assert(!JSON.stringify(live).includes(client.password));
   await api('bridge/apply',{ticket:live.ticket,remember:true});
   assert.equal((await state()).rows.length,6);

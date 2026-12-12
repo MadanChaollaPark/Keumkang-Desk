@@ -166,6 +166,7 @@ function reviewBridge(p,refresh,changed=false){
  ${p.earlier?'<br>더 오래된 사본입니다. 반영하면 금강에서 바꾼 내용이 이전 상태로 돌아갈 수 있습니다. 최신 사본을 먼저 확인하세요.':''}${p.incomplete?'<br>백업 완료 표시가 없습니다. 파일이 끝까지 저장됐는지 확인하세요.':''}</p>`:''}
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
  <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
+ ${sourceInventory(p.coverage)}
  ${sourceReport(p)}
  ${p.scope==='desk'||p.scope.startsWith('year-')?`<p class="note warn"><b>${esc(scopeLabel(p.scope))}</b>　금강의 과거 회계 내역 일부가 이번 대조에 포함되지 않습니다. 이미 가져온 다른 연도와 해주의 수납은 유지합니다.</p>`:''}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
@@ -299,3 +300,23 @@ function backupList(files,fromFolder,detail){
   <div class="actions">${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
   (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,installed:d.has('installed')},form),'')
 };
+
+// This inventory describes only the supported tables. Column counts are
+// structural information and never include values or unknown field names.
+function sourceInventory(c){
+ if(!c||!Array.isArray(c.tables))return '';
+ const list=c.tables;
+ const count=state=>list.filter(t=>t.state===state).length;
+ const status={read:'읽음',empty:'해당 행 없음',excluded:'범위 제외',unseen:'확인 안 됨'};
+ const detail=t=>t.state==='excluded'?'이번 범위 밖':t.state==='unseen'?'표가 없거나 읽지 못함':[
+    t.mixed?'행별 항목 다름':'',t.missing.length?'확인할 열 '+t.missing.join(', '):'',
+    t.otherColumns?'대상 밖 '+fmt(t.otherColumns)+'열':''
+   ].filter(Boolean).join(' · ')||'—';
+ return `<details class="sourceCoverage"><summary>자료 범위 점검　읽음 ${count('read')}개 표 · 확인 안 됨 ${count('unseen')}개 · 범위 제외 ${count('excluded')}개</summary>
+ <p>해주가 지원하는 ${list.length}개 표의 선택 범위입니다. 신도와 가구처럼 합쳐서 사용하는 표가 있어 원본 행 수와 해주 기록 수가 다를 수 있습니다.</p>
+ <p class="note ${c.issues?'warn':''}">이름·번호 누락으로 제외 ${fmt(c.unmapped)}건 · 관계 확인 ${fmt(c.uncertain)}건 · 생일 확인 ${fmt(c.partialDates)}건. 다른 표의 입력 구문 ${fmt(c.otherStatements)}개는 가져오지 않았습니다.</p>
+ <div class="scroll"><table><thead><tr><th>업무</th><th>금강 표</th><th>상태</th><th>원본 행</th><th>사용 열</th><th>확인할 내용</th></tr></thead>
+ <tbody>${list.map(t=>`<tr>${cell(sourceNames[t.table]||t.table)}${cell(t.table)}${cell(status[t.state]||'확인 필요')}${cell(t.state==='read'||t.state==='empty'?fmt(t.rows):'—')}${cell(t.columns.length?fmt(t.columns.length):'—')}${cell(detail(t))}</tr>`).join('')}</tbody></table></div>
+ <p class="hint">사용 열은 확인한 업무용 열의 개수입니다. 표 이름, 권한, 백업 범위를 원본 관리자와 대조하세요. 이 표만으로 모든 자료의 변환을 보장하지 않습니다.</p>
+ </details>`
+}

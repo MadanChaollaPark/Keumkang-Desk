@@ -50,7 +50,7 @@ internal static class MySqlSource
 {
     const int RowLimit=200000;
     const long TextLimit=80L*1024*1024;
-    static readonly Dictionary<string,string[]> Necessary=new(){
+    internal static readonly Dictionary<string,string[]> Necessary=new(){
         ["sindo1"]=["mcode","daeju"],["sindo2"]=["mcode","irum"],["youngga"]=["mcode","yirum"],["modum"]=["hnum","mdtit"],
         ["ysgs"]=["ghm","yyyy","keum_ys"],
         ["sujicd"]=["ghm","suji","mcd"],["hsjeobsu"]=["hsjsno","hnum","mcode"],["yghs"]=["hnum","mcode","yirum"],
@@ -150,6 +150,7 @@ internal static class MySqlSource
             return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent);
         }
         if(SourceScope.Description(input.Scope) is { } scopeNote)notes.Add(scopeNote);
+        var inventory=new SourceInventory();
         int total=0;long length=0;
         foreach(var t in wanted){
             if(!schema.TryGetValue(t,out var table)){
@@ -158,6 +159,7 @@ internal static class MySqlSource
             if(!Necessary[t].All(table.Fields.Contains))
                 throw new DeskError($"{t} 표의 필수 열이 다릅니다. SQL 백업의 버전을 확인하세요.");
             // Project only known business columns. No views, SQL file contents or input identifiers.
+            inventory.Describe(t,table.Fields,true);
             var columns=Import.Fields[t].Where(table.Fields.Contains).Order(StringComparer.Ordinal).ToArray();
             string select=string.Join(",",columns.Select(x=>"CAST(\u0060"+x+"\u0060 AS CHAR CHARACTER SET utf8mb4)"));
             await using var cmd=db.CreateCommand();cmd.Transaction=tx;
@@ -186,6 +188,6 @@ internal static class MySqlSource
         var site=input.Site();
         var plan=Import.MapLegacy(tables,"금강 DB · 읽기 전용",Util.Dig(site+"|"+date+"|"+Util.Id()),notes)
             with {DatabaseTag=Import.DatabaseIdentity(input.Database)};
-        return new LegacySnapshot(plan,site,input.Scope,date,true,consistent);
+        return new LegacySnapshot(plan with {Coverage=inventory.Report(plan,input.Scope)},site,input.Scope,date,true,consistent);
     }
 }

@@ -192,10 +192,11 @@ internal static partial class Import
                 if(!Eat(')'))throw new DeskError("표 정의가 완전하지 않습니다. 원본 SQL 백업을 확인해 주세요.");
                 names=keys.ToArray();
             }
-            if(definition){if(names!=null)cols[table]=names;return;}
+            if(definition){if(names!=null){cols[table]=names;stats.Inventory.Describe(table,names);}return;}
             names??=cols.GetValueOrDefault(table);
             if(names==null || names.Length==0)throw new DeskError($"{table} 열 이름을 확인할 수 없습니다. CREATE TABLE이 포함된 SQL 백업이 필요합니다.");
             if(names.Length>4096||names.Distinct().Count()!=names.Length)throw new DeskError($"{table} 표의 열 이름이 중복되거나 너무 많습니다.");
+            stats.Inventory.Describe(table,names,true);
             Ws();
             if(!text.AsSpan(i).StartsWith("value",StringComparison.OrdinalIgnoreCase))throw new DeskError($"지원하지 않는 {table} 입력 형식입니다.");
             i+=5;if(i<text.Length&&text[i] is 'S' or 's')i++;
