@@ -64,6 +64,7 @@ try {
         Register-DeskTest mysql
         Register-DeskTest tls-dump
         Register-DeskTest serial-live
+        Register-DeskTest transition-route
         Register-DeskTest source-scope
         if ($Browser) { foreach ($name in 'mysql-ui','source-check','catalog','legacy-voids') { Register-DeskTest $name } }
     }
