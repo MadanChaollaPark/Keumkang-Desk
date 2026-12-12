@@ -65,7 +65,7 @@ internal sealed partial class Store : IDisposable
         using var check=db.CreateCommand();
         check.CommandText="PRAGMA quick_check;";
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
-        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3,4,5)";
+        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3,4,5,6)";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
         check.CommandText="SELECT body FROM bridge WHERE id=1";
         if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
@@ -104,7 +104,7 @@ internal sealed partial class Store : IDisposable
             var reset=from!=instance || since<0 || since>version;
             IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
             if(!admin)data=data.Where(x=>Visible(x,false)).Select(x=>ForDesk(x,false,maskContacts));
-            return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
+            return new {instance,version,reset,bridge,PositionWarning,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
     public Change[] History(int take=250)
@@ -269,7 +269,7 @@ internal sealed partial class Store : IDisposable
         MarkCurrent(tx);
         if(transfer!=null)WriteBridge(tx,transfer,checksum);
         WriteChecksum(tx,checksum,v);
-        tx.Commit();
+        CommitWithPosition(tx,v);
         if(transfer!=null)bridge=transfer;
         foreach(var r in list)AddToCache(r);
     }
@@ -351,7 +351,7 @@ internal sealed partial class Store : IDisposable
                 foreach(var d in b.Imports){c.Parameters["$digest"].Value=d;c.ExecuteNonQuery();}
             }
             WriteChecksum(tx,ScanChecksum(tx),b.Version);
-            tx.Commit();
+            CommitWithPosition(tx,b.Version);
             bridge=b.Bridge;
             foreach(var r in b.Rows)AddToCache(r);
             return new {total=b.Rows.Length,version};

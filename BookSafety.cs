@@ -33,11 +33,11 @@ internal static class BookSafety
     internal static bool Inspect(string folder,string mode)
     {
         foreach(string leaf in new[]{"desk.sqlite3","desk.sqlite3-wal","desk.sqlite3-shm","desk.sqlite3-journal",
-            "mode","book.id","network.dat","network.ready"})Plain(Path.Combine(folder,leaf));
+            "mode","book.id","book.last","network.dat","network.ready"})Plain(Path.Combine(folder,leaf));
         var marker=Path.Combine(folder,"mode");
         var db=new FileInfo(Path.Combine(folder,"desk.sqlite3"));
         if(!db.Exists){
-            if(new[]{"mode","book.id","network.dat","network.ready","identity.dat","daily-copies.txt",
+            if(new[]{"mode","book.id","book.last","network.dat","network.ready","identity.dat","daily-copies.txt",
                 "desk.sqlite3-wal","desk.sqlite3-shm","desk.sqlite3-journal"}.Any(x=>File.Exists(Path.Combine(folder,x)))||
                 Directory.Exists(Path.Combine(folder,"safety")))throw Corrupt();
             return false;
@@ -50,7 +50,7 @@ internal static class BookSafety
 
 internal sealed partial class Store
 {
-    internal const int CurrentFormat=5;
+    internal const int CurrentFormat=6;
     static bool CheckCode(Row row)
     {
         return row.Kind!=null&&Prefixes.TryGetValue(row.Kind,out var prefix)&&row.Code!=null&&
@@ -103,11 +103,12 @@ internal sealed partial class Store
     void FinishUpgrade(string path,string mode,bool existing,int previous)
     {
         if(!existing)BookSafety.CreateMarker(Path.Combine(Folder,"mode"),mode);
+        OpenPosition(previous);
         if(previous==CurrentFormat)return;
         if(existing&&!Empty)Checkpoint("upgrade");
         if(!File.Exists(path))BookSafety.CreateMarker(path,instance);
         using var tx=db.BeginTransaction();
-        InitializeChecksum(tx);
+        if(previous<5)InitializeChecksum(tx);
         MarkCurrent(tx);
         tx.Commit();
         hasChecksum=true;

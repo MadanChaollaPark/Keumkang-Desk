@@ -16,6 +16,7 @@ internal sealed partial class Store
                 !BookSafety.Inspect(Folder,"office")||PreviousSchema(Path.Combine(Folder,"book.id"))!=CurrentFormat)
                 throw BookSafety.Corrupt();
             ValidateActiveStore();
+            CheckPosition();
             var file=Path.Combine(Folder,"desk.sqlite3");
             var wal=new FileInfo(file+"-wal");
             var bytes=new FileInfo(file).Length+(wal.Exists?wal.Length:0);
