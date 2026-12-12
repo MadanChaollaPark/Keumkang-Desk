@@ -38,6 +38,8 @@ internal sealed partial class Store : IDisposable
             CREATE TABLE IF NOT EXISTS item(id TEXT PRIMARY KEY, rev INTEGER NOT NULL UNIQUE, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS audit(rev INTEGER PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS local_counter(slot INTEGER PRIMARY KEY CHECK(slot=1), book TEXT NOT NULL, nonce TEXT NOT NULL, stamp TEXT NOT NULL, pending INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS counter_proof(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, payment TEXT, stamp TEXT NOT NULL, paid INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS imports(digest TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS bridge(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL);
             INSERT OR IGNORE INTO meta VALUES (1,lower(hex(randomblob(16))),1);
@@ -174,7 +176,7 @@ internal sealed partial class Store : IDisposable
             return new {id=list[0].Id,code=list[0].Code,version};
         }
     }
-    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null)
+    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null,bool counter=false)
     {
         GuardPosting(list);
         if(preservePrior){Checkpoint("upgrade",true);preservePrior=false;}
@@ -205,6 +207,7 @@ internal sealed partial class Store : IDisposable
         if(nonce!=null){
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO processed VALUES($n,$ref)";
             c.Parameters.AddWithValue("$n",nonce);c.Parameters.AddWithValue("$ref",list[0].Id);c.ExecuteNonQuery();
+            if(counter)RecordCounterProof(tx,nonce,stamp,list);
         }
         if(digest!=null){
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO imports VALUES($d)";

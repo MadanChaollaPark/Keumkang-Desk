@@ -16,7 +16,9 @@
 6. **직원은 간편 창구에서 시작합니다.** 이름, 초성, 전화번호 끝 네 자리로 찾고 가족을 대조합니다. 접수할 때 받은 돈을 함께 기록하면 회계에 한 번 반영됩니다. 같은 금액을 다시 수입으로 입력하지 마세요. **바로가기**를 누르면 현재 Windows 계정에 실행 파일을 저장하고 선택한 장부와 화면을 여는 아이콘을 만듭니다.
 7. **백업을 검증합니다.** 주 PC의 **자료 관리 → 백업 저장**에서 암호화된 `.kdb` 파일을 만듭니다. 별도 저장 장치에 복사하고 비밀번호는 따로 보관합니다. **백업 파일 확인**에서 일자와 건수를 확인하고, 별도 빈 장부에 시험 복원합니다. 공유를 끄고 빈 장부에서만 복원할 수 있습니다.
 
-문제가 생기면 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
+간편 창구에서 저장 중에 창이 닫히면 해주를 열고 **마지막 저장 확인**을 누릅니다. 주 PC가 확인한 접수번호, 수납번호와 저장 당시 받은 금액을 대조합니다. 번호를 찾지 못했을 때는 주 PC 원장을 먼저 확인합니다. 저장 결과 확인은 새 접수나 수납을 만들지 않습니다.
+
+연결을 복구하는 동안 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
 
 ## 지원 업무
 
@@ -71,7 +73,7 @@ The transition reader extracts selected fields from these 14 source tables. It n
 
 A single primary PC serves each shared book over a trusted private IPv4 network on TCP 47831. Keep that computer awake. The desktop client forwards requests to the enrolled host over HTTPS with its certificate fingerprint pinned. No firewall or router settings are changed. Do not expose the service to the public internet. Single invitations last 15 minutes. A batch supports 15, 60 or 120 minutes. Unused invitations expire on host restart. Treat each invitation like a temporary credential. Distribute only one to its intended computer and remove used copies.
 
-An enrolled workstation sees shared records and amounts. A read-only role blocks writes on the server. Counseling records and receipt administration remain on the primary PC. Staff attribution identifies the workstation. Revocation blocks subsequent requests. If the same host changes its address, use **PC 연결 → 주 PC 주소 변경**. Matching the pinned host identity and existing registration is required. A replacement computer requires new invitations.
+An enrolled workstation sees shared records and amounts. A read-only role blocks writes on the server. Counseling records and receipt administration remain on the primary PC. Staff attribution identifies the workstation. If a counter window closes while saving, use **마지막 저장 확인** to check the original result. The local marker holds the book and request identifiers, time and status only. The primary records the initial receipt in the original transaction. A lookup never submits another payment. An absent proof is inconclusive. Check the ledger manually after a recovery to a new book or a switch to a different host. Revocation blocks subsequent requests. If the same host changes its address, use **PC 연결 → 주 PC 주소 변경**. Matching the pinned host identity and existing registration is required. A replacement computer requires new invitations.
 
 | Storage | Purpose |
 | --- | --- |

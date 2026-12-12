@@ -18,7 +18,7 @@ function counterPage(){
  const c=S.counter,r=counterPerson(),read=S.status.network.viewOnly;
  const stage=c.done?3:r?2:1;
  const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1></div>
- <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${goLink('오늘의 종무','home')}</div></div>
+ <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):(S.status.demo?'':btn('바로가기','shortcut','screen','','counter'))+btn('종이 접수','paperMenu','book')}${S.status.counterWatch&&!S.status.counterWatch.pending&&stage===1?btn('마지막 저장 확인','lastCounter','book'):''}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
  const wrap=body=>`<div class="counterPage">${top}${paperWork()}${body}</div>`;
  if(!S.connected)return wrap(`<section class="panel counterBox">${empty('주 PC에 연결할 수 없습니다.','screen','저장 여부를 확인할 때까지 다시 입력하지 마세요.')}${btn('다시 연결','refresh','refresh','primary')}</section>`);
@@ -154,13 +154,22 @@ function reviewCounter(heading,member,cmd){
  <button id="counterEdit" class="btn" type="button">${ico('edit')}다시 입력</button>`,'확인하고 저장',async(d,form)=>{
   const back=form.querySelector('#counterEdit');back.disabled=true;
   let result;
+  const retry=S.status.counterWatch?.pending&&S.status.counterWatch.nonce===cmd.nonce;
+  try{await updateCounterWatch('begin',cmd.nonce)}
+  catch(err){
+   back.disabled=false;
+   try{S.status=await api('status');counterWatchBanner()}catch{}
+   throw Error(err.status===409?err.message:'이 PC에서 확인 번호를 보관하지 못해 전송을 중지했습니다. 주 PC와 연결을 확인하세요.')
+  }
   try{result=await api('work',cmd)}
   catch(err){
-   if(!err.status||err.status>=500){
-    throw Error('저장 여부를 확인하지 못했습니다. 새로 입력하지 마세요. 연결 후 이 화면에서 같은 저장 버튼을 다시 누르면 이전 요청 번호로 확인합니다.')
+   if(!err.status||err.status>=500||retry){
+    throw Error('저장 여부를 확인하지 못했습니다. 새로 입력하지 마세요. 연결 후 이 화면의 같은 저장 버튼으로 확인하세요. 창을 닫았다면 ‘마지막 저장 확인’을 누르세요.')
    }
+   if([400,403,409,413,422].includes(err.status)){try{await updateCounterWatch('dismiss',cmd.nonce,true)}catch{}}
    back.disabled=false;throw err
   }
+  try{await updateCounterWatch('confirmed',cmd.nonce)}catch{}
   if(form.isConnected)closeLayer(true);
   S.counter={instance:S.instance,paper:S.counter?.paper,done:{id:result.id,code:result.code,person:member.name,label:name,received}};
   try{await sync(true)}catch{}
@@ -169,3 +178,57 @@ function reviewCounter(heading,member,cmd){
  S.dirty=true;
  $('#counterEdit').onclick=()=>counterEntry(mode,find(cmd.requestId),cmd)
 }
+
+// Keep a request number on the desk, never a copy of a pending form. The
+// confirmation path only reads the receipt associated with the original nonce.
+async function updateCounterWatch(op,nonce,reviewed=false){
+ const status=await api('counter-watch',{op,nonce,reviewed});
+ S.status.counterWatch=status.marker||null;counterWatchBanner()
+}
+function counterWatchBanner(){
+ $('#counterWatchBanner')?.remove();
+ const mark=S.status?.counterWatch;
+ if(!mark?.pending||!S.connected)return;
+ $('#page')?.insertAdjacentHTML('afterbegin',`<div class="counterWatch note warn" role="status" id="counterWatchBanner">
+  <div><strong>이 창구에서 저장을 확인할 건이 있습니다</strong>
+  <p>${esc(mark.at)}　·　새로 입력하지 말고 먼저 주 PC에서 저장 번호를 확인하세요.</p></div>
+  ${btn('마지막 저장 확인','lastCounter','search','primary')}</div>`)
+}
+actions.lastCounter=async()=>{
+ S.status=await api('status');counterWatchBanner();
+ const mark=S.status.counterWatch;
+ if(!mark){toast('이 창구에 남아 있는 확인 번호가 없습니다.');return}
+ const same=mark.book===S.instance;
+ const proof=same?await api('work',{op:'lookupCounter',nonce:mark.nonce}):null;
+ if(proof?.found){
+  try{await sync(true)}catch{}
+  const saved=find(proof.id),wasPayment=proof.kind==='ledger';
+  const detail=`<p class="note ${proof.cancelled?'warn':''}">${proof.cancelled?'저장된 기록의 일부 또는 전부가 취소되었습니다. 주 PC에서 처리 내역을 확인하세요.':'주 PC에서 저장 번호를 확인했습니다. 같은 건을 다시 입력하지 마세요.'}</p>
+   <div class="counterCheck" id="lastCounterProof">
+    <span>저장 시각</span><b>${esc(proof.at)}</b>
+    <span>${wasPayment?'수납번호':'접수번호'}</span><b>${esc(proof.code)}</b>
+    ${!wasPayment&&proof.paymentCode?`<span>수납번호</span><b>${esc(proof.paymentCode)}</b>`:''}
+    ${saved?`<span>내용</span><b>${esc(person(saved))} · ${esc(saved.name)}</b>`:''}
+    <span>받은 금액</span><b>${won(proof.received)}</b></div>
+   <p class="hint">저장 당시의 결과입니다. 조회해도 새 거래가 생기지 않습니다.</p>`;
+  showLayer('마지막 저장 확인',detail,(saved?btn('상세 보기','detail','book','',saved.id):'')+
+   `<button class="btn primary" id="acknowledgeCounter" type="button">확인 완료</button>`,'narrow');
+  const ack=$('#acknowledgeCounter');
+  ack.onclick=async()=>{
+   ack.disabled=true;
+   try{await updateCounterWatch('confirmed',mark.nonce);if(ack.isConnected){closeLayer(true);draw()}}
+   catch(e){if(ack.isConnected)problem(e)}finally{ack.disabled=false}
+  };return
+ }
+ const warning=same?'아직 주 PC가 확인해 준 저장 번호가 없습니다. 처리 중일 수 있습니다. 잠시 후 다시 조회하고 원장에서 신청자, 시각과 금액을 직접 대조하세요.':'확인 번호를 받은 장부와 현재 장부가 다릅니다. 원래 주 PC에서 먼저 실제 저장 내역을 확인하세요.';
+ formLayer('주 PC 대조 필요',`<p class="note warn" id="counterUnresolved">${esc(warning)}</p>
+ <p>이 창구에서 요청한 시각　<b>${esc(mark.at)}</b></p>
+ <p>저장되지 않았다고 단정할 수 없습니다. 중복 입력하지 마세요.</p>
+ ${same?btn('다시 조회','lastCounter','refresh','soft'):''}
+ <label class="agree"><input type="checkbox" required name="manualReview">주 PC의 원장과 받은 금액을 확인했습니다. 이 창구의 알림만 지웁니다.</label>`,
+ '대조 후 알림 닫기',async(d,form)=>{
+   if(!d.has('manualReview'))return;
+   await updateCounterWatch('dismiss',mark.nonce,true);
+   if(form.isConnected){closeLayer(true);draw();toast('알림을 닫았습니다. 장부는 그대로입니다.')}
+ })
+};

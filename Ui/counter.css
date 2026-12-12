@@ -71,3 +71,8 @@
  .counterBox h2{font-size:21px}
  .counterCheck{font-size:16px;padding:9px 16px}
 }
+
+.counterWatch{display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;margin:0 0 16px}
+.counterWatch p{margin:4px 0 0;font-size:14px}
+.counterWatch strong{font-size:17px}
+#lastCounterProof b{overflow-wrap:anywhere}

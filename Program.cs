@@ -209,7 +209,13 @@ internal sealed class DeskServer
             string pref=Path.Combine(store.Folder,"layout.txt");
             string reading=Path.Combine(store.Folder,"large.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
-            if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/counter-watch"&&HttpMethods.IsPost(r.Method)){
+                var request=await Body<WatchRequest>(ctx,768);
+                string book=r.Headers["X-Desk-Instance"].ToString();
+                if(!net.IsClient&&book!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
+                return Json(store.CounterWatch(book,request));
+            }
+            if(p=="/api/status")return Json(new {demo,counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);

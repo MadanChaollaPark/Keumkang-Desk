@@ -153,6 +153,7 @@ function paintPage(){
  else if(S.page==='bridge')body.innerHTML=bridgeView();
  else if(S.page==='network')body.innerHTML=networkView();
  else body.innerHTML=listView();
+ counterWatchBanner();
  if(otherBook())body.insertAdjacentHTML('afterbegin',bookBanner());
  if(S.detail && !find(S.detail))S.detail=null;
 }
