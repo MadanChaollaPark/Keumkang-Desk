@@ -271,7 +271,7 @@ function details(id){
    if(r.state)commands.push(btn(r.state==='done'?'진행으로 변경':'완료 처리','complete','check','',id));
  }
  if(r.external && r.external.startsWith('sindo:'))named('이전 신도번호',r.external.slice(6));
- named('비고',r.note);named('최종 변경',[r.updated,r.author].join(' · '));
+ named('종이 접수번호',r.paperRef);named('비고',r.note);named('최종 변경',[r.updated,r.author].join(' · '));
  if(r.link&&r.kind!=='member'&&find(r.link))relate('연결 신도',[find(r.link)]);
  if(['spirit','member','request','ledger','event'].includes(r.kind))commands.push(btn(r.kind==='spirit'?'위패 인쇄':r.kind==='request'?'축원문':'인쇄','print','print','',id));
  if(!monthly(r)&&!['ledger','history'].includes(r.kind))right.unshift(btn('수정','edit','edit','',id));

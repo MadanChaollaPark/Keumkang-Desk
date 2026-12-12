@@ -39,7 +39,7 @@ function setupView(){
  const net=S.status.network,s=rows('member').length,r=rows('request').length,b=S.bridge;
  if(S.status.demo)return homeView();
  const hosting=net.hosting,client=net.client;
- return pageHeading('처음 설정','한 장부를 쓰는 창구끼리만 연결하세요. 다른 사찰의 자료는 따로 보관합니다.',homeButton('오늘의 종무','home','home')+btn('창구 점검표','printDesks','print'))+
+ return pageHeading('처음 설정','한 장부를 쓰는 창구끼리만 연결하세요. 다른 사찰의 자료는 따로 보관합니다.',homeButton('오늘의 종무','home','home')+btn('종이 접수','paperMenu','book')+btn('창구 점검표','printDesks','print'))+
  `<div class="panel launchLine setupGuide"><span class="chip green">${ico('db',24)}</span><div class="grow">
  <h2>${esc(client?S.status.operatorName+' · 연결 창구':hosting?'주 PC · 공유 중':'이 PC의 해주 장부')}</h2>
  <p>신도 ${fmt(s)}명 · 접수 ${fmt(r)}건 · ${b?'금강 최종 확인 '+esc(b.at):'금강 자료를 아직 연결하지 않았습니다.'}</p></div>

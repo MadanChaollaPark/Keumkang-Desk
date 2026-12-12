@@ -18,9 +18,9 @@ function counterPage(){
  const c=S.counter,r=counterPerson(),read=S.status.network.viewOnly;
  const stage=c.done?3:r?2:1;
  const top=`<div class="counterTop"><div><div class="eyebrow">${esc(S.status.operatorName||'주 PC')}　·　${esc(koreanDate(S.today))}</div><h1>간편 창구</h1></div>
- <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):''}${goLink('오늘의 종무','home')}</div></div>
+ <div class="actions">${stage>1?btn('처음으로','counterReset','refresh'):btn('종이 접수','paperMenu','book')}${goLink('오늘의 종무','home')}</div></div>
  <ol class="counterSteps">${['신청자 찾기','업무와 금액 확인','저장 완료'].map((s,i)=>`<li class="${stage===i+1?'here':stage>i+1?'passed':''}" ${stage===i+1?'aria-current="step"':''}><b>${i+1}</b>${s}</li>`).join('')}</ol>`;
- const wrap=body=>`<div class="counterPage">${top}${body}</div>`;
+ const wrap=body=>`<div class="counterPage">${top}${paperWork()}${body}</div>`;
  if(!S.connected)return wrap(`<section class="panel counterBox">${empty('주 PC에 연결할 수 없습니다.','screen','저장 여부를 확인할 때까지 다시 입력하지 마세요.')}${btn('다시 연결','refresh','refresh','primary')}</section>`);
  if(c.done){
   const saved=find(c.done.id);
@@ -32,7 +32,7 @@ function counterPage(){
     ${saved?.kind==='request'?`<span>미납금</span><b>${won(balance(saved))}</b>${saved.place?`<span>배정 번호</span><b>${esc(saved.place)}</b>`:''}`:''}
     ${saved?.requestId&&find(saved.requestId)?`<span>남은 금액</span><b>${won(balance(find(saved.requestId)))}</b>`:''}
    </div>${!saved?'<p class="note warn">이미 저장된 건입니다. 다시 입력하지 말고 주 PC에서 내역을 확인하세요.</p>':''}
-   <div class="actions">${saved?btn('상세 보기','detail','book','',saved.id):''}${payment?btn('확인증 인쇄','print','print','',payment.id):''}${btn('다음 분 접수','counterReset','right','primary')}</div>
+   <div class="actions">${saved?btn('상세 보기','detail','book','',saved.id):''}${payment?btn('확인증 인쇄','print','print','',payment.id):''}${c.paper?btn('대조표','sheetReport','book')+btn('다음 줄 옮기기','enterSheet','right','primary'):btn('다음 분 접수','counterReset','right','primary')}</div>
   </section>`)
  }
  if(!r)return wrap(`<section class="panel counterBox">
@@ -66,11 +66,11 @@ function findCounterPerson(input){
 actions.counterReset=()=>{go('counter');$('#counterFind')?.focus()};
 actions.counterChoose=id=>{
  if(!find(id))return;
- S.counter={instance:S.instance,id};paintPage();$('#page').focus({preventScroll:true})
+ S.counter={instance:S.instance,id,paper:S.counter?.paper};paintPage();$('#page').focus({preventScroll:true})
 };
 actions.counterGuest=()=>formLayer('이름만 입력',`<p class="note">신도 등록 없이 이번 접수에만 이름을 적습니다. 미납금을 나중에 받을 때는 기도 · 행사 접수 목록에서 이름으로 찾으세요.</p>${field('신청자 이름','guest','','text',{required:true})}`,'계속',async d=>{
  const guest=d.get('guest').trim();if(!guest)throw Error('이름을 입력하세요.');
- S.counter={instance:S.instance,guest};closeLayer(true);paintPage()
+ S.counter={instance:S.instance,guest,paper:S.counter?.paper};closeLayer(true);paintPage()
 });
 actions.counterJoin=()=>counterEntry('join');
 actions.counterGift=()=>counterEntry('gift');
@@ -80,7 +80,8 @@ function counterEntry(mode,target=null,prev=null){
  const member=counterPerson(),join=mode==='join',gift=mode==='gift';
  if(S.status.network.viewOnly||!member||!join&&!gift&&!target)return;
  const heading=join?'기도 · 행사 접수':gift?'시주 받기':'미납금 입금';
- const available=rows('event').filter(e=>(e.end||e.day)>=S.today).sort((a,b)=>a.day.localeCompare(b.day));
+ const slip=S.counter?.paper,workingDay=slip?.day||S.today;
+ const available=rows('event').filter(e=>(e.end||e.day)>=workingDay).sort((a,b)=>a.day.localeCompare(b.day));
  const amount=prev?.amount??(target?balance(target):'');
  const choices=gift?['시주','불전','기타 수입']:['기도','축원','연등','인등','천도재','기타'];
  const html=`<div class="counterIdentity"><h3>${esc(member.name)}</h3><span>${esc(counterCaption(member))}</span></div>
@@ -100,7 +101,7 @@ function counterEntry(mode,target=null,prev=null){
   const e=find(d.get('quickEvent'));
   const amount=Number(d.get('amount')),paid=Number(d.get('paid')||0);
   if(paid>amount)throw Error('받은 금액이 동참금을 넘었습니다.');
-  const cmd={op:'counter',nonce:nonce(),mode,day:S.today,amount,paid,method:d.get('method'),
+  const cmd={op:'counter',nonce:nonce(),mode,day:workingDay,paperRef:slip?.code,amount,paid,method:d.get('method'),
    id:member.id||'',rev:member.rev||0,guest:member.guest?member.name:null,
    eventId:e?.id,eventRev:e?.rev,requestId:target?.id,requestRev:target?.rev,due:target?balance(target):undefined,
    category:e?.category||d.get('category'),name:(e?.name||target?.name||d.get('name')||'').trim(),place:d.get('place')?.trim()||null,
@@ -141,10 +142,11 @@ function reviewCounter(heading,member,cmd){
    (r.link||'')===cmd.id&&(r.guest||null)===cmd.guest&&r.name===name&&r.eventId===cmd.eventId&&!r.requestId&&(mode!=='gift'||r.flow==='in'));
  const summary=[['신청자',member.name],['내용',name],['날짜',day],...(mode==='join'?[['동참금',won(amount)]]:[]),
   ['지금 받은 금액',won(received)+(received?' · '+method:'')],...(mode==='gift'?[]:[['남은 미납',won(remaining)]])];
+ if(cmd.paperRef)summary.unshift(['종이 접수번호',cmd.paperRef]);
  if(cmd.place)summary.push(['배정할 번호',cmd.place]);
  if(cmd.intention)summary.push(['축원 내용',cmd.intention]);
  if(cmd.note)summary.push(['메모',cmd.note]);
- const duplicate=related.length?`<p class="note warn">오늘 같은 내용과 금액으로 저장된 내역이 ${fmt(related.length)}건 있습니다. ${esc(related.slice(0,4).map(x=>x.code).join(', '))}</p>
+ const duplicate=related.length?`<p class="note warn">이 날짜에 같은 내용과 금액으로 저장된 내역이 ${fmt(related.length)}건 있습니다. ${esc(related.slice(0,4).map(x=>x.code).join(', '))}</p>
   <label class="agree"><input type="checkbox" name="additional" required>이미 저장한 내역과 다른 건임을 확인했습니다.</label>`:'';
  cmd.picks=related.map(x=>({id:x.id,rev:x.rev}));
  formLayer(heading+' 확인',`<div class="counterCheck">${summary.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>${duplicate}
@@ -160,7 +162,7 @@ function reviewCounter(heading,member,cmd){
    back.disabled=false;throw err
   }
   if(form.isConnected)closeLayer(true);
-  S.counter={instance:S.instance,done:{id:result.id,code:result.code,person:member.name,label:name,received}};
+  S.counter={instance:S.instance,paper:S.counter?.paper,done:{id:result.id,code:result.code,person:member.name,label:name,received}};
   try{await sync(true)}catch{}
   if(S.page==='counter')draw();else toast('저장되었습니다. 거래 목록을 확인하세요.')
  },'counterEntry');

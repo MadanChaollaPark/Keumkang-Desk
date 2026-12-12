@@ -35,7 +35,7 @@ function prepareSearch(){
 function recordText(r){
  let key=directIndex.get(r);
  if(key===undefined){
-  key=fieldText([r.code,r.external,r.name,r.dharma,r.phone,r.land,r.guest,r.address,r.zip,r.groups,r.kumgangGroups?.join(' '),
+  key=fieldText([r.code,r.external,r.paperRef,r.name,r.dharma,r.phone,r.land,r.guest,r.address,r.zip,r.groups,r.kumgangGroups?.join(' '),
    r.affiliation,r.addressUnknown?'주소불명':'',r.email,r.category,r.place,r.note,r.accountNumber,r.legacyAccount,r.legacyEventNo,
    r.legacyEventType,r.legacyEventYear,r.intention,r.relation,r.day]);
   if(key.length<=1600)directIndex.set(r,key)
