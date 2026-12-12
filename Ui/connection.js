@@ -113,10 +113,10 @@ function bindIssues(p,accepted){
  prev.onclick=()=>loadPage(index-1);next.onclick=()=>loadPage(index+1);
  paint({issues:p.issues,page:1,pages:Math.ceil(p.held/p.issueLimit),total:p.held})
 }
-function reviewBridge(p,refresh){
+function reviewBridge(p,refresh,changed=false){
  const accepted=new Set();
  const refreshChoice=S.status.bridgeOptions||{};
- let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
+ let html=`${changed?'<p class="note warn" id="recheckAlert" role="alert">그 사이 해주 장부가 바뀌었습니다. 같은 금강 자료로 다시 대조했습니다. 아직 반영한 내용은 없습니다. 보류 및 변경 내역을 다시 확인하세요.</p>':''}<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
  ${!p.live?`<p class="note ${p.reviewDate?'warn':''}">SQL 백업 완료　<strong>${esc(p.dumpedAt||'날짜 표시 없음')}</strong>${p.priorDate?'　·　최근 원본 기준 '+esc(p.priorDate):''}
  ${p.earlier?'<br>더 오래된 사본입니다. 반영하면 금강에서 바꾼 내용이 이전 상태로 돌아갈 수 있습니다. 최신 사본을 먼저 확인하세요.':''}${p.incomplete?'<br>백업 완료 표시가 없습니다. 파일이 끝까지 저장됐는지 확인하세요.':''}</p>`:''}
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
@@ -136,10 +136,17 @@ function reviewBridge(p,refresh){
  ${p.reviewDate?'<label class="agree"><input name="checkedDate" type="checkbox" required>이 백업의 시각과 완전성을 원본과 대조했습니다. 이 사본의 변경 내용을 사용합니다.</label>':''}
  <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
  formLayer('금강 자료 대조',html,'해주에 반영',async(d,form)=>{
-   const params={ticket:p.ticket,checkedDate:d.has('checkedDate'),remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
+   const params={ticket:p.ticket,recheck:true,checkedDate:d.has('checkedDate'),remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
    const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
    let response;
-   try{response=await api('bridge/apply',params)}finally{button.textContent='해주에 반영'}
+   try{response=await api('bridge/apply',params)}
+   catch(e){
+    if(e.status!==412||!form.isConnected)throw e;
+    const revised=await api('bridge/review',{ticket:p.ticket});
+    if(form.isConnected)reviewBridge(revised,refresh,true);
+    else await api('bridge/cancel',{ticket:revised.ticket});
+    return
+   }finally{button.textContent='해주에 반영'}
    if(form.isConnected)form.querySelector('[data-bridge-ticket]')?.removeAttribute('data-bridge-ticket');
    try{await refreshBridge()}catch{
     if(form.isConnected)closeLayer(true);
@@ -147,7 +154,7 @@ function reviewBridge(p,refresh){
     return
    }
    if(form.isConnected)closeLayer(true);
-   toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. 금강 원본은 그대로입니다.',!!response.warning)
+   toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. '+(response.result.rechecked?'다른 창구 입력과도 대조했습니다.':'금강 원본은 그대로입니다.'),!!response.warning)
  },'broad');
  bindProof(p);bindIssues(p,accepted);
  const remember=$('#utility input[name=remember]'),minutes=$('#field-minutes');

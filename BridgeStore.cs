@@ -18,6 +18,11 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
 {
     public const int IssueLimit=75;
     public string? PriorDate {get;init;}
+    // Recompute the complete set of changes under the write lock. A payment at
+    // another counter can advance the ledger without changing any migration row.
+    public bool SameProposedWrites(BridgeBatch next)=>
+        Problems.Count==0&&next.Problems.Count==0&&Absent==0&&next.Absent==0&&Skipped==0&&next.Skipped==0&&
+        PriorDate==next.PriorDate&&Same==next.Same&&Add.SequenceEqual(next.Add)&&Update.SequenceEqual(next.Update);
     public bool Earlier=>!Source.Live&&PriorDate!=null&&Source.Plan.DumpedAt!=null&&
         string.CompareOrdinal(Source.Plan.DumpedAt,PriorDate)<0;
     public bool ReviewDate=>!Source.Live&&(Source.Plan.Incomplete||Earlier)&&
@@ -171,11 +176,19 @@ internal sealed partial class Store
                 };
         }
     }
-    public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false)
+    public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false,bool recheck=false)
     {
         lock(gate){
-            if(version!=preview.Version||bridge!=null&&bridge.Site!=preview.Source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
+            if(bridge!=null&&bridge.Site!=preview.Source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
                 throw new DeskError("미리 보기 후 장부가 바뀌었습니다. 최신 자료를 다시 확인하세요.",409);
+            bool rechecked=false;
+            if(version!=preview.Version){
+                if(!recheck)throw new DeskError("미리 보기 후 장부가 바뀌었습니다. 최신 자료를 다시 확인하세요.",409);
+                var updated=Prepare(preview.Source);
+                if(takeSource.Count>0||!preview.SameProposedWrites(updated))
+                    throw new DeskError("다른 창구의 입력으로 대조 결과가 달라졌습니다. 내용을 다시 확인하세요.",412);
+                preview=updated;rechecked=true;
+            }
             if(takeSource.Count>BridgeBatch.IssueLimit||takeSource.Count>0&&
                 preview.Problems.Count(p=>p.Selectable&&takeSource.Contains(p.Key))!=takeSource.Count)
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
@@ -197,7 +210,7 @@ internal sealed partial class Store
                     FileId=source.Live?null:source.Plan.Fingerprint[..12]
                 };
             Commit(list,"주 PC",automatic?"금강 자동 갱신":"금강 전환",transfer:info);
-            return new {version,total=list.Count,info,checkpoint};
+            return new {version,total=list.Count,info,checkpoint,rechecked};
         }
     }
 }

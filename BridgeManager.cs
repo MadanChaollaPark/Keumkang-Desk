@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 
-internal sealed record ApplyTransfer(string Ticket,string[]? Accept=null,bool Remember=false,int Minutes=0,bool CheckedDate=false);
+internal sealed record ApplyTransfer(string Ticket,string[]? Accept=null,bool Remember=false,int Minutes=0,bool CheckedDate=false,bool Recheck=false);
 internal sealed record IssueQuery(string Ticket,int Page=1,string? Term=null,bool Selectable=false);
 internal sealed record ExportCopy(string Name,string Password);
 
@@ -166,6 +166,16 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 var plan=Import.ReadBackup(stream,file.FileName,scope);
                 return HoldFile(plan,scope,form["installed"]=="yes");
             }
+            case "/api/bridge/review":{
+                var request=await DeskServer.Body<ApplyTransfer>(ctx,1024);
+                if(pending==null||request.Ticket==null||!Util.Eq(request.Ticket,pending.Ticket))
+                    throw new DeskError("대조 시간이 지났습니다. 원본을 다시 열어 주세요.",409);
+                var next=store.Prepare(pending.Preview.Source);
+                // The same source snapshot keeps its original expiry. A fresh
+                // ticket prevents a stale tab from committing old selections.
+                pending=pending with {Ticket=Util.Id(),Preview=next};
+                return next.Present(pending.Ticket);
+            }
             case "/api/bridge/apply":{
                 var action=await DeskServer.Body<ApplyTransfer>(ctx,65536);
                 if(pending==null||action.Ticket==null||!Util.Eq(action.Ticket,pending.Ticket))
@@ -175,7 +185,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                     throw new DeskError("일정한 간격으로 읽으려면 연결을 저장하고 읽기 조건을 확인하세요.");
                 if(item.Preview.ReviewDate&&!action.CheckedDate)
                     throw new DeskError("백업 완료 시각과 이전 자료의 차이를 확인한 뒤 반영해 주세요.",409);
-                var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal));
+                var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal),recheck:action.Recheck);
                 pending=null;
                 string? warning=null;
                 issue=null;Schedule(0);
