@@ -34,7 +34,7 @@ async function api(path,data,blob=false){
  const headers={Authorization:'Bearer '+token,'X-Desk-Instance':S.instance};let body=data;
  if(data && !(data instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(data)}
  let res;
- try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(/^(bridge|import|restore|backup|copies|recover|office-check)/.test(path)?210000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
+ try{res=await fetch('/api/'+path,{method:data?'POST':'GET',headers,body,signal:AbortSignal.timeout(path==='desk-folders'?600000:/^(bridge|import|restore|backup|copies|recover|office-check)/.test(path)?210000:60000)})}catch(e){throw Error('연결이 중단되었습니다. 종무실 프로그램과 주 PC의 상태를 확인해 주세요.')}
  if(!res.ok){if(res.status===401)endScreen();let err;try{err=await res.json()}catch{}throw Object.assign(Error(err?.error||'요청에 실패했습니다. 다시 시도해 주세요.'),{status:res.status})}
  return blob?res.blob():res.json()
 }
@@ -255,7 +255,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
   if(initialRoute==='counter'||!initialRoute&&S.status.network.counterOnly)S.page='counter';
   await sync();if(S.status.demo&&initialRoute==='counter')prepareLesson();
   draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
-  if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
+  if((!initialRoute||initialRoute==='join')&&S.status.seat&&!S.status.seat.invalid)actions.preparedDesk();
+  else if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   if(S.revoked)return;
   frame();

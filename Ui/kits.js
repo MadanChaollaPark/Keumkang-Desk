@@ -1,0 +1,46 @@
+'use strict';
+// Desk folders are prepared by the primary on a drive it controls. Only
+// non-secret preview fields are available to the browser at the counter.
+function preparedBanner(){
+ const t=S.status.seat;
+ if(t.invalid)return `<p class="note warn">창구 폴더의 초대 파일을 확인할 수 없습니다. 담당자에게 새 파일을 요청하세요. ${btn('초대 파일 열기','connect','upload')}</p>`;
+ return `<div class="launchLine panel"><span class="chip green">${ico('screen',23)}</span>
+  <div class="grow"><h2>${esc(t.name)} · 연결 대기</h2><p>주 PC와 연결한 뒤 접수하세요. 지금은 별도 장부입니다.</p></div>
+  ${btn('준비된 창구 연결','preparedDesk','screen','primary')}</div>`
+}
+actions.preparedDesk=()=>{
+ const t=S.status.seat;
+ if(!t||t.invalid)return actions.connect();
+ formLayer('준비된 창구 연결',`<section id="preparedDesk">
+  <h2>${esc(t.name)}</h2><p>${esc(deskRole(t))}</p>
+  <p class="note">주 PC　<strong>${esc(t.address)}</strong>${t.sourceCode?'<br>금강 장부 코드　'+esc(t.sourceCode):''}
+  ${t.until?'<br>초대 기한　'+esc(t.until)+' (한국 시간)':''}</p>
+  <p>담당자가 알려 준 창구 이름과 주 PC 주소를 확인하세요. 연결 후에는 같은 신도와 금액이 보이는지 주 PC와 대조하세요.</p>
+  <label class="agree"><input type="checkbox" name="approved" required>담당자에게 직접 받은 이 창구의 폴더가 맞습니다.</label>
+  <label class="agree"><input type="checkbox" name="shortcut" checked>이 PC의 바탕화면에 해주 바로가기 만들기</label>
+  </section>`,'주 PC에 연결',async d=>{
+   if(!d.has('approved')||!await compareInvitation(t))return;
+   await api('network',{op:'seat',id:t.id,confirm:true});
+   if(d.has('shortcut')){
+    try{await api('shortcut',{mode:t.counterOnly?'counter':'home',confirm:true})}
+    catch{alert('주 PC에 연결했습니다. 바로가기는 만들지 못했습니다. 해주 실행 파일을 이 PC에 보관하세요.')}
+   }
+   closeLayer(true);screenChannel?.postMessage('role');location.reload()
+  })
+};
+async function createDeskFolders(payload){
+ const message=$('#batchRange');
+ message.textContent='폴더를 선택하면 실행 파일과 초대 파일을 하나씩 저장하고 확인합니다. 창을 닫거나 드라이브를 빼지 마세요.';
+ const result=await api('desk-folders',{...payload,op:'folders',confirm:true});
+ if(result.cancelled){message.textContent='폴더 선택을 취소했습니다. 새 초대를 발급하지 않았습니다.';return}
+ closeLayer(true);S.status=await api('status');draw();
+ showLayer('창구 폴더 준비 완료',`<section id="kitResult">
+  <h2>${esc(result.first)} ~ ${esc(result.last)} · ${fmt(result.count)}대</h2>
+  <p>${esc(deskRole(payload))} · ${esc(result.architecture)}</p>
+  <p class="note">저장한 폴더　<strong>${esc(result.folder)}</strong><br>주 PC　${esc(S.status.network.address)}<br>초대 기한　${esc(result.until)} (한국 시간)</p>
+  <ol><li>주 PC의 해주를 켜 두세요. 먼저 한 창구에 해당 번호의 하위 폴더만 복사하세요.</li>
+  <li>그 PC에서 <b>Haeju.exe</b>를 열고 이름과 주소를 확인한 뒤 연결하세요. 주 PC와 같은 신도, 같은 금액이 보이는지 확인하세요.</li>
+  <li>나머지 PC도 한 곳에 한 폴더씩 전달하세요. 사용한 <b>Haeju-Join.kdesk</b> 파일은 폐기하세요.</li></ol>
+  <p class="hint">전체 폴더를 공유하지 마세요. 다른 비트 버전이 필요한 PC에는 맞는 버전의 해주와 그 창구의 초대 파일만 전달하세요.</p>
+  </section>`,'','narrow')
+}

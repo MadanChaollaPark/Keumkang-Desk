@@ -130,13 +130,17 @@ actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk
  if(rows('ledger').length||rows('request').length){
   if(!confirm('이 PC에 기존 접수 '+fmt(rows('request').length)+'건, 거래 '+fmt(rows('ledger').length)+'건이 있습니다. 연결하면 해당 내역은 별도 보관되고 자동으로 합쳐지지 않습니다. 이 PC에서 주 PC 장부로 전환할까요?'))return
  }
+ if(!await compareInvitation(ticket))return;
+ await changeNetwork({op:'connect',data:text})
+});
+async function compareInvitation(ticket){
  if(S.status.installed&&ticket?.sourceCode&&/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(ticket.sourceCode)){
   const source=await api('source-id',{}).catch(()=>null);
   const code=source?.local||source?.alternative?'개별 대조 필요':source?.code||'확인 불가';
-  if(code!==ticket.sourceCode&&!confirm('금강 장부 코드가 다릅니다. 이 PC는 '+code+', 주 PC는 '+ticket.sourceCode+'입니다. 두 곳이 서로 다른 사찰이면 취소하세요. 같은 장부를 사용하실 건가요?'))return;
+  if(code!==ticket.sourceCode&&!confirm('금강 장부 코드가 다릅니다. 이 PC는 '+code+', 주 PC는 '+ticket.sourceCode+'입니다. 두 곳이 서로 다른 사찰이면 취소하세요. 같은 장부를 사용하실 건가요?'))return false;
  }
- await changeNetwork({op:'connect',data:text})
-});
+ return true
+}
 actions.revoke=id=>{if(confirm('이 PC의 등록을 취소할까요? 다시 연결하려면 새 초대 파일이 필요합니다.'))return changeNetwork({op:'revoke',id})};
 actions.stopShare=()=>{if(confirm('공유를 중지하면 다른 PC는 장부에 연결할 수 없습니다. 중지할까요?'))return changeNetwork({op:'stop'})};
 actions.disconnect=()=>{if(confirm('주 PC 연결을 해제하고 이 PC의 별도 장부로 돌아갈까요? 다시 연결하려면 주 PC에서 등록 취소 후 새 초대가 필요합니다.'))return changeNetwork({op:'disconnect'})};
@@ -186,21 +190,27 @@ function inviteRole(){
  '<p class="hint wide">모든 창구에 이름과 가족 관계, 거래 금액이 보입니다. 간편 접수 입력은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 연락처 가림을 선택하면 전화 끝 네 자리만 공유하고 주소·이메일·생일·기일·메모·축원 내용은 보내지 않습니다.</p>'
 }
 actions.batchInvite=()=>{
- formLayer('여러 대 초대',`<p class="note">압축 파일에는 PC마다 한 번씩만 사용할 수 있는 초대 파일이 들어 있습니다. 주 PC를 1번으로 정했다면 2번부터 19개를 만들면 됩니다.</p>
+ formLayer('여러 대 초대',`<p class="note">주 PC를 1번으로 정했다면 2번부터 19개를 만드세요. 각 창구의 초대는 한 번만 사용할 수 있습니다.</p>
   <div class="formgrid">
   ${field('창구 이름','name','접수','text',{required:true,limit:24})}${inviteRole()}
   ${field('시작 번호','start',2,'number',{required:true,attr:'min="1" max="999"'})}${field('초대할 PC 수','count',19,'number',{required:true,attr:'min="1" max="49"'})}
-  ${select('초대 파일 유효 시간','minutes','60',[['15','15분'],['60','1시간'],['120','2시간']],true)}
+  ${select('준비할 자료','package','zip',[['zip','초대 파일만 · ZIP'],['kit','창구별 폴더 · 해주 포함']])}
+  ${select('초대 파일 유효 시간','minutes','60',[['15','15분'],['60','1시간'],['120','2시간']])}
   </div><p id="batchRange" class="hint"></p>
-  <label class="agree"><input type="checkbox" required>주 PC에서만 압축을 풉니다. 각 창구에는 그 PC의 파일 하나만 전달합니다. 같은 이름으로 다시 만들면 이전의 미사용 초대가 취소됩니다.</label>`,
+  <label class="agree"><input type="checkbox" required>각 창구에 지정한 파일 또는 폴더만 전달합니다. 같은 이름으로 다시 만들면 이전의 미사용 초대가 취소됩니다.</label>`,
   '초대 파일 만들기',async d=>{
    const payload={op:'batch',name:d.get('name'),minutes:Number(d.get('minutes')),start:Number(d.get('start')),count:Number(d.get('count')),...selectedRole(d)};
+   if(d.get('package')==='kit')return createDeskFolders(payload);
    const blob=await api('network',payload,true);
    download(blob,filename('창구초대')+'.zip');closeLayer(true);S.status=await api('status');draw();
    toast('초대 파일 '+payload.count+'개를 압축해 저장했습니다.')
   },'');
  const range=()=>{const el=$('#utility').elements;const start=Number(el.start.value),count=Number(el.count.value);
-  $('#batchRange').textContent='창구 번호　'+start+'번 ~ '+(start+count-1)+'번　·　총 '+count+'대'};
+  const full=el.package.value==='kit';
+  $('#batchRange').textContent='창구 번호　'+start+'번 ~ '+(start+count-1)+'번　·　총 '+count+'대'+
+   (full?'　·　'+S.status.architecture+' 실행 파일 포함, 약 '+fmt(count*70)+' MB. 담당자 전용 드라이브를 선택하세요.':'　·　압축은 주 PC에서만 풀어 주세요.');
+  $('#utility [type=submit]').textContent=full?'창구별 폴더 만들기':'초대 파일 만들기'
+ };
  $('#utility').addEventListener('input',range);range()
 };
 actions.withdraw=()=>{if(confirm('아직 사용하지 않은 초대를 모두 취소할까요? 이미 등록한 PC는 계속 연결됩니다.'))return changeNetwork({op:'withdraw'})};

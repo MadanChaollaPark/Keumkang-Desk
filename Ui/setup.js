@@ -9,6 +9,7 @@ function setupBanner(){
   return ''
  }
  if(db.size||S.status.network.hosting)return '';
+ if(S.status.seat)return preparedBanner();
  return `<div class="launchLine panel"><span class="chip green">${ico('settings',23)}</span><div class="grow"><h2>처음에는 주 PC 한 대만 준비하세요</h2><p>다른 창구는 초대 파일로 연결하면 같은 장부를 봅니다.</p></div>
  <div class="actions">${homeButton('처음 설정','setup','book','soft')}${btn('초대 파일 열기','connect','upload')}</div></div>`
 }

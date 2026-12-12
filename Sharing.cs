@@ -7,9 +7,9 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 internal sealed record NetAction(string Op,string? Address=null,string? Name=null,string? Data=null,string? Id=null,
-    int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false);
+    int Start=2,int Count=19,int Minutes=60,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false,bool Confirm=false);
 internal sealed record Peer(string Id,string Name,string Hash,string Date,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false,bool MaskContacts=false);
-internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false,string? Release=null,bool MaskContacts=false);
+internal sealed record Ticket(string Address,string Thumbprint,string Secret,string? Name=null,string? SourceCode=null,bool ViewOnly=false,bool CounterOnly=false,string? Release=null,bool MaskContacts=false,string? Until=null);
 internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false);
 internal sealed record Access(string Name,string Token,bool ViewOnly=false,bool CounterOnly=false,bool MaskContacts=false);
 internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false,bool MaskContacts=false);
@@ -65,6 +65,14 @@ internal sealed partial class Sharing
         if(!File.Exists(Ready))BookSafety.CreateMarker(Ready,localId);
         config=c;
     }
+    internal Ticket CheckTicket(Ticket? ticket){
+        if(ticket==null || !IPAddress.TryParse(ticket.Address,out var ip) || ip.ToString()!=ticket.Address || !IsPrivate(ip) ||
+            ticket.Secret?.Length!=64 || ticket.Thumbprint?.Length!=64 || !ticket.Secret.All(char.IsAsciiHexDigit) || !ticket.Thumbprint.All(char.IsAsciiHexDigit))
+            throw new DeskError("올바른 초대 파일을 선택해 주세요.");
+        if(ticket.Release!=ReleaseInfo.Version)throw ReleaseInfo.Different();
+        return ticket;
+    }
+    internal bool AcceptsSeat=>!IsClient&&!IsHosting&&config.Address==null;
     bool IsPrivate(IPAddress ip){
         if(test)return ip.Equals(IPAddress.Loopback)||ip.ToString()=="127.0.0.2";
         var b=ip.GetAddressBytes();
@@ -152,11 +160,7 @@ internal sealed partial class Sharing
                 lock(gate){Change(config with{Peers=config.Peers.Where(p=>p.Id!=a.Id).ToArray()});}break;
             case "connect":
                 if(IsHosting || IsClient || config.Address!=null)throw new DeskError("기존 공유 또는 연결을 먼저 중지해 주세요.");
-                var ticket=JsonSerializer.Deserialize<Ticket>(a.Data??"",Util.Json);
-                if(ticket==null || !IPAddress.TryParse(ticket.Address,out var ip) || ip.ToString()!=ticket.Address || !IsPrivate(ip) ||
-                    ticket.Secret?.Length!=64 || ticket.Thumbprint?.Length!=64 || !ticket.Secret.All(char.IsAsciiHexDigit) || !ticket.Thumbprint.All(char.IsAsciiHexDigit))
-                    throw new DeskError("올바른 초대 파일을 선택해 주세요.");
-                if(ticket.Release!=ReleaseInfo.Version)throw ReleaseInfo.Different();
+                var ticket=CheckTicket(JsonSerializer.Deserialize<Ticket>(a.Data??"",Util.Json));
                 using(var enroll=CreateClient(ticket.Address,ticket.Thumbprint,ticket.Secret)){
                     var check=ticket.SourceCode==null||ticket.SourceCode.StartsWith("FILE",StringComparison.Ordinal)||sourceCode==null?"unknown":
                         ticket.SourceCode==sourceCode?"match":"different";

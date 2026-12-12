@@ -34,3 +34,8 @@
 .shiftPanel{padding:15px 0;margin:6px 0;border-block:1px solid var(--line)}
 .shiftPanel h3{font-size:16px;word-break:keep-all}
 .shiftPanel .hint{margin:4px 0;word-break:keep-all}
+
+#preparedDesk,#kitResult{display:grid;gap:10px;word-break:keep-all;overflow-wrap:anywhere}
+#preparedDesk p,#kitResult p,#preparedDesk .agree{margin:0}
+#kitResult ol{padding-inline-start:1.45em;display:grid;gap:8px}
+#kitResult li::marker{font-weight:700;color:var(--primary)}

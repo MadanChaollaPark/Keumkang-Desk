@@ -206,6 +206,14 @@ internal sealed class DeskServer
         var picker=new BackupPicker(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source,picker);
         var portable=new PortableCopy(store,quiet);
+        var kits=new DeskKits(store,net,quiet);
+        bool ClientSetup()=>!demo&&books.Current.Id=="main"&&books.RecoverySource==null;
+        // An unconfirmed SQL code must never be inferred from another
+        // database installation that happens to be on this Windows machine.
+        string? ShareCode(){
+            var info=store.SourceInfo;
+            return info==null?source.LocalCode():info.Site.StartsWith("FILE",StringComparison.Ordinal)?null:info.Code;
+        }
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         var shift=new SharingShift(quiet);
         app.Lifetime.ApplicationStopping.Register(shift.Dispose);
@@ -243,7 +251,7 @@ internal sealed class DeskServer
                     return Json(shift.Change(cmd.Hours));
                 }finally{manage.Release();}
             }
-            if(p=="/api/status")return Json(new {demo,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,seat=ClientSetup()?kits.Preview():null,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
@@ -265,16 +273,19 @@ internal sealed class DeskServer
                 Process.Start(new ProcessStartInfo(Environment.ProcessPath!,mode){UseShellExecute=false,CreateNoWindow=true});
                 return Json(new {ok=true});
             }
+            if(p=="/api/desk-folders"&&HttpMethods.IsPost(r.Method)){
+                if(demo)throw new DeskError("연습 장부에서 초대할 수 없습니다.",403);
+                return Json(await kits.Create(await Body<NetAction>(ctx,2048),manage,ShareCode,ctx.RequestAborted));
+            }
             if(p=="/api/network" && HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("연습 장부에서는 공유하지 않습니다.");
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
-                    var info=store.SourceInfo;
-                    // An imported file with unconfirmed origin must not inherit the installed
-                    // database code merely because another Kumgang office is installed here.
-                    string? ShareCode()=>info==null?source.LocalCode():
-                        info.Site.StartsWith("FILE",StringComparison.Ordinal)?null:info.Code;
+                    if(cmd.Op=="seat"){
+                        if(!ClientSetup())throw new DeskError("기본 장부에서 창구 폴더를 확인하세요.",403);
+                        cmd=kits.Resolve(cmd);
+                    }
                     string? comparison=cmd.Op switch{
                         "connect"=>source.LocalCode(),"batch" or "invite"=>ShareCode(),_=>null
                     };
