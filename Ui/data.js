@@ -1,6 +1,6 @@
 'use strict';
 actions.help=()=>showLayer('사용 안내',`
- <p class="note">${S.status.demo?'연습 전용 화면입니다. 실제 개인정보를 입력하지 마세요.':'이 프로그램은 별도의 장부를 사용합니다. 기존 금강장사와 자동으로 동기화되지 않습니다.'}</p>
+ <p class="note">${S.status.demo?'연습 전용 화면입니다. 실제 개인정보를 입력하지 마세요.':'금강 자료는 전환 모드에서 확인하세요. 새 접수와 입금은 해주 장부에만 기록합니다.'}</p>
  <div class="how"><h3>접수할 때</h3><ol>
  <li><b>먼저 검색</b>　F2를 누르고 이름이나 전화번호를 적으세요. 같은 이름은 연락처와 신도번호로 구분합니다.</li>
  <li><b>신규 등록</b>　찾는 분이 없으면 신도 등록을 누릅니다. 한 가족은 대주를 먼저 등록하고 상세 화면에서 가족 추가를 누르세요.</li>
@@ -10,14 +10,14 @@ actions.help=()=>showLayer('사용 안내',`
  <h3>여러 대에서 사용할 때</h3>
  <p>자료를 보관할 주 PC 한 대에서만 기존 장부를 가져오세요. 다른 PC는 PC 연결에서 초대 파일을 열어야 같은 장부를 봅니다. 공유 중에는 주 PC를 켜 두세요.</p>
  <h3>하루를 마칠 때</h3><p>주 PC에서 오늘 입출금을 확인한 뒤 자료 관리 → 백업 저장을 선택합니다. 다운로드한 .kdb 파일과 비밀번호를 따로 보관하세요.</p>
- <p>창을 닫아도 프로그램은 켜져 있습니다. Windows 알림 영역에서 연꽃 아이콘을 우클릭하면 종료할 수 있습니다.</p></div>`,
+ <p>창을 닫아도 해주는 켜져 있습니다. Windows 알림 영역에서 연꽃 아이콘을 우클릭하면 종료할 수 있습니다.</p><p class="hint">해주보살, 해주새요!　·　해주 종무실</p></div>`,
  btn('닫기','close')+(!S.status.demo&&!S.status.sandbox?btn('연습 장부 열기','practice','book','primary'):''));
 actions.practice=async()=>{await api('practice',{});closeLayer(true);toast('별도의 연습 장부를 엽니다.')};
 function download(blob,name){
  const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 const textFile=(text,name,type='text/plain')=>download(new Blob([text],{type:type+';charset=utf-8'}),name);
-const filename=label=>'금강종무실_'+label+'_'+S.today;
+const filename=label=>'해주_'+label+'_'+S.today;
 function csvText(records){
  return '\ufeff'+records.map(array=>array.map(v=>{
   let s=String(v??'');if(typeof v==='string'&&/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
@@ -45,7 +45,7 @@ function dataView(){
  `<div class="supportGrid">
  ${card('upload','신도 자료 가져오기','금강장사 SQL 백업 또는 신도 엑셀·CSV 파일의 내용을 미리 확인합니다. 원본 파일은 변경하지 않습니다.',btn('파일 선택','import','upload','primary')+btn('CSV 양식','template','download'))}
  ${card('db','장부 백업','현재 장부와 변경 이력을 비밀번호로 암호화해 .kdb 파일로 저장합니다. 외장 드라이브 등 별도 장소에 보관하세요.',btn('백업 저장','backup','download','primary'))}
- ${card('refresh','장부 복원','금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
+ ${card('refresh','장부 복원','해주 또는 금강 종무실의 .kdb 파일을 빈 장부에 복원합니다. 기존 장부를 덮어쓰지 않습니다.',btn('백업 파일 확인','restore','refresh'))}
  ${card('clock','변경 이력','최근 등록, 수정 및 취소 내역과 작업한 PC를 확인합니다. 취소한 거래는 잔액에서 제외됩니다.',btn('이력 보기','audit','clock'))}
  </div><p class="hint">${S.status.demo?'현재 연습 장부입니다. 실제 자료를 가져오지 마세요.':'저장 위치 · 이 PC의 사용자 폴더 안에 있는 KeumkangDesk 장부입니다. Windows 알림 영역의 연꽃 아이콘에서 자료 폴더를 열 수 있습니다.'}</p>`
 }

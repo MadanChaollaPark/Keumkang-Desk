@@ -273,7 +273,7 @@ internal static class Vault
     }
     internal static Bundle Read(byte[] data,string password)
     {
-        if(data.Length<=52 || !data.AsSpan(0,8).SequenceEqual(Magic))throw new DeskError("금강 종무실의 .kdb 백업 파일을 선택해 주세요.");
+        if(data.Length<=52 || !data.AsSpan(0,8).SequenceEqual(Magic))throw new DeskError("해주 또는 금강 종무실의 .kdb 백업 파일을 선택해 주세요.");
         var key=MakeKey(password,data[8..24]);
         try{
             var plain=new byte[data.Length-52];

@@ -15,6 +15,14 @@
 *.exe
 *.dll
 *.key
+*.ini
+*.sql.gz
+*.dmp
+*.bak
+*.kgg
+*.dpapi
+*.p12
+*.cnf
 *.kdesk
 *.kdb
 .env

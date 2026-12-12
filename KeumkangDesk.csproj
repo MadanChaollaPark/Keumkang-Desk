@@ -2,10 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>KeumkangDesk</AssemblyName>
-    <Product>금강 종무실</Product>
-    <Description>금강 종무실 · 독립 실행형 사찰 업무 도구</Description>
-    <Version>1.0.0</Version>
+    <AssemblyName>Haeju</AssemblyName>
+    <RootNamespace>KeumkangDesk</RootNamespace>
+    <Product>해주 종무실</Product>
+    <Description>해주 종무실 · 독립 실행형 사찰 업무 도구</Description>
+    <Version>2.0.0</Version>
     <OutputType>WinExe</OutputType>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>

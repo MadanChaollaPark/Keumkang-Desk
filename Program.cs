@@ -38,7 +38,7 @@ internal static class Program
             desk.StartSharing().GetAwaiter().GetResult();
             void Open(){
                 try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-                catch{System.Windows.Forms.MessageBox.Show("기본 브라우저를 열 수 없습니다. 기본 앱 설정을 확인해 주세요.","금강 종무실");}
+                catch{System.Windows.Forms.MessageBox.Show("기본 브라우저를 열 수 없습니다. 기본 앱 설정을 확인해 주세요.","해주 종무실");}
             }
             if(quiet){
                 using(var f=File.Open(endpoint!,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(Encoding.UTF8.GetBytes(url));
@@ -48,12 +48,12 @@ internal static class Program
                 System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
                 using var menu=new ContextMenuStrip();
                 using var icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??SystemIcons.Application;
-                using var tray=new NotifyIcon {Icon=icon,Text=demo?"금강 종무실 · 연습":"금강 종무실",ContextMenuStrip=menu,Visible=true};
-                menu.Items.Add("종무실 열기",null,(_,_)=>Open());
+                using var tray=new NotifyIcon {Icon=icon,Text=demo?"해주 종무실 · 연습":"해주 종무실",ContextMenuStrip=menu,Visible=true};
+                menu.Items.Add("해주 열기",null,(_,_)=>Open());
                 menu.Items.Add("자료 폴더",null,(_,_)=>Process.Start(new ProcessStartInfo(folder){UseShellExecute=true}));
-                menu.Items.Add("종무실 종료",null,(_,_)=>{
+                menu.Items.Add("해주 종료",null,(_,_)=>{
                     var msg=desk.IsSharing?"연결된 PC의 작업이 중단됩니다. 종무실을 종료할까요?":"작업 중인 내용을 저장하셨나요? 종무실을 종료할까요?";
-                    if(System.Windows.Forms.MessageBox.Show(msg,"금강 종무실",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)System.Windows.Forms.Application.ExitThread();
+                    if(System.Windows.Forms.MessageBox.Show(msg,"해주 종무실",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)System.Windows.Forms.Application.ExitThread();
                 });
                 tray.DoubleClick+=(_,_)=>Open();
                 using var check=new System.Windows.Forms.Timer{Interval=400};
@@ -69,7 +69,7 @@ internal static class Program
         }catch(Exception e){
             var explanation=e is DeskError?e.Message:"실행할 수 없습니다. 폴더 권한과 디스크 여유 공간을 확인해 주세요. 원본 장부는 지우지 마세요.";
             if(quiet && endpoint!=null)File.WriteAllText(endpoint+".error",e.GetType().Name+" "+explanation+"\n"+e.StackTrace);
-            else System.Windows.Forms.MessageBox.Show(explanation,"금강 종무실",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else System.Windows.Forms.MessageBox.Show(explanation,"해주 종무실",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -140,6 +140,7 @@ internal sealed class DeskServer
     }
     public WebApplication Local(string token,CancellationTokenSource cancel,bool quiet)
     {
+        var source=new SourceLocator(quiet?store.Folder:null);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         app.Run(ctx=>Response(ctx,async ()=>{
             var r=ctx.Request;string p=r.Path.Value??"";
@@ -149,7 +150,8 @@ internal sealed class DeskServer
             if(!p.StartsWith("/api/",StringComparison.Ordinal))return Results.NotFound();
             if(!Util.Eq("Bearer "+token,r.Headers.Authorization.ToString()))throw new DeskError("이 창의 연결이 만료됐습니다. 종무실 아이콘을 다시 열어 주세요.",401);
             string pref=Path.Combine(store.Folder,"layout.txt");
-            if(p=="/api/status")return Json(new {demo,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
+            if(p=="/api/status")return Json(new {demo,installed=!demo && source.Installed,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
@@ -174,7 +176,7 @@ internal sealed class DeskServer
             if(p=="/api/history" && HttpMethods.IsGet(r.Method))return Json(store.History());
             if(p=="/api/backup" && HttpMethods.IsPost(r.Method)){
                 var pass=(await Body<Dictionary<string,string>>(ctx,1024)).GetValueOrDefault("password")??"";
-                return Results.Bytes(store.Backup(pass),"application/octet-stream",$"Keumkang-{Util.Now:yyyyMMdd-HHmmss}.kdb");
+                return Results.Bytes(store.Backup(pass),"application/octet-stream",$"Haeju-{Util.Now:yyyyMMdd-HHmmss}.kdb");
             }
             if((p=="/api/import" || p=="/api/restore") && HttpMethods.IsPost(r.Method)){
                 if(!r.HasFormContentType)throw new DeskError("파일을 선택해 주세요.");

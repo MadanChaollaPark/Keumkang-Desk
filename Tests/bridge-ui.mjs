@@ -1,0 +1,38 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+const fixture=(db,uid)=>`[local]\nSERVER=localhost\nPORT=3306\nDB=${db}\nUID=${uid}\nPWD=Synthetic-Only#123\n`;
+const populate=(dir,db='office',user='operator')=>fs.writeFileSync(path.join(dir,'fixture.ini'),fixture(db,user));
+const data=`INSERT INTO sindo1 (mcode,daeju,juso) VALUES ('A002','구름','연습동');
+INSERT INTO sindo2 (mcode,rcode,irum,famiry) VALUES ('A002','01','구름','대주'),('A002','02','하늘','자녀');
+INSERT INTO youngga (mcode,num,yirum) VALUES ('A002',12,'연습영가');
+INSERT INTO suib (mcode,num,irum,nalja,keum) VALUES ('A002',32,'구름','20261213',10000);`;
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),nav=p=>click('#nav [data-go='+p+']'),submit=()=>click('#layer [type=submit]');
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ assert((await page.title()).includes('해주'));
+ await page.screenshot({path:'artifacts/haeju.png',fullPage:true});
+ await click('.hero [data-go=bridge]');await page.locator('.bridgeFlow').waitFor();
+ await click('[data-fn=compareSource]');const code=await page.locator('.sourceCode').textContent();assert.match(code,/^[0-9A-F]{4}(-[0-9A-F]{4}){2}$/);
+ assert(!/localhost|Synthetic-Only|operator/.test(await page.locator('#page').innerText()));
+ populate(root,'office','other');await click('[data-fn=compareSource]');await page.waitForFunction(()=>!document.querySelector('[data-fn=compareSource]').disabled);
+ assert.equal(await page.locator('.sourceCode').textContent(),code);
+ populate(root,'other');await click('[data-fn=compareSource]');await page.waitForFunction(old=>document.querySelector('.sourceCode').textContent!==old,code);
+ await page.screenshot({path:'artifacts/bridge.png',fullPage:true});
+ await click('#page [data-fn=import]');await page.locator('input[type=file]').setInputFiles({name:'fixture.sql',mimeType:'text/plain',buffer:Buffer.from(data)});
+ await submit();await page.locator('#layer input[type=checkbox]').waitFor();
+ assert.equal((await state()).rows.length,0);
+ await page.locator('#layer input[type=checkbox]').check();await submit();
+ await page.locator('#layer .modal').waitFor({state:'hidden'});
+ assert.equal((await state()).rows.length,4);
+ await click('.legacyCounts [data-arg=member]');assert.equal(await page.locator('#results tbody tr').count(),2);
+ await page.locator('#lookup').fill('하늘');await click('#hits [data-fn=detail]');
+ assert((await page.locator('#layer').innerText()).includes('구름'));
+ await click('#layer [data-fn=close]');await nav('bridge');
+ await click('#bar [data-arg=classic]');await page.screenshot({path:'artifacts/bridge-classic.png',fullPage:true});
+ await click('#bar [data-arg=modern]');
+ for(const width of [990,768,390]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.body.scrollWidth<=window.innerWidth+1))}
+ await page.screenshot({path:'artifacts/bridge-phone.png',fullPage:true});
+ console.log('PASS transition button, comparison codes, non-executing SQL preview, household links, both layouts and mobile');
+},{demo:false,width:1366,height:860,seed:populate});

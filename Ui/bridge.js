@@ -1,0 +1,36 @@
+'use strict';
+const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|kg):/.test(r.external||'');
+let sourceCode='';
+actions.compareSource=async()=>{
+ const response=await api('source-id',{});
+ sourceCode=response.code;if(S.page==='bridge')paintPage();
+};
+actions.legacyList=kind=>go(kind,{filter:kind==='history'?'all':'legacy'});
+function sourcePanel(){
+ if(S.status.demo)return '<p class="note">연습 장부입니다. 실제 금강 자료를 불러오지 마세요.</p>';
+ return `<div class="panel sourceLine">
+  <span class="chip green">${ico('screen',22)}</span><div class="grow"><h2>이 PC의 금강 장부</h2>
+  <p>${S.status.installed?'각 창구의 코드를 비교하세요. 코드가 다르면 같은 장부인지 먼저 확인하세요.':'표준 설치 폴더에서 금강 설정을 찾지 못했습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.'}</p></div>
+  ${sourceCode?`<output class="sourceCode">${esc(sourceCode)}</output>`:''}
+  ${S.status.installed?btn(sourceCode?'다시 확인':'장부 코드 확인','compareSource','refresh'):''}</div>`
+}
+function legacyCounts(){
+ const stats=[['member','금강 신도','명','people'],['spirit','금강 영가','위','lotus'],['history','이전 행사 · 회계','건','book']];
+ return `<div class="panel legacyCounts">${stats.map(([kind,label,unit,icon])=>{
+  const n=rows(kind).filter(fromKumgang).length;
+  return `<button type="button" data-fn="legacyList" data-arg="${kind}">${ico(icon,22)}<span>${label}<b>${fmt(n)}<small>${unit}</small></b></span>${ico('right',16)}</button>`
+ }).join('')}</div>`
+}
+function bridgeView(){
+ const admin=S.status.admin;
+ return pageHeading('전환 모드','금강장사 자료와 해주 장부를 한 화면에서 확인합니다.',admin?btn('해주 백업','backup','download'):'')+
+ sourcePanel()+
+ `<section class="bridgeFlow panel">
+  <div><span class="eyebrow">금강장사</span><h2>기존 자료 불러오기</h2><p>신도와 가족, 영가, 이전 행사와 회계 자료를 확인합니다. 금강 원본은 그대로 유지됩니다.</p>
+   <div class="actions">${admin?btn('백업 파일 열기','import','upload','primary'):goLink('주 PC 연결 확인','network')}</div></div>
+  <span class="flowArrow">${ico('right',26)}</span>
+  <div><span class="eyebrow">해주 종무실</span><h2>오늘부터 여기서 접수</h2><p>F2로 금강 신도를 찾아 새 접수와 입금을 기록하세요. 새 내역은 해주에만 저장됩니다.</p>
+  <div class="actions">${btn('금강 신도 보기','legacyList','people','','member')}${btn('새 접수','new','plus','soft','request')}</div></div>
+ </section>`+legacyCounts()+
+ `<p class="note">${admin?'한 장부는 주 PC 한 대에서만 불러오세요. 다른 PC는 ‘PC 연결’에서 주 PC에 연결합니다.':'금강 자료는 주 PC에서 불러옵니다. 이 창구에서는 주 PC의 자료로 접수를 진행하세요.'} 금강의 이전 입출금은 해주 결산에 포함되지 않습니다. 같은 입금을 두 장부에 중복 입력하지 마세요.</p>`;
+}

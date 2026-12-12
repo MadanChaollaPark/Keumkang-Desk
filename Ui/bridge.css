@@ -1,0 +1,34 @@
+.brand b{display:inline-flex;align-items:baseline;gap:7px;font-size:1.18em;white-space:nowrap}
+.brand b small{font-size:.66em;color:inherit;font-weight:600;opacity:.84}
+.hero .btn.bridgeEntry{background:#fff9;border-color:#b7cec7;color:#205f50}
+.hero .btn.bridgeEntry:hover{background:white}
+.sourceLine,.bridgeFlow,.legacyCounts{display:flex;align-items:center}
+.sourceLine{padding:19px 25px;gap:16px;flex-wrap:wrap}
+.sourceLine .grow{flex:1;min-width:min(265px,100%)}
+.sourceLine h2{font-size:16px}
+.sourceLine p,.bridgeFlow p{font-size:14px;color:var(--muted);margin:6px 0 0;word-break:keep-all;overflow-wrap:anywhere}
+.sourceCode{font-family:Consolas,monospace;font-size:19px;color:var(--primary);letter-spacing:.04em;font-weight:700}
+.bridgeFlow{padding:28px;gap:32px;align-items:stretch}
+.bridgeFlow>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.bridgeFlow h2{font-size:21px;margin-top:6px}
+.bridgeFlow p{line-height:1.75;max-width:37em;margin:9px 0 20px;color:#52645f}
+.bridgeFlow .actions{margin-top:auto}
+.eyebrow{font-size:13px;font-weight:700;color:var(--primary)}
+.flowArrow{color:var(--primary);background:var(--light);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;align-self:center}
+.legacyCounts{padding:12px 0;align-items:stretch}
+.legacyCounts>button{flex:1;justify-content:flex-start;gap:16px;padding:10px 22px;white-space:normal;text-align:left;word-break:keep-all;color:var(--muted);font-size:14px}
+.legacyCounts>button:hover{background:var(--hint)}
+.legacyCounts>button+button{border-left:1px solid var(--line)}
+.legacyCounts>button>svg:first-child{color:var(--primary)}
+.legacyCounts>button>svg:last-child{margin-left:auto}
+.legacyCounts b{display:block;font-size:24px;line-height:1.4;color:var(--ink)}
+.legacyCounts small{font-size:14px;font-weight:500;margin-left:4px}
+[data-layout=classic] .bridgeFlow{padding:16px}
+@media(max-width:800px){
+ .sourceLine,.bridgeFlow{padding:18px;gap:12px}
+ .bridgeFlow,.legacyCounts{flex-direction:column}
+ .legacyCounts>button+button{border-top:1px solid var(--line);border-left:none}
+ .legacyCounts b{display:inline;font-size:18px;margin-left:8px}
+ .flowArrow{transform:rotate(90deg);align-self:flex-start;width:28px;height:28px}
+}
+@media(max-width:500px){.hero .actions .bridgeEntry{font-size:13px}.brand b small{font-size:.63em}}

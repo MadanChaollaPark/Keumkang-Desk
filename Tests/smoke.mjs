@@ -5,7 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {request} from 'node:https';
-const exe=path.resolve(process.argv[2]||'bin/Release/net10.0-windows/win-x64/KeumkangDesk.exe');
+const exe=path.resolve(process.argv[2]||'bin/Release/net10.0-windows/win-x64/Haeju.exe');
 const parent=path.resolve(process.env.DESK_TEST_ROOT||'artifacts');fs.mkdirSync(parent,{recursive:true});
 const root=fs.mkdtempSync(path.join(parent,'check-')), active=new Set();
 const nonce=()=>crypto.randomUUID().replaceAll('-','');

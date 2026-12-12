@@ -25,7 +25,7 @@ function homeView(){
  const shortcuts=[['member','addUser','신도 등록'],['spirit','lotus','영가 등록'],['event','flame','행사 등록'],['income','up','수입 입력'],['expense','down','지출 입력'],['plan','calendar','일정 추가']];
  const qs=`<div class="shortcuts">${shortcuts.map(([kind,icon,t])=>btn(t,'new',icon,'',kind)).join('')}</div>`;
  return `<section class="hero"><div class="scene"></div><div class="heroText"><div class="dateline">${koreanDate(t)}<i></i>${esc(S.lunar)}</div>
- <h1>오늘의 종무</h1><div class="actions">${btn('기도 · 행사 접수','new','plus','primary','request')}${btn('신도 등록','new','addUser','','member')}</div></div></section>
+ <h1>오늘의 종무</h1><div class="actions">${btn('기도 · 행사 접수','new','plus','primary','request')}${btn('신도 등록','new','addUser','','member')}<button type="button" class="btn bridgeEntry" data-go="bridge">${ico('bridge')}전환 모드</button></div></div></section>
  ${stats([['오늘 접수',today.length,'건','checklist','green','todayRequests'],['오늘 수입',sum(income),'원','wallet','blue','todayLedger'],['미납 접수',due.length,'건','clock','sand','outstanding'],['등록 신도',memberCount,'명','people','lilac','members']])}
  <div class="dash"><section class="panel"><div class="panelHead"><h2>오늘 접수 내역<span class="number">${today.length}</span></h2>${goLink('전체 보기','request')}</div>${recentTable(today.slice(0,6))}</section>
  <section class="panel today"><div class="panelHead"><h2>오늘 일정</h2>${tool('일정 추가','new','plus','plan')}</div>${agenda(t,5)}<div class="footlink">${goLink('달력 보기','plan')}</div></section></div>
@@ -33,8 +33,8 @@ function homeView(){
  ${db.size?'':`<section class="getting"><span>${ico('db',19)} <b>처음 사용하시나요?</b> 기존 신도 자료가 있다면 복사본으로 먼저 확인하세요.</span>${goLink('자료 가져오기','data')}</section>`}`
 }
 const listDefs={
- member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['birth','이달 생일']]],
- spirit:['영가 관리','영가 등록','spirit',['영가번호','영가명','복위자','관계','기일','위패 위치',''],[['all','전체'],['anniv','이달 기일']]],
+ member:['신도 · 가족','신도 등록','member',['신도번호','이름 / 불명','가족 관계','휴대전화','생년월일','주소',''],[['all','전체'],['heads','대주'],['family','가족'],['birth','이달 생일'],['legacy','금강 자료']]],
+ spirit:['영가 관리','영가 등록','spirit',['영가번호','영가명','복위자','관계','기일','위패 위치',''],[['all','전체'],['anniv','이달 기일'],['legacy','금강 자료']]],
  request:['기도 · 행사 접수','새 접수','request',['접수일','신청자','기도 · 행사명','동참금','입금액','미납금','납부 상태',''],[['all','전체'],['due','미납 있음'],['paid','완납'],['open','진행 중'],['done','완료']]],
  event:['행사 관리','행사 등록','event',['행사명','구분','진행 기간','장소','기준 금액','신청 인원',''],[['all','전체'],['running','진행 중'],['future','예정'],['past','종료']]],
  ledger:['시주 · 회계','수입 입력','income',['거래일','구분','계정과목','거래 내용','신도 / 거래처','입금 수단','금액',''],[['all','전체'],['in','수입'],['out','지출']]],
@@ -60,7 +60,7 @@ function filtered(ignoreTabs=false){
   if(!includes(r,S.search) || S.when && r.day!==S.when || S.start && r.day<S.start || S.end && r.day>S.end)return false;
   if(ignoreTabs)return true;
   switch(S.filter){
-   case 'all':return true;case 'heads':return !r.link;case 'family':return !!r.link;
+   case 'all':return true;case 'legacy':return fromKumgang(r);case 'heads':return !r.link;case 'family':return !!r.link;
    case 'birth':case 'anniv':return r.day?.slice(5,7)===S.today.slice(5,7);
    case 'due':return balance(r)>0;case 'paid':return balance(r)===0;case 'open':case 'done':return r.state===S.filter;
    case 'running':return r.day<=S.today&&(r.end||r.day)>=S.today;case 'past':return (r.end||r.day)<S.today;case 'future':return r.day>S.today;

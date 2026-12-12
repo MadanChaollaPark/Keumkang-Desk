@@ -10,7 +10,7 @@ const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',pl
 const sections=[
  ['home','home','오늘의 종무'],['member','people','신도 · 가족'],['spirit','lotus','영가 관리'],
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
- ['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
+ ['bridge','bridge','전환 모드'],['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
 ];
 const actions={},db=new Map(),groups={},received=new Map();
 const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
@@ -111,13 +111,14 @@ function frame(){
 }
 function draw(){
  frame();paintPage();
- document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||'')+' · 금강 종무실';
+ document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||'')+' · 해주 종무실';
 }
 function paintPage(){
  const body=$('#page');
  if(S.page==='home')body.innerHTML=homeView();
  else if(S.page==='plan')body.innerHTML=calendarView();
  else if(S.page==='data')body.innerHTML=dataView();
+ else if(S.page==='bridge')body.innerHTML=bridgeView();
  else if(S.page==='network')body.innerHTML=networkView();
  else body.innerHTML=listView();
  if(S.detail && !find(S.detail))S.detail=null;

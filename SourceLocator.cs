@@ -1,0 +1,60 @@
+using System.Globalization;
+using System.Text;
+
+namespace KeumkangDesk;
+
+// Only the known installation is eligible. The web client cannot supply a file path.
+internal sealed class SourceLocator(string? fixtureFolder)
+{
+    readonly string path=fixtureFolder is null?
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"금강장사3.0","db.ini"):
+        Path.Combine(fixtureFolder,"fixture.ini");
+    public bool Installed=>File.Exists(path);
+    internal static string SourceId(string server,uint port,string database)
+    {
+        return Util.Dig("haeju-source-v1\n"+server.Trim().TrimEnd('.').ToLowerInvariant()+"\n"+
+            port.ToString(CultureInfo.InvariantCulture)+"\n"+database.Trim().Normalize());
+    }
+    public static string ShortCode(string id)=>id[..4]+"-"+id[4..8]+"-"+id[8..12];
+    public object Compare()
+    {
+        var address=ReadAddress();
+        return new {code=ShortCode(SourceId(address.Server,address.Port,address.Database))};
+    }
+    public (string Server,uint Port,string Database) ReadAddress()
+    {
+        var values=Read("SERVER","PORT","DB");
+        if(!uint.TryParse(values.GetValueOrDefault("PORT","3306"),out var port)||port is 0 or >65535 ||
+            !values.TryGetValue("SERVER",out var server)||!values.TryGetValue("DB",out var database)||
+            string.IsNullOrWhiteSpace(server)||string.IsNullOrWhiteSpace(database))
+            throw new DeskError("금강 연결 정보가 비어 있거나 읽을 수 없습니다. 금강에서 만든 SQL 백업을 선택해 주세요.");
+        return (server,port,database);
+    }
+    private Dictionary<string,string> Read(params string[] keys)
+    {
+        try{
+            var f=new FileInfo(path);
+            if(!f.Exists || f.Length>65536 || f.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new DeskError("이 PC의 표준 설치 폴더에 금강 설정이 없습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.");
+            var bytes=File.ReadAllBytes(path);
+            string ini;
+            if(bytes.Length>1 && bytes[0]==255 && bytes[1]==254)ini=Encoding.Unicode.GetString(bytes);
+            else try{ini=new UTF8Encoding(false,true).GetString(bytes);}
+            catch(DecoderFallbackException){
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                ini=Encoding.GetEncoding(949,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback).GetString(bytes);
+            }
+            var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var line in ini.TrimStart('\ufeff').Split('\n')){
+                int equal=line.IndexOf('=');
+                if(equal<=0)continue;
+                var k=line[..equal].Trim();
+                if(!keys.Contains(k,StringComparer.OrdinalIgnoreCase))continue;
+                if(!result.TryAdd(k,line[(equal+1)..].Trim()))
+                    throw new DeskError("연결 대상이 여러 개라서 자동 선택하지 않았습니다.");
+            }
+            return result;
+        }catch(DeskError){throw;}
+        catch{throw new DeskError("금강 설정을 읽지 못했습니다. 파일과 폴더 권한을 확인해 주세요.");}
+    }
+}
