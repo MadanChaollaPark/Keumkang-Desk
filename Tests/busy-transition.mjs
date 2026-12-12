@@ -18,7 +18,7 @@ await deskTest(async({api,state,save})=>{
  await deskTest(async desk=>{
   await desk.api('network',{op:'connect',data:invite.ticket});
   const e=await desk.state();
-  await desk.api('bridge/folder',{},403);await desk.api('bridge/review',{},403);
+  await desk.api('bridge/folder',{},403);await desk.api('bridge/match',{},403);await desk.api('bridge/review',{},403);
   const before=await read(sql('새 불명',second));
   assert.equal(before.updated,1);assert.equal(before.added,1);
   await desk.save({kind:'request',name:'지장기도',day:e.today,link:member.id,amount:12000},{paid:4000,day:e.today});

@@ -196,7 +196,8 @@ internal sealed partial class Store : IDisposable
             }
             r.Created??=stamp;r.Updated=stamp;r.Author=actor;r.Rev=++v;
             var old=Find(r.Id);
-            var c=new Change(v,stamp,actor,action,r.Kind,r.Id,r.Code,reason??r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
+            var entryAction=transfer!=null&&old is {Kind:"member",External:null}&&r.External!=null?"금강 신도 연결":action;
+            var c=new Change(v,stamp,actor,entryAction,r.Kind,r.Id,r.Code,reason??r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
             set.Parameters["$id"].Value=r.Id;set.Parameters["$rev"].Value=v;set.Parameters["$body"].Value=JsonSerializer.Serialize(r,Util.Json);
             set.ExecuteNonQuery();
             log.Parameters["$rev"].Value=v; log.Parameters["$body"].Value=JsonSerializer.Serialize(c,Util.Json);log.ExecuteNonQuery();

@@ -62,38 +62,83 @@ actions.bridgeForget=async()=>{
 actions.bridgePause=async()=>{
  await api('bridge/pause',{});await refreshBridge();toast('자동 갱신을 중지했습니다.')
 };
+function plannedMembers(p){
+ if(!p.matches?.length)return '';
+ return `<section id="plannedMembers" class="matchedMembers">
+  <h3>신도 연결 미리 보기 · ${fmt(p.matches.length)}명</h3>
+  <p>아직 반영하지 않았습니다. 해주 신도번호와 기존 접수·수납은 그대로 둡니다. 금강의 가족과 이전 내역을 연결하고, 해주의 빈 항목을 보충합니다. 서로 다른 비고는 함께 남깁니다.</p>
+  <div class="scroll"><table><thead><tr><th>해주 신도번호</th><th>이름</th><th>전화 끝자리</th><th>생일</th><th>금강 번호</th><th>금강 가구</th></tr></thead>
+  <tbody>${p.matches.map(m=>`<tr>${cell(m.code)}${cell(m.name)}${cell(m.lastFour)}${cell(m.day?m.day+' '+(m.calendar||''):'—')}${cell(m.key.replace(/^sindo:/,''))}${cell(m.family?(m.household||'대주')+' · '+(m.relation||'가족'):'대주')}</tr>`).join('')}</tbody></table></div>
+  <button type="button" id="clearMatches" class="btn">연결 선택 초기화</button>
+ </section>`
+}
 function issuePanel(p){
  if(!p.held)return '';
  return `<section id="issuePanel"><h3>양쪽 자료 대조 · 보류 ${fmt(p.held)}건</h3>
  <p>금강으로 바꿀 항목만 선택하세요. 선택하지 않은 경우 해주 기록을 그대로 둡니다. 한 번에 ${p.issueLimit}건까지 선택할 수 있습니다.</p>
+ ${p.linkable?`<p class="note">해주에 먼저 등록한 신도 ${fmt(p.linkable)}명이 금강과 같은 이름과 휴대전화를 사용합니다. 생일과 가족을 확인한 뒤 같은 분만 연결하세요. 확실하지 않으면 보류합니다.</p>`:''}
  <div class="slotFilters">
  <input type="search" aria-label="보류 항목 찾기" maxlength="80" id="issueTerm" placeholder="이름, 번호 또는 보류 사유">
  <button id="issueSearch" type="button" class="btn soft">찾기</button><button id="issueReset" type="button" class="btn">전체 보기</button></div>
  <label class="agree"><input type="checkbox" id="issueActionable">선택할 수 있는 항목만 보기</label>
  <div class="slotStatus issueNav"><button id="issuePrev" type="button" class="btn mini">이전</button><b id="issuePage" aria-live="polite"></b>
  <button id="issueNext" type="button" class="btn mini">다음</button><span class="grow"></span><b id="issueCount" aria-live="polite"></b></div>
- <div class="conflictList" tabindex="0" aria-label="보류 목록"></div></section>`
+ <div class="conflictList" tabindex="0" aria-label="보류 목록"></div>
+ <div class="note" id="prepareMatches" hidden>
+ <b id="matchSelected" aria-live="polite"></b><p>아래 버튼으로 바뀔 명단을 먼저 확인하세요. 계산 후 다른 보류 항목은 다시 선택합니다.</p>
+ <div class="actions"><button id="matchPreview" type="button" class="btn primary">신도 연결 미리 보기</button><button type="button" class="btn" id="unpickMatches">선택 해제</button></div>
+ </div></section>`
 }
-function bindIssues(p,accepted){
+function bindIssues(p,accepted,refresh){
+ async function revise(keys){
+  const form=$('#utility');if(!form||form.inert)return;
+  form.inert=true;
+  try{
+   let changed=false,updated;
+   try{updated=await api(keys?'bridge/match':'bridge/review',{ticket:p.ticket,keys})}
+   catch(e){
+    if(e.status!==412||!form.isConnected)throw e;
+    changed=true;updated=await api('bridge/review',{ticket:p.ticket})
+   }
+   if(!form.isConnected){await api('bridge/cancel',{ticket:updated.ticket});return}
+   reviewBridge(updated,refresh,changed);
+   if(!changed)($('#plannedMembers')||$('#issuePanel'))?.scrollIntoView({block:'start'})
+  }catch(e){if(form.isConnected)problem(e)}finally{form.inert=false}
+ }
+ const reset=$('#clearMatches');if(reset)reset.onclick=()=>revise();
  if(!p.held)return;
  const panel=$('#issuePanel'),list=panel.querySelector('.conflictList'),prev=$('#issuePrev'),next=$('#issueNext'),term=$('#issueTerm'),count=$('#issueCount'),filter=$('#issueActionable');
  let index=1,query='',selectable=false;
- const showCount=()=>count.textContent=`금강으로 변경 ${fmt(accepted.size)}건`;
+ const draft=new Set(),form=panel.closest('form'),submit=form.querySelector('[type=submit]');
+ const showCount=()=>{
+  count.textContent=`금강으로 변경 ${fmt(accepted.size)}건`;
+  $('#prepareMatches').hidden=!draft.size;
+  $('#matchSelected').textContent=`같은 분으로 연결할 신도 ${fmt(draft.size)}명`;
+  submit.disabled=!!draft.size;submit.textContent=draft.size?'신도 연결 미리 보기 필요':'해주에 반영'
+ };
+ $('#matchPreview').onclick=()=>revise([...draft]);
+ $('#unpickMatches').onclick=()=>{draft.clear();for(const x of list.querySelectorAll('[name=match]'))x.checked=false;showCount()};
  function paint(d){
   index=d.page;prev.disabled=index===1;next.disabled=index===d.pages;
   $('#issuePage').textContent=`${fmt(index)} / ${fmt(d.pages)}쪽 · ${fmt(d.total)}건`;
   list.innerHTML=d.issues.map(v=>`<article class="conflict">
    <b>${esc(labels[v.kind])}　${esc(v.code||v.key)} · ${esc(v.reason)}</b>
    <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
-   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox" ${accepted.has(v.key)?'checked':''}>이 항목은 금강 쪽 내용을 반영합니다.</label>`:''}
+   ${v.linkable?`<p>금강 번호　${esc(v.key.replace(/^sindo:/,''))}　·　${v.household?'대주 '+esc(v.household)+'의 가족':'가구 대주'}</p>
+    <label class="agree matchOption"><input type="checkbox" name="match" value="${esc(v.key)}" ${draft.has(v.key)?'checked':''}>같은 분으로 연결 · 해주 신도번호와 접수 유지</label>`:''}
+   ${v.selectable?`<label class="agree"><input name="accept" value="${esc(v.key)}" type="checkbox" ${accepted.has(v.key)?'checked':''}>${v.linkable?'다른 분입니다. 별도 신도로 등록합니다.':'이 항목은 금강 쪽 내용을 반영합니다.'}</label>`:''}
   </article>`).join('')||'<p class="hint">조건에 맞는 보류 항목이 없습니다.</p>';
   list.scrollTop=0;showCount()
  }
  list.onchange=e=>{
-  const input=e.target;if(input.name!=='accept')return;
-  if(input.checked&&accepted.size>=p.issueLimit){input.checked=false;toast('한 번에 '+p.issueLimit+'건까지 선택할 수 있습니다.',true);return}
-  if(input.checked)accepted.add(input.value);else accepted.delete(input.value);
-  showCount();panel.closest('form').elements.verified.checked=false
+  const input=e.target;if(!['accept','match'].includes(input.name))return;
+  const matching=input.name==='match',target=matching?draft:accepted;
+  if(input.checked&&target.size+(matching?p.matches.length:0)>=p.issueLimit){input.checked=false;toast('한 번에 '+p.issueLimit+'건까지 선택할 수 있습니다.',true);return}
+  if(input.checked){
+   target.add(input.value);(matching?accepted:draft).delete(input.value);
+   for(const other of input.closest('.conflict').querySelectorAll('input'))if(other!==input)other.checked=false
+  }else target.delete(input.value);
+  showCount();form.elements.verified.checked=false;if(form.elements.confirmMatches)form.elements.confirmMatches.checked=false
  };
  async function loadPage(page,search=false){
   if(panel.inert)return;
@@ -124,6 +169,7 @@ function reviewBridge(p,refresh,changed=false){
  ${sourceReport(p)}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
  ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
+ ${plannedMembers(p)}
  ${issuePanel(p)}
  ${p.skipped?`<p class="note warn">보류 항목과 연결된 ${fmt(p.skipped)}건은 선택에 따라 함께 반영되거나 보류됩니다.</p>`:''}
  ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
@@ -134,9 +180,10 @@ function reviewBridge(p,refresh,changed=false){
   ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
   <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
  ${p.reviewDate?'<label class="agree"><input name="checkedDate" type="checkbox" required>이 백업의 시각과 완전성을 원본과 대조했습니다. 이 사본의 변경 내용을 사용합니다.</label>':''}
+ ${p.matches.length?'<label class="agree"><input name="confirmMatches" type="checkbox" required>연결 예정인 신도번호와 금강의 가구를 각각 확인했습니다. 같은 분의 내역을 연결합니다.</label>':''}
  <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
  formLayer('금강 자료 대조',html,'해주에 반영',async(d,form)=>{
-   const params={ticket:p.ticket,recheck:true,checkedDate:d.has('checkedDate'),remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
+   const params={ticket:p.ticket,recheck:true,confirmMatches:d.has('confirmMatches'),checkedDate:d.has('checkedDate'),remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
    const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
    let response;
    try{response=await api('bridge/apply',params)}
@@ -156,7 +203,7 @@ function reviewBridge(p,refresh,changed=false){
    if(form.isConnected)closeLayer(true);
    toast(response.warning||fmt(response.result.total)+'건을 반영했습니다. '+(response.result.rechecked?'다른 창구 입력과도 대조했습니다.':'금강 원본은 그대로입니다.'),!!response.warning)
  },'broad');
- bindProof(p);bindIssues(p,accepted);
+ bindProof(p);bindIssues(p,accepted,refresh);
  const remember=$('#utility input[name=remember]'),minutes=$('#field-minutes');
  if(remember&&minutes){const toggle=()=>{minutes.disabled=!remember.checked;if(!remember.checked)minutes.value='0'};remember.onchange=toggle;toggle()}
 }

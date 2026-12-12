@@ -40,12 +40,12 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','legacy-map','proof','carry','supplements','households','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
+    foreach ($name in 'archives','legacy-map','member-link','proof','carry','supplements','households','events','roster','roster-source','dates','counter','emergency','subscriptions','finance','receipts','recovery','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
     if ($Browser) {
-        foreach ($name in 'flow','bridge-ui','guide-images','books','external','dated','issues','busy-transition','invitations-ui','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
+        foreach ($name in 'flow','bridge-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
             Register-DeskTest $name
         }
     }

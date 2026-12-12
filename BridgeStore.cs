@@ -7,21 +7,29 @@ internal sealed record BridgeInfo(string Site,string Mode,string Scope,string At
     int Added,int Updated,int Same,int Held,int Absent,int Skipped,long Version)
 {
     public string Code=>SourceLocator.ShortCode(Site);
+    public int Linked {get;init;}
     public string? DumpedAt {get;init;}
     public string? LastDatedSource {get;init;}
     public string? DatabaseTag {get;init;}
     public string? FileId {get;init;}
 }
-internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code);
+internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code)
+{
+    internal string? LocalId {get;init;}
+    public bool Linkable=>LocalId!=null;
+    public string? Household {get;init;}
+}
 internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> Add,List<Row> Update,
     List<Difference> Problems,int Same,int Absent,int Skipped,Dictionary<string,int> MissingByKind)
 {
     public const int IssueLimit=75;
     public string? PriorDate {get;init;}
+    public Dictionary<string,string> Matches {get;init;}=new(StringComparer.Ordinal);
+    public PlannedMember[] Planned {get;init;}=[];
     // Recompute the complete set of changes under the write lock. A payment at
     // another counter can advance the ledger without changing any migration row.
     public bool SameProposedWrites(BridgeBatch next)=>
-        Problems.Count==0&&next.Problems.Count==0&&Absent==0&&next.Absent==0&&Skipped==0&&next.Skipped==0&&
+        Matches.Count==0&&next.Matches.Count==0&&Problems.Count==0&&next.Problems.Count==0&&Absent==0&&next.Absent==0&&Skipped==0&&next.Skipped==0&&
         PriorDate==next.PriorDate&&Same==next.Same&&Add.SequenceEqual(next.Add)&&Update.SequenceEqual(next.Update);
     public bool Earlier=>!Source.Live&&PriorDate!=null&&Source.Plan.DumpedAt!=null&&
         string.CompareOrdinal(Source.Plan.DumpedAt,PriorDate)<0;
@@ -43,6 +51,8 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
+        linkable=Problems.Count(x=>x.Linkable),
+        matches=Planned,
         example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
     };
 }
@@ -81,7 +91,7 @@ internal sealed partial class Store
     }
     // Preview never mutates cached rows. Every link is mapped before comparison so stable
     // identities survive changes in source order and local IDs stay valid on subsequent reads.
-    public BridgeBatch Prepare(LegacySnapshot source,HashSet<string>? takeSource=null)
+    public BridgeBatch Prepare(LegacySnapshot source,HashSet<string>? takeSource=null,Dictionary<string,string>? matches=null)
     {
         lock(gate){
             if(bridge!=null&&bridge.Site!=source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
@@ -93,9 +103,11 @@ internal sealed partial class Store
             var ids=new Dictionary<string,string>();
             var add=new List<Row>();var update=new List<Row>();var problems=new List<Difference>();
             var excluded=new HashSet<string>();int same=0,skipped=0;
-            static string MemberKey(Row r)=>r.Name+"|"+new string((r.Phone??"").Where(char.IsDigit).ToArray());
+            matches??=new(StringComparer.Ordinal);
             var manual=rows.Values.Where(r=>r.Kind=="member"&&!r.Deleted&&r.Phone!=null&&(r.External==null||r.External.StartsWith("csv:")))
-                .ToLookup(MemberKey,StringComparer.Ordinal);
+                .ToLookup(ContactKey,StringComparer.Ordinal);
+            var candidates=manual.Count>0?new MemberMatches(rows.Values,source.Plan.Rows):null;
+            int matchCount=0;
             var slots=rows.Values.Where(x=>x.Kind=="request"&&!x.Deleted&&x.EventId!=null&&x.Place!=null)
                 .Select(x=>(Number:EventNo(Find(x.EventId)),Slot:PlaceKey(x.Place!),Record:x))
                 .Where(x=>x.Number!=null).ToLookup(x=>(x.Number,x.Slot),x=>x.Record);
@@ -104,7 +116,7 @@ internal sealed partial class Store
                 if(r.External==null||!incoming.Add(r.External))
                     throw new DeskError("원본에서 같은 번호를 두 번 찾았습니다. 자료가 섞이지 않았는지 확인하세요.");
                 var before=current.GetValueOrDefault(r.External);
-                ids.Add(r.Id,before?.Id??r.Id);
+                ids.Add(r.Id,before?.Id??matches.GetValueOrDefault(r.External)??r.Id);
                 if(before?.Kind=="member"&&!before.Deleted){common++;if(before.Name==r.Name)identicalNames++;}
             }
             int previousMembers=current.Values.Count(r=>r.External!.StartsWith("sindo:")&&!r.Deleted);
@@ -129,10 +141,19 @@ internal sealed partial class Store
                     continue;
                 }
                 if(old==null){
-                    var duplicate=r.Kind=="member"&&r.Phone!=null?manual[MemberKey(r)].FirstOrDefault():null;
+                    var duplicate=r.Kind=="member"&&r.Phone!=null?manual[ContactKey(r)].FirstOrDefault():null;
+                    bool linkable=duplicate!=null&&candidates?.CanLink(duplicate,r)==true;
+                    if(matches.ContainsKey(key)){
+                        if(!linkable||duplicate!.Id!=r.Id||takeSource?.Contains(key)==true)
+                            throw new DeskError("신도 연결 대상이 바뀌었습니다. 새로 대조하세요.",409);
+                        update.Add(MatchPerson(duplicate,r));matchCount++;continue;
+                    }
                     if(duplicate!=null&&takeSource?.Contains(key)!=true){
                         excluded.Add(r.Id);
-                        problems.Add(new(key,r.Kind,"같은 이름과 휴대전화가 이미 있습니다. 선택하면 별도 신도로 등록합니다.",SummaryOf(duplicate),SummaryOf(r),true,duplicate.Code));
+                        problems.Add(new(key,r.Kind,linkable?"이름과 휴대전화가 일치합니다. 같은 분인지 확인하세요.":"같은 이름과 휴대전화가 이미 있습니다. 선택하면 별도 신도로 등록합니다.",
+                            SummaryOf(duplicate),SummaryOf(r),true,duplicate.Code){
+                            LocalId=linkable?duplicate.Id:null,Household=candidates?.Head(input)
+                        });
                     }else add.Add(r);
                     continue;
                 }
@@ -160,6 +181,7 @@ internal sealed partial class Store
                         SummaryOf(old),SummaryOf(r),true,old.Code));
                 }else update.Add(r);
             }
+            if(matchCount!=matches.Count)throw new DeskError("연결 대상 가구를 반영할 수 없습니다. 대주부터 확인하세요.",409);
             var absent=current.Values.Where(r=>!r.Deleted&&r.SourceHash!=null&&!incoming.Contains(r.External!)&&
                     (source.Scope=="all"||r.Kind is "member" or "spirit")).ToArray();
             var changes=add.Concat(update).ToDictionary(x=>x.Id);
@@ -172,6 +194,10 @@ internal sealed partial class Store
             }
             return new BridgeBatch(source,version,add,update,problems,same,absent.Length,skipped,
                 absent.GroupBy(r=>r.Kind).ToDictionary(g=>g.Key,g=>g.Count())){
+                    Matches=matches,
+                    Planned=matches.Count==0?[]:update.Where(r=>r.External!=null&&matches.ContainsKey(r.External))
+                        .Select(r=>new PlannedMember(r.External!,r.Code,r.Name,r.Relation,r.Link!=null,
+                            r.Link==null?null:Final(r.Link)?.Name,PhoneDigits(r)[^4..],r.Day,r.Calendar)).ToArray(),
                     PriorDate=bridge?.LastDatedSource??(bridge?.Mode=="db"?bridge.At:null)
                 };
         }
@@ -192,9 +218,9 @@ internal sealed partial class Store
             if(takeSource.Count>BridgeBatch.IssueLimit||takeSource.Count>0&&
                 preview.Problems.Count(p=>p.Selectable&&takeSource.Contains(p.Key))!=takeSource.Count)
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
-            var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource);
+            var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource,preview.Matches);
             var source=batch.Source;
-            if(automatic&&(!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
+            if(automatic&&(batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
                 throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
             var list=batch.Add.Concat(batch.Update).Select(x=>x with {}).ToList();
             string? checkpoint=null;
@@ -204,7 +230,7 @@ internal sealed partial class Store
             string? date=source.Live?source.At:source.Plan.DumpedAt;
             var info=new BridgeInfo(source.Site,source.Live?"db":"file",source.Scope,source.At,Util.Stamp(),source.Plan.Counts,
                 batch.Add.Count,batch.Update.Count,batch.Same,batch.Problems.Count,batch.Absent,batch.Skipped,version+list.Count){
-                    DumpedAt=source.Plan.DumpedAt,
+                    Linked=batch.Matches.Count,DumpedAt=source.Plan.DumpedAt,
                     LastDatedSource=string.CompareOrdinal(date,batch.PriorDate)>0?date:batch.PriorDate,
                     DatabaseTag=source.Plan.DatabaseTag??bridge?.DatabaseTag,
                     FileId=source.Live?null:source.Plan.Fingerprint[..12]

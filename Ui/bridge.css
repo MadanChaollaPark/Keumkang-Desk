@@ -54,3 +54,10 @@
 #issueCount{color:var(--primary)}
 #issuePanel .conflictList{max-height:min(54vh,530px);overflow:auto;overscroll-behavior:contain;border-radius:10px}
 #issuePanel[inert]{opacity:.6}
+
+.matchedMembers{margin:18px 0;padding:18px;border:1px solid #95c9b4;border-radius:10px;background:#eff8f3;color:#1d493c;overflow-wrap:anywhere}
+.matchedMembers h3{color:#175742;margin:0 0 10px}
+.matchedMembers .scroll{max-height:245px;margin:14px 0;background:#fff}
+.conflict .matchOption{font-weight:700;color:#175742}
+#prepareMatches .actions{margin-top:10px}
+#prepareMatches[hidden]{display:none}
