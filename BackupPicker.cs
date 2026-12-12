@@ -3,7 +3,7 @@ using System.Text;
 namespace KeumkangDesk;
 
 internal sealed record Candidate(string Id,string Location,string At,long Bytes);
-internal sealed record PickBackup(string Id,string Scope="all",bool FromFolder=false,bool Installed=false);
+internal sealed record PickBackup(string Id,string Scope="all",bool FromFolder=false,bool Installed=false,string? Compared=null,bool Confirm=false);
 
 // The usual search checks known locations only. Other folders require a native selection.
 internal sealed class BackupPicker(string? fixtureFolder)

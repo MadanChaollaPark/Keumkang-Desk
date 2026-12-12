@@ -83,3 +83,16 @@
 .sourceCoverage p{line-height:1.5}
 .sourceCoverage .scroll{max-height:320px}
 .sourceCoverage td:last-child{white-space:normal;word-break:keep-all}
+
+.compareNames{max-height:230px;overflow:auto}
+.compareNames label{word-break:break-all}
+.compareNames small{display:block;color:var(--muted);font-variant-numeric:tabular-nums}
+.compareResults{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:12px 0}
+.copyCard{padding:16px;border:1px solid var(--line);border-radius:var(--r);min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.copyCard:has(:checked){border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.copyCard h3{font-size:16px}
+.copyCard .hint,.copyCard .note{margin:0}
+.copyCard dl{margin:6px 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}
+.copyCard dt{color:var(--muted)}
+.copyCard dd{text-align:right;font-weight:650;margin:0;font-variant-numeric:tabular-nums}
+.copyCard label.agree{margin:8px 0 0;cursor:pointer}

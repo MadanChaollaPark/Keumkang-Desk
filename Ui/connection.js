@@ -47,7 +47,8 @@ actions.bridgeFile=()=>{
  <p class="hint">.sql 또는 .sql.gz 파일과 SQL 백업 하나가 들어 있는 ZIP을 사용할 수 있습니다. 영수증 PDF와 설치 폴더에는 금강 장부가 없을 수 있습니다.</p>
  ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부의 백업입니다. 이 PC의 장부 코드를 연결합니다.</label>':''}
  ${S.bridge?' <label class="agree"><input type="checkbox" required>이전에 연결한 장부와 같은 곳에서 받은 백업입니다.</label>':''}
- <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>`,'미리 보기',(data,form)=>{data.set('scope',chosenScope(data));data.delete('scopeYear');return readBridge('file',data,form)})
+ <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>
+ ${btn('백업끼리 대조','compareBackups','search','soft')}`,'미리 보기',(data,form)=>{data.set('scope',chosenScope(data));data.delete('scopeYear');return readBridge('file',data,form)})
 };
 actions.bridgeRefresh=async()=>{
  showLayer('금강 DB 갱신',`<p class="note" id="checking">저장된 설정으로 최신 자료를 읽고 있습니다. 현재 해주 장부는 그대로입니다.</p>`);
@@ -299,8 +300,10 @@ function backupList(files,fromFolder,detail){
   ${select('수정 시각 · 위치 · 크기','candidate',choices[0][0],choices)}${backupScope()}
   ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부임을 확인했습니다. 장부 코드를 연결합니다.</label>':''}
   <label class="agree"><input type="checkbox" required>${S.bridge?'앞서 연결한 장부와 같은 곳에서 받은 백업입니다.':'이 사찰의 금강 백업을 선택했습니다.'} 내용을 먼저 확인합니다.</label>
-  <div class="actions">${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
-  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,installed:d.has('installed')},form),'')
+  <div class="actions">${files.length>1?'<button type="button" class="btn soft" id="compareList">백업끼리 대조</button>':''}${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
+  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,installed:d.has('installed')},form),'');
+ $('#field-candidate').onchange=()=>{for(const box of $$('#utility [type=checkbox]'))box.checked=false};
+ if($('#compareList'))$('#compareList').onclick=()=>chooseCopies(files,fromFolder)
 };
 
 // This inventory describes only the supported tables. Column counts are

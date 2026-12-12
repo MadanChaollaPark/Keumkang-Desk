@@ -115,6 +115,34 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         plan.Warnings.Insert(0,"파일은 금강 서버의 현재 상태와 다를 수 있습니다. 원본 장부와 백업 일자를 확인하세요.");
         return Hold(new LegacySnapshot(plan,site,scope,Util.Stamp(),false,false),null);
     }
+    // Apply a per-session salt so comparisons cannot be used as a permanent
+    // cross-office identifier. Report counts and dates only. Do not stage
+    // records, replace a pending preview or connect to any server here.
+    readonly string comparisonSalt=Util.Secret();
+    string FileProof(ImportPlan plan,string scope)=>Util.Dig(comparisonSalt+"|"+scope+"|"+plan.Fingerprint);
+    object CompareCopy(ImportPlan plan,string scope)
+    {
+        var known=store.SourceInfo?.DatabaseTag;
+        return new {
+            scope,proof=FileProof(plan,scope),plan.Format,plan.DumpedAt,plan.Incomplete,
+            databaseGroup=plan.DatabaseTag==null?null:Util.Dig(comparisonSalt+"|db|"+plan.DatabaseTag),
+            different=known!=null&&plan.DatabaseTag!=null&&!Util.Eq(known,plan.DatabaseTag),
+            issues=plan.Coverage?.Issues??0,reviewHeads=plan.HeadReview.Count,
+            people=plan.Rows.Count(r=>r.Kind=="member"),
+            families=plan.Rows.Count(r=>r.Kind=="member"&&r.Link==null),
+            events=plan.Rows.Count(r=>r.Category=="이전 행사"),
+            lastEvent=plan.Rows.Where(r=>r.Category=="이전 행사").Select(r=>r.Day).Max(StringComparer.Ordinal),
+            ledger=plan.Rows.Count(r=>r.Category=="이전 회계"&&r.ReviewNote==null),
+            lastEntry=plan.Rows.Where(r=>r.Category=="이전 회계"&&r.ReviewNote==null).Select(r=>r.Day).Max(StringComparer.Ordinal),
+            review=plan.Rows.Count(r=>r.ReviewNote!=null)
+        };
+    }
+    object PreviewCopy(ImportPlan plan,string scope,bool link,string? compared)
+    {
+        if(compared!=null&&!Util.Eq(compared,FileProof(plan,scope)))
+            throw new DeskError("대조한 뒤 파일 또는 읽을 범위가 달라졌습니다. 백업끼리 대조를 다시 해 주세요.",409);
+        return HoldFile(plan,scope,link);
+    }
     public async Task<object> Handle(string path,HttpContext ctx)
     {
         Expire();
@@ -150,25 +178,32 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 var source=await MySqlSource.Read(resolved,ctx.RequestAborted);
                 return Hold(source,input);
             }
+            case "/api/bridge/compare-pick":
             case "/api/bridge/pick":{
-                pending=null;
+                bool comparing=path=="/api/bridge/compare-pick";
+                if(!comparing)pending=null;
                 var choice=await DeskServer.Body<PickBackup>(ctx,2048);
-                return HoldFile(picker.Open(choice),choice.Scope,choice.Installed);
+                if(comparing&&!choice.Confirm)throw new DeskError("선택한 백업 대조를 확인하세요.");
+                var plan=picker.Open(choice);
+                return comparing?CompareCopy(plan,choice.Scope):PreviewCopy(plan,choice.Scope,choice.Installed,choice.Compared);
             }
+            case "/api/bridge/compare-file":
             case "/api/bridge/file":{
-                pending=null;
+                bool comparing=path=="/api/bridge/compare-file";
+                if(!comparing)pending=null;
                 var r=ctx.Request;
                 if(!r.HasFormContentType)throw new DeskError("금강 SQL 백업을 선택해 주세요.");
                 var max=ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
                 if(max!=null&&!max.IsReadOnly)max.MaxRequestBodySize=Import.ArchiveLimit+1048576;
                 var options=new Microsoft.AspNetCore.Http.Features.FormOptions{MultipartBodyLengthLimit=Import.ArchiveLimit};
                 var form=await r.ReadFormAsync(options,ctx.RequestAborted);
+                if(comparing&&form["compare"]!="yes")throw new DeskError("선택한 백업 대조를 확인하세요.");
                 var file=form.Files.GetFile("file")??throw new DeskError("금강 SQL 백업을 선택하세요.");
                 using var stream=file.OpenReadStream();
                 string scope=form.ContainsKey("scope")?form["scope"].ToString():"all";
                 if(!SourceScope.Valid(scope))throw new DeskError("읽을 자료와 대상 연도를 확인하세요.");
                 var plan=Import.ReadBackup(stream,file.FileName,scope);
-                return HoldFile(plan,scope,form["installed"]=="yes");
+                return comparing?CompareCopy(plan,scope):PreviewCopy(plan,scope,form["installed"]=="yes",form.ContainsKey("compared")?form["compared"].ToString():null);
             }
             case "/api/bridge/match":{
                 var request=await DeskServer.Body<MatchRequest>(ctx,65536);
