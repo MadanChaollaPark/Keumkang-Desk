@@ -190,10 +190,29 @@ actions.knownBackup=async()=>{
  <ol class="how"><li>외장 드라이브에 저장한 사본이나 기존 주 PC에서 만든 금강 SQL 백업을 확인하세요.</li>
  <li>아직 금강이 열리면 자료백업 메뉴에서 외부백업을 선택하세요. 일부 PC에서만 이 기능이 열립니다.</li>
  <li>새 폴더에 복사한 백업을 선택하세요. ‘복구’는 기존 장부에 영향을 줄 수 있습니다.</li></ol>
- <p class="hint">다른 폴더는 자동으로 열지 않습니다. 파일을 직접 선택할 수 있습니다.</p>`,btn('닫기','close')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
+ <p class="hint">다른 폴더는 자동으로 열지 않습니다. 파일을 직접 선택할 수 있습니다.</p>`,btn('닫기','close')+btn('외장 백업 찾기','externalFolder','search')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
+ backupList(files,false,'이 PC의 금강 설정에 지정된 폴더와 기본 백업 폴더만 확인했습니다.')
+};
+actions.externalFolder=async()=>{
+ showLayer('외장 백업 찾기',`<p class="note" id="selectFolder">Windows 창에서 금강 백업을 복사한 폴더를 선택하세요. 하위 폴더에서 backup_ 으로 시작하는 SQL, SQL.GZ, ZIP 파일을 찾습니다.</p>
+ <p class="hint">PC 바깥으로 자료를 보내지 않습니다. 파일을 고르고 ‘미리 보기’를 눌러야 내용을 읽습니다.</p>`);
+ const active=$('#selectFolder');
+ let result;
+ try{result=await api('bridge/folder',{})}
+ catch(e){if(active.isConnected)problem(e);return}
+ if(!active.isConnected)return;
+ if(result.cancelled){closeLayer(true);return}
+ const limited=result.partial?'일부 폴더를 확인하지 못했거나 검색 범위가 넓습니다. 백업에 가까운 폴더로 다시 선택해 주세요.':'';
+ if(!result.files.length)return showLayer('외장 백업 찾기',`<p class="note warn">선택한 폴더에서 금강 백업 이름과 일치하는 파일을 찾지 못했습니다. ${limited}</p>
+ <p>다른 이름으로 저장한 SQL 사본은 ‘SQL 백업 열기’로 직접 선택할 수 있습니다. 금강 프로그램만 복사한 경우에는 별도의 SQL 백업이 필요합니다.</p>`,btn('다른 폴더 찾기','externalFolder','search')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
+ backupList(result.files,true,`선택한 폴더에서 백업 후보 ${fmt(result.count)}개를 찾았습니다. ${limited}`)
+};
+function backupList(files,fromFolder,detail){
  const choices=files.map(f=>[f.id,f.at+'　·　'+f.location+'　·　'+fmt(Math.ceil(f.bytes/1024))+' KB']);
- formLayer('금강 백업 찾기',`<p class="note">이 PC의 금강 설정에 지정된 폴더와 기본 백업 폴더만 확인했습니다. 수정 시각이 최근인 30개까지 표시합니다.</p>
+ formLayer('금강 백업 찾기',`<p class="note">${esc(detail)} 수정 시각이 최근인 30개까지 표시합니다. 실제 백업 날짜와 내용은 미리 보기에서 확인해 주세요.</p>
   ${select('수정 시각 · 위치 · 크기','candidate',choices[0][0],choices)}${backupScope()}
-  <label class="agree"><input type="checkbox" required>이 사찰의 금강 백업을 선택했습니다. 내용을 먼저 확인합니다.</label>`,'미리 보기',
-  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:d.get('scope')},form),'')
+  ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부임을 확인했습니다. 장부 코드를 연결합니다.</label>':''}
+  <label class="agree"><input type="checkbox" required>${S.bridge?'앞서 연결한 장부와 같은 곳에서 받은 백업입니다.':'이 사찰의 금강 백업을 선택했습니다.'} 내용을 먼저 확인합니다.</label>
+  <div class="actions">${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
+  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:d.get('scope'),fromFolder,installed:d.has('installed')},form),'')
 };

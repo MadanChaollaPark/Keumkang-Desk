@@ -46,7 +46,7 @@ internal sealed partial class Store
         if(similar.Count>0){
             var seen=cmd.Picks??[];
             if(seen.Length!=similar.Count||similar.Any(x=>!seen.Any(y=>y.Id==x.Id&&y.Rev==x.Rev)))
-                throw new DeskError("오늘 같은 이름과 금액으로 저장된 내역이 있습니다. 중복 입금인지 확인하고 다시 열어 주세요.",409);
+                throw new DeskError("해당 날짜에 같은 이름과 금액으로 저장된 내역이 있습니다. 중복 입금인지 확인하고 다시 열어 주세요.",409);
         }
         var item=new Row{Id=Util.Id(),PaperRef=cmd.PaperRef,Kind=kind,Amount=amount,Name=title,Category=category,Day=cmd.Day,
             Link=member?.Id,Guest=guest,Note=cmd.Note,EventId=chosen?.Id,End=chosen?.End,

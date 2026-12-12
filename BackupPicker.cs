@@ -3,11 +3,12 @@ using System.Text;
 namespace KeumkangDesk;
 
 internal sealed record Candidate(string Id,string Location,string At,long Bytes);
-internal sealed record PickBackup(string Id,string Scope="all");
+internal sealed record PickBackup(string Id,string Scope="all",bool FromFolder=false,bool Installed=false);
 
-// Does not recursively scan drives or accept a browser-supplied path.
+// The usual search checks known locations only. Other folders require a native selection.
 internal sealed class BackupPicker(string? fixtureFolder)
 {
+    public FolderPicker External {get;}=new(fixtureFolder);
     IEnumerable<(string Folder,string Label)> Locations()
     {
         if(fixtureFolder!=null){yield return(Path.Combine(fixtureFolder,"backup"),"연습용 백업 폴더");yield break;}
@@ -50,7 +51,7 @@ internal sealed class BackupPicker(string? fixtureFolder)
         foreach(var (folder,place) in Locations()){
             try{
                 var dir=new DirectoryInfo(folder);
-                if(!dir.Exists||!visited.Add(dir.FullName)||dir.Attributes.HasFlag(FileAttributes.ReparsePoint))continue;
+                if(!visited.Add(dir.FullName)||!FolderPicker.PlainLocal(dir.FullName))continue;
                 foreach(var file in dir.EnumerateFiles("backup_*",SearchOption.TopDirectoryOnly)){
                     if(file.Attributes.HasFlag(FileAttributes.ReparsePoint)||file.Length==0||
                         !new[]{".sql",".sql.gz",".zip"}.Any(s=>file.Name.EndsWith(s,StringComparison.OrdinalIgnoreCase)))continue;
@@ -64,11 +65,11 @@ internal sealed class BackupPicker(string? fixtureFolder)
     public Candidate[] List()=>Files().Select(x=>x.Info).ToArray();
     public ImportPlan Open(PickBackup choice)
     {
-        var file=Files().FirstOrDefault(x=>x.Info.Id==choice.Id).File;
-        if(file==null)throw new DeskError("선택한 백업이 변경되었거나 더 이상 열 수 없습니다. 목록을 새로 고치세요.",409);
         try{
+            var file=choice.FromFolder?External.GetFile(choice.Id):Files().FirstOrDefault(x=>x.Info.Id==choice.Id).File;
+            if(file==null)throw new DeskError("선택한 백업이 변경되었거나 더 이상 열 수 없습니다. 목록을 새로 고치세요.",409);
             using var input=file.Open(FileMode.Open,FileAccess.Read,FileShare.Read);
             return Import.ReadBackup(input,file.Name,choice.Scope);
-        }catch(IOException){throw new DeskError("백업 파일이 사용 중입니다. 저장이 끝난 후 다시 선택하세요.");}
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException){throw new DeskError("백업 파일을 읽을 수 없습니다. 저장이 끝난 후 다시 선택하세요.");}
     }
 }

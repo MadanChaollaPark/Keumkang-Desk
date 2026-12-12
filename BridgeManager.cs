@@ -150,7 +150,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
             case "/api/bridge/pick":{
                 pending=null;
                 var choice=await DeskServer.Body<PickBackup>(ctx,2048);
-                return HoldFile(picker.Open(choice),choice.Scope,false);
+                return HoldFile(picker.Open(choice),choice.Scope,choice.Installed);
             }
             case "/api/bridge/file":{
                 pending=null;

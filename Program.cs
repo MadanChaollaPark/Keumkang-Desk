@@ -187,7 +187,8 @@ internal sealed class DeskServer
     {
         string? shutdown=quiet?session.Open():null;
         var source=new SourceLocator(quiet?store.Folder:null);
-        var transfer=new BridgeManager(store,source,new BackupPicker(quiet?store.Folder:null));
+        var picker=new BackupPicker(quiet?store.Folder:null);
+        var transfer=new BridgeManager(store,source,picker);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         if(!demo)app.Lifetime.ApplicationStarted.Register(()=>{
             refreshing=transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping);
@@ -241,6 +242,15 @@ internal sealed class DeskServer
             if(net.IsClient)return await net.Forward(ctx);
             if(p.StartsWith("/api/bridge/",StringComparison.Ordinal)){
                 if(demo)throw new DeskError("연습 장부에서는 실제 DB에 연결하지 않습니다.",403);
+                // A Windows picker can stay open while staff continue working. Never
+                // hold the database management lock across a human interaction.
+                if(p=="/api/bridge/folder"&&HttpMethods.IsPost(r.Method)){
+                    if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);
+                    var result=await picker.External.Find(ctx.RequestAborted);
+                    session.Check(header);
+                    if(net.IsClient)throw new DeskError("주 PC에서만 전환할 수 있습니다.",403);
+                    return Json(result);
+                }
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
                     if(net.IsClient)throw new DeskError("주 PC에서만 전환할 수 있습니다.",403);
