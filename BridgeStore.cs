@@ -18,6 +18,7 @@ internal sealed record Difference(string Key,string Kind,string Reason,string? B
 {
     internal string? LocalId {get;init;}
     public bool Linkable=>LocalId!=null;
+    public string[]? EmptyFields {get;init;}
     public bool ReviewHead {get;init;}
     public string? Household {get;init;}
 }
@@ -43,7 +44,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
         var term=Util.Clean(request.Term,80);
         bool Matches(string? s)=>term==null||s?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
         var result=Problems.Where(x=>(!request.Selectable||x.Selectable)&&
-            (Matches(x.Key)||Matches(x.Code)||Matches(x.Before)||Matches(x.Incoming)||Matches(x.Reason))).ToArray();
+            (Matches(x.Key)||Matches(x.Code)||Matches(x.Before)||Matches(x.Incoming)||Matches(x.Reason)||x.EmptyFields?.Any(Matches)==true)).ToArray();
         var pages=Math.Max(1,(result.Length+IssueLimit-1)/IssueLimit);
         if(request.Page<1||request.Page>pages)throw new DeskError("보류 목록의 쪽 번호를 확인하세요.");
         return new {request.Page,pages,total=result.Length,issues=result.Skip((request.Page-1)*IssueLimit).Take(IssueLimit)};
@@ -83,9 +84,40 @@ internal sealed partial class Store
             AllowPost=same&&incoming.AddressUnknown!=true&&incoming.Address==old.Address&&incoming.Zip==old.Zip?old.AllowPost:null
         };
     }
+    // Short exports can project fewer columns than yesterday's full dump.
+    // A missing field and an intentional erasure look the same after mapping.
+    // Require an explicit comparison for either, even on a scheduled refresh.
+    static string[]? EmptyFields(Row? old,Row r)
+    {
+        if(old==null||r.Kind is not ("member" or "spirit"))return null;
+        var names=new List<string>();
+        void Check(string name,string? before,string? after){
+            if(before!=null&&after==null)names.Add(name);
+        }
+        Check("휴대전화",old.Phone,r.Phone);Check("일반전화",old.Land,r.Land);
+        Check("우편번호",old.Zip,r.Zip);Check("주소",old.Address,r.Address);
+        Check("법명",old.Dharma,r.Dharma);Check("등록일",old.Since,r.Since);
+        Check(r.Kind=="member"?"생년월일":"사망일",old.Day,r.Day);
+        Check("태어난 시",old.BirthTime,r.BirthTime);
+        if(r.Day==null)Check("매년 기념일",old.Annual,r.Annual);
+        static bool LostCalendar(string? was,string? now)=>
+            was is ("양력" or "음력" or "윤달")&&now is (null or "미확인");
+        if(old.Day!=null&&LostCalendar(old.Calendar,r.Calendar)||
+            old.Annual!=null&&r.Day==null&&LostCalendar(old.AnnualCalendar,r.AnnualCalendar))
+            names.Add("양력·음력 구분");
+        if(old.Relation!="대주")Check("관계",old.Relation,r.Relation);
+        Check("신도 구분",old.Affiliation,r.Affiliation);
+        if(r.Kind=="spirit"){
+            Check("본관",old.Category,r.Category);Check("복위자 연결",old.Link,r.Link);
+        }
+        if(old.AddressUnknown==true&&r.AddressUnknown!=true)names.Add("주소불명 표시");
+        if(old.KumgangGroups is {Length:>0}&&r.KumgangGroups is not {Length:>0})names.Add("금강 모듬");
+        Check("메모",old.Note,r.Note);
+        return names.Count==0?null:names.ToArray();
+    }
     static string SummaryOf(Row r)
     {
-        string content=string.Join(" · ",new[]{r.Name,r.Place,r.Guest,r.Dharma,r.Affiliation,r.Phone,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        string content=string.Join(" · ",new[]{r.Name,r.Place,r.Guest,r.Dharma,r.Affiliation,r.Phone,r.Land,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         return content.Length<=240?content:content[..238]+"…";
     }
     void WriteBridge(SqliteTransaction tx,BridgeInfo value)
@@ -147,7 +179,7 @@ internal sealed partial class Store
                         old!=null?" 이 가구의 금강 변경 내용을 대조하세요.":"";
                     problems.Add(new(key,r.Kind,headWarning+caution,
                         old!=null?SummaryOf(old):duplicate!=null?SummaryOf(duplicate):"반영 전",
-                        key.Replace("sindo:","")+" · "+SummaryOf(r),old?.Deleted!=true,old?.Code??duplicate?.Code){ReviewHead=true});
+                        key.Replace("sindo:","")+" · "+SummaryOf(r),old?.Deleted!=true,old?.Code??duplicate?.Code){ReviewHead=true,EmptyFields=EmptyFields(old,r)});
                     continue;
                 }
                 if(r is {Kind:"history",Category:"이전 행사",LegacyEventNo:not null,Place:not null}&&
@@ -194,18 +226,20 @@ internal sealed partial class Store
                 r=KeepSupplements(r,old);
                 bool consentChange=r.AllowMail!=old.AllowMail||r.AllowText!=old.AllowText||r.AllowPost!=old.AllowPost;
                 string consentWarning=consentChange?" 변경된 연락처의 수신 동의는 해제됩니다.":"";
-                if(old.Kind=="member"&&old.Name!=r.Name&&takeSource?.Contains(key)!=true){
+                var empty=EmptyFields(old,r);
+                if((old.Kind is "member" or "spirit")&&old.Name!=r.Name&&takeSource?.Contains(key)!=true){
                     excluded.Add(r.Id);
                     problems.Add(new(key,r.Kind,"원본 번호는 같지만 이름이 달라졌습니다. 같은 분인지 확인하세요."+consentWarning,
-                        SummaryOf(old),SummaryOf(r),true,old.Code));
+                        SummaryOf(old),SummaryOf(r),true,old.Code){EmptyFields=empty});
                     continue;
                 }
                 var local=HashContent(old);
                 bool edited=local!=r.SourceHash&&old.SourceHash!=local;
-                if((edited||consentChange)&&takeSource?.Contains(key)!=true){
-                    string reason=edited?(old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다."):"수신 동의가 있는 연락처가 바뀌었습니다.";
+                if((edited||consentChange||empty!=null)&&takeSource?.Contains(key)!=true){
+                    string reason=edited?(old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다."):
+                        consentChange?"수신 동의가 있는 연락처가 바뀌었습니다.":"기존 정보가 비어 있습니다. 전체 백업인지 확인하세요.";
                     problems.Add(new(key,r.Kind,reason+consentWarning,
-                        SummaryOf(old),SummaryOf(r),true,old.Code));
+                        SummaryOf(old),SummaryOf(r),true,old.Code){EmptyFields=empty});
                 }else update.Add(r);
             }
             if(matchCount!=matches.Count)throw new DeskError("연결 대상 가구를 반영할 수 없습니다. 대주부터 확인하세요.",409);

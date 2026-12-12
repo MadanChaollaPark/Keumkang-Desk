@@ -123,6 +123,7 @@ function bindIssues(p,accepted,refresh){
   $('#issuePage').textContent=`${fmt(index)} / ${fmt(d.pages)}쪽 · ${fmt(d.total)}건`;
   list.innerHTML=d.issues.map(v=>`<article class="conflict">
    <b>${esc(labels[v.kind])}　${esc(v.code||v.key)} · ${esc(v.reason)}</b>
+   ${v.emptyFields?.length?`<p class="note warn"><b>금강 쪽을 선택하면 지워지는 항목</b>　${esc(v.emptyFields.join(' · '))}</p>`:''}
    <p>해주　${esc(v.before)}</p><p>금강　${esc(v.incoming)}</p>
    ${v.linkable?`<p>금강 번호　${esc(v.key.replace(/^sindo:/,''))}　·　${v.household?'대주 '+esc(v.household)+'의 가족':'가구 대주'}</p>
     <label class="agree matchOption"><input type="checkbox" name="match" value="${esc(v.key)}" ${draft.has(v.key)?'checked':''}>같은 분으로 연결 · 해주 신도번호와 접수 유지</label>`:''}

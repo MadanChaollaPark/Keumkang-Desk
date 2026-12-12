@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const dump=renewed=>{
  const r=Array.from({length:86},(_,i)=>[String(i).padStart(4,'0'),(renewed&&i?'변경':'처음')+String(i).padStart(3,'0')]);
  return `INSERT INTO sindo1(mcode,daeju) VALUES ${r.map(([k,n])=>`('B${k}','${n}')`).join(',')};
-INSERT INTO sindo2(mcode,rcode,irum) VALUES ${r.map(([k,n])=>`('B${k}','01','${n}')`).join(',')};`
+INSERT INTO sindo2(mcode,rcode,irum,handphone) VALUES ${r.map(([k,n],i)=>`('B${k}','01','${n}','${i===1&&!renewed?'010-0000-8800':''}')`).join(',')};`
 };
 await deskTest(async({api,state})=>{
  const pre=next=>api('bridge/file',upload(dump(next),'source.sql'));
@@ -14,6 +14,8 @@ await deskTest(async({api,state})=>{
  const pg=(params,code=200)=>api('bridge/issues',{ticket,...params},code);
  await pg({ticket:'other'},409);await pg({page:3},400);await pg({page:-1},400);
  const second=await pg({page:2});assert.equal(second.issues.length,10);assert.equal(second.total,85);
+ const field=await pg({term:'휴대전화'});assert.equal(field.issues.length,1);
+ assert.deepEqual(field.issues[0].emptyFields,['휴대전화']);
  const hit=await pg({term:'변경082',selectable:true});assert.equal(hit.issues.length,1);
  assert.equal((await pg({term:'어딘가'})).total,0);
  const act=(accept,code=200)=>api('bridge/apply',{ticket,accept},code);
@@ -35,6 +37,7 @@ await launch(async(page,errors,folder,url)=>{
   await page.check('#layer [name=verified]');await click('#layer [type=submit]');await page.locator('#layer .modal').waitFor({state:'hidden'})
  };
  await preview(false);await apply();await preview(true);
+ assert.match(await page.locator('.conflict').first().innerText(),/지워지는 항목.*휴대전화/);
  const target=page.locator('.conflict [name=accept]').first();
  await target.check();await click('#issueNext');await page.locator('#issuePage').filter({hasText:'2 / 2'}).waitFor();
  assert.equal(await page.locator('.conflict').count(),10);
