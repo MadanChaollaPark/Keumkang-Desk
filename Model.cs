@@ -35,11 +35,8 @@ internal static class Util
     }
     public static string Lunar(DateTime day)
     {
-        var cal=new KoreanLunisolarCalendar();
-        if(day<cal.MinSupportedDateTime || day>cal.MaxSupportedDateTime)return "";
-        var m=cal.GetMonth(day);
-        int leap=cal.GetLeapMonth(cal.GetYear(day));
-        return "음력 "+(m==leap?"윤":"")+(leap>0 && m>=leap?m-1:m)+"월 "+cal.GetDayOfMonth(day)+"일";
+        if(DateTools.LunarParts(day,new KoreanLunisolarCalendar()) is not {} l)return "";
+        return "음력 "+(l.Leap?"윤":"")+l.Month+"월 "+l.Day+"일";
     }
 }
 

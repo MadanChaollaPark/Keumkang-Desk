@@ -39,13 +39,24 @@ internal static class DateTools
             !int.TryParse(value[3..],NumberStyles.None,CultureInfo.InvariantCulture,out int d)||m is <1 or >12||d<1)return false;
         return d<=(calendar is "음력" or "윤달"?30:calendar=="미확인"?31:DateTime.DaysInMonth(2000,m));
     }
+    // Some historical calendar entries cannot round-trip. Never print a
+    // thirteenth lunar month or silently choose a different Gregorian date.
+    internal static (int Year,int Month,int Day,bool Leap)? LunarParts(DateTime date,KoreanLunisolarCalendar cal)
+    {
+        var d=date.Date;
+        if(d<cal.MinSupportedDateTime||d>cal.MaxSupportedDateTime)return null;
+        try{
+            int y=cal.GetYear(d),num=cal.GetMonth(d),day=cal.GetDayOfMonth(d),insertion=cal.GetLeapMonth(y);
+            int m=insertion>0&&num>=insertion?num-1:num;
+            if(m is <1 or >12||day is <1 or >30||cal.ToDateTime(y,num,day,0,0,0,0)!=d)return null;
+            return (y,m,day,num==insertion);
+        }catch(ArgumentOutOfRangeException){return null;}
+    }
     static DateCell FromSolar(DateTime d,KoreanLunisolarCalendar cal)
     {
         string solar=Iso(d);
-        if(d<cal.MinSupportedDateTime||d>cal.MaxSupportedDateTime)return new(solar,null,false);
-        int y=cal.GetYear(d),num=cal.GetMonth(d),insertion=cal.GetLeapMonth(y);
-        int m=insertion>0&&num>=insertion?num-1:num;
-        return new(solar,$"{y:D4}-{m:D2}-{cal.GetDayOfMonth(d):D2}",num==insertion);
+        if(LunarParts(d,cal) is not {} l)return new(solar,null,false);
+        return new(solar,$"{l.Year:D4}-{l.Month:D2}-{l.Day:D2}",l.Leap);
     }
     internal static DateTime AsSolar(string? day,string? calendar)
     {
@@ -60,7 +71,10 @@ internal static class DateTools
             int intercalary=cal.GetLeapMonth(y);
             if(calendar=="윤달"&&intercalary!=m+1)throw new DeskError("해당 해의 윤달과 일치하지 않습니다.");
             int index=calendar=="윤달"||intercalary>0&&m>=intercalary?m+1:m;
-            return cal.ToDateTime(y,index,d,0,0,0,0);
+            var value=cal.ToDateTime(y,index,d,0,0,0,0);
+            if(LunarParts(value,cal)!=(y,m,d,calendar=="윤달"))
+                throw new DeskError("이 음력 날짜는 변환을 확인할 수 없습니다. 양력으로 확인해 주세요.");
+            return value;
         }catch(ArgumentOutOfRangeException){throw new DeskError("해당 음력 날짜가 없거나 변환 가능한 범위를 벗어났습니다.");}
     }
     public static object Month(string month)

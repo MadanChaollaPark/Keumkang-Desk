@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {deskTest} from './fixture.mjs';
 await deskTest(async({api,command,state,save})=>{
  const convert=(day,calendar='양력',code)=>api('calendar',{day,calendar},code);
+ for(const year of ['1001-02-02','1101-02-06','1189-01-21','1301-02-17','2051-02-11']){
+  const historical=await convert(year);
+  assert.equal(historical.solar,year);assert(!historical.lunar);
+  assert(!historical.steps.some(s=>s.lunar.includes('13월')))
+ }
  const newYear=await convert('2024-02-10');
  assert.equal(newYear.lunar,'2024-01-01');assert.equal(newYear.leap,false);assert.equal(newYear.zodiac,'용');
  assert.equal((await convert('2024-01-01','음력')).solar,'2024-02-10');
