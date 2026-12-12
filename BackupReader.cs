@@ -15,6 +15,7 @@ internal static partial class Import
     sealed class DumpStats(bool peopleOnly)
     {
         string? owner;
+        public string? DatabaseTag=>owner==null?null:Util.Dig("haeju-db:"+owner.ToLowerInvariant());
         public bool PeopleOnly=>peopleOnly;
         public int Rows;
         public bool HasHeader;
@@ -72,7 +73,9 @@ internal static partial class Import
                 if(!tables["sindo1"].Any()&&!tables["sindo2"].Any())notes.Add("신도 원본이 없는 자료입니다. 신도와의 연결을 확인하세요.");
                 if(stats.PeopleOnly)notes.Add("신도·가족·영가만 선택해 다른 표는 읽지 않았습니다.");
                 if(reader.CurrentEncoding.CodePage is 1200 or 1201)label="UTF-16";
-                return MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes);
+                return MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes) with {
+                    DumpedAt=stats.When,Incomplete=stats.HasHeader&&!stats.Complete,DatabaseTag=stats.DatabaseTag
+                };
             }
             try{return Read(new UTF8Encoding(false,true),"UTF-8");}
             catch(DecoderFallbackException){

@@ -7,12 +7,21 @@ internal sealed record BridgeInfo(string Site,string Mode,string Scope,string At
     int Added,int Updated,int Same,int Held,int Absent,int Skipped,long Version)
 {
     public string Code=>SourceLocator.ShortCode(Site);
+    public string? DumpedAt {get;init;}
+    public string? LastDatedSource {get;init;}
+    public string? DatabaseTag {get;init;}
+    public string? FileId {get;init;}
 }
 internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code);
 internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> Add,List<Row> Update,
     List<Difference> Problems,int Same,int Absent,int Skipped,Dictionary<string,int> MissingByKind)
 {
     public const int IssueLimit=75;
+    public string? PriorDate {get;init;}
+    public bool Earlier=>!Source.Live&&PriorDate!=null&&Source.Plan.DumpedAt!=null&&
+        string.CompareOrdinal(Source.Plan.DumpedAt,PriorDate)<0;
+    public bool ReviewDate=>!Source.Live&&(Source.Plan.Incomplete||Earlier)&&
+        (Add.Count!=0||Update.Count!=0||Problems.Count!=0||Absent!=0);
     public object IssuePage(IssueQuery request)
     {
         var term=Util.Clean(request.Term,80);
@@ -25,6 +34,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
     }
     public object Present(string ticket)=>new {
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
+        Source.Plan.DumpedAt,Source.Plan.Incomplete,PriorDate,Earlier,ReviewDate,
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
         added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
@@ -71,6 +81,8 @@ internal sealed partial class Store
         lock(gate){
             if(bridge!=null&&bridge.Site!=source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
                 throw new DeskError("연결한 금강 장부와 코드가 다릅니다. 다른 원본은 별도 장부에서 확인하세요.",409);
+            if(bridge?.DatabaseTag!=null&&source.Plan.DatabaseTag!=null&&bridge.DatabaseTag!=source.Plan.DatabaseTag)
+                throw new DeskError("SQL에 기록된 장부 이름이 앞서 불러온 백업과 다릅니다. 다른 사무실 자료는 새 장부에서 확인하세요.",409);
             var current=rows.Values.Where(r=>r.External!=null).ToDictionary(r=>r.External!,StringComparer.Ordinal);
             var incoming=new HashSet<string>(StringComparer.Ordinal);
             var ids=new Dictionary<string,string>();
@@ -154,7 +166,9 @@ internal sealed partial class Store
                     throw new DeskError("가족 관계가 충돌합니다. 대주와 가족의 연결을 확인하세요. 변경한 자료는 없습니다.",409);
             }
             return new BridgeBatch(source,version,add,update,problems,same,absent.Length,skipped,
-                absent.GroupBy(r=>r.Kind).ToDictionary(g=>g.Key,g=>g.Count()));
+                absent.GroupBy(r=>r.Kind).ToDictionary(g=>g.Key,g=>g.Count())){
+                    PriorDate=bridge?.LastDatedSource??(bridge?.Mode=="db"?bridge.At:null)
+                };
         }
     }
     public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false)
@@ -172,8 +186,16 @@ internal sealed partial class Store
             var list=batch.Add.Concat(batch.Update).Select(x=>x with {}).ToList();
             string? checkpoint=null;
             if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint(automatic?"auto":"bridge",automatic);
+            // File write times and read times can postdate a stale copy. Only the SQL
+            // dump footer or an actual DB read advances the latest dated source.
+            string? date=source.Live?source.At:source.Plan.DumpedAt;
             var info=new BridgeInfo(source.Site,source.Live?"db":"file",source.Scope,source.At,Util.Stamp(),source.Plan.Counts,
-                batch.Add.Count,batch.Update.Count,batch.Same,batch.Problems.Count,batch.Absent,batch.Skipped,version+list.Count);
+                batch.Add.Count,batch.Update.Count,batch.Same,batch.Problems.Count,batch.Absent,batch.Skipped,version+list.Count){
+                    DumpedAt=source.Plan.DumpedAt,
+                    LastDatedSource=string.CompareOrdinal(date,batch.PriorDate)>0?date:batch.PriorDate,
+                    DatabaseTag=source.Plan.DatabaseTag??bridge?.DatabaseTag,
+                    FileId=source.Live?null:source.Plan.Fingerprint[..12]
+                };
             Commit(list,"주 PC",automatic?"금강 자동 갱신":"금강 전환",transfer:info);
             return new {version,total=list.Count,info,checkpoint};
         }

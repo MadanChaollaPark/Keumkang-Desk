@@ -117,6 +117,8 @@ function reviewBridge(p,refresh){
  const accepted=new Set();
  const refreshChoice=S.status.bridgeOptions||{};
  let html=`<p class="note" data-bridge-ticket="${esc(p.ticket)}">${esc(p.format)}　<b>${esc(p.code)}</b>　·　${esc(p.at)}에 읽음${p.fileId?'　·　파일 지문 '+esc(p.fileId):''}</p>
+ ${!p.live?`<p class="note ${p.reviewDate?'warn':''}">SQL 백업 완료　<strong>${esc(p.dumpedAt||'날짜 표시 없음')}</strong>${p.priorDate?'　·　최근 원본 기준 '+esc(p.priorDate):''}
+ ${p.earlier?'<br>더 오래된 사본입니다. 반영하면 금강에서 바꾼 내용이 이전 상태로 돌아갈 수 있습니다. 최신 사본을 먼저 확인하세요.':''}${p.incomplete?'<br>백업 완료 표시가 없습니다. 파일이 끝까지 저장됐는지 확인하세요.':''}</p>`:''}
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
  <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
  ${sourceReport(p)}
@@ -131,9 +133,10 @@ function reviewBridge(p,refresh){
   <label class="agree"><input name="remember" type="checkbox" ${refresh?'checked':''}>이 Windows 계정에 연결 설정 저장 · 다음에는 ‘지금 갱신’으로 열기</label>
   ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
   <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
+ ${p.reviewDate?'<label class="agree"><input name="checkedDate" type="checkbox" required>이 백업의 시각과 완전성을 원본과 대조했습니다. 이 사본의 변경 내용을 사용합니다.</label>':''}
  <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
  formLayer('금강 자료 대조',html,'해주에 반영',async(d,form)=>{
-   const params={ticket:p.ticket,remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
+   const params={ticket:p.ticket,checkedDate:d.has('checkedDate'),remember:d.has('remember'),accept:[...accepted],minutes:Number(d.get('minutes')||0)};
    const button=form.querySelector('[type=submit]');button.textContent='확인하고 저장 중…';
    let response;
    try{response=await api('bridge/apply',params)}finally{button.textContent='해주에 반영'}

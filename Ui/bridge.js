@@ -26,6 +26,7 @@ function bridgeState(){
  const caption=o.checking?'자동 확인 중':o.issue?'갱신 확인 필요':o.minutes?'자동 갱신 · '+o.minutes+'분':b?.mode==='db'?'직접 갱신':'백업 파일';
  return (b?`<section class="panel bridgeStatus">
  <div><div class="bridgeLabel">${badge(caption,o.issue?'sand':'green')}<b>${b.mode==='db'?'금강 DB':'금강 SQL'} · ${esc(b.code)}</b></div>
+ ${b.mode==='file'?`<p>SQL 백업 시각　<strong>${esc(b.dumpedAt||'날짜 표시 없음')}</strong>${b.fileId?'　·　파일 지문 '+esc(b.fileId):''}</p>`:''}
  <p>마지막 읽기　<strong>${esc(b.at)}</strong>　·　${b.scope==='people'?'신도·가족·영가':'지원하는 모든 표'}${o.next?'　·　다음 확인 '+esc(o.next):''}</p>
  <p>추가 ${fmt(b.added)}건　갱신 ${fmt(b.updated)}건　유지 ${fmt(b.same)}건　보류 ${fmt(b.held+b.skipped)}건　원본에서 찾지 못함 ${fmt(b.absent)}건</p></div>
  ${S.status.admin?`<div class="actions">${o.saved?btn('지금 갱신','bridgeRefresh','refresh','primary'):''}${o.minutes?btn('자동 갱신 중지','bridgePause'):''}${o.saved?btn('연결 정보 지우기','bridgeForget','','subtle'):''}</div>`:''}

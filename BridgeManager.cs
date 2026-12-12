@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 
-internal sealed record ApplyTransfer(string Ticket,string[]? Accept=null,bool Remember=false,int Minutes=0);
+internal sealed record ApplyTransfer(string Ticket,string[]? Accept=null,bool Remember=false,int Minutes=0,bool CheckedDate=false);
 internal sealed record IssueQuery(string Ticket,int Page=1,string? Term=null,bool Selectable=false);
 internal sealed record ExportCopy(string Name,string Password);
 
@@ -173,6 +173,8 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 var item=pending;
                 if(!Interval(action.Minutes)||action.Minutes!=0&&(!action.Remember||item.Input==null||!item.Preview.Source.Consistent))
                     throw new DeskError("일정한 간격으로 읽으려면 연결을 저장하고 읽기 조건을 확인하세요.");
+                if(item.Preview.ReviewDate&&!action.CheckedDate)
+                    throw new DeskError("백업 완료 시각과 이전 자료의 차이를 확인한 뒤 반영해 주세요.",409);
                 var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal));
                 pending=null;
                 string? warning=null;
