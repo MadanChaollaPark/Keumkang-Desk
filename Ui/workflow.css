@@ -41,13 +41,13 @@
 .slotFilters select{width:auto;max-width:100%}
 .slotGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
 .slotGrid .hint{grid-column:1/-1}
-.slot{display:flex;flex-direction:column;gap:1px;padding:7px 4px;font-size:13px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--hint)}
-.slot b{font-size:17px}
-.slot span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.slot.free{color:var(--muted);border-style:dashed;background:white}
-.slot.taken{color:var(--active);background:var(--light)}
-.slot.debt{color:#924618;background:#fff4e4;border-color:#f8dfb7}
-.slot:hover{border:1px solid var(--primary)}
+.eventSlot{display:flex;flex-direction:column;gap:1px;padding:7px 4px;font-size:13px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--hint)}
+.eventSlot b{font-size:17px}
+.eventSlot span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.eventSlot.free{color:var(--muted);border-style:dashed;background:white}
+.eventSlot.taken{color:var(--active);background:var(--light)}
+.eventSlot.debt{color:#924618;background:#fff4e4;border-color:#f8dfb7}
+.eventSlot:hover{border:1px solid var(--primary)}
 .slotPager{justify-content:center;margin-top:16px}
 .slotPager span,#enrollCount{font-size:13px;color:var(--muted)}
 .slotPager .btn:disabled,.choicePanel .btn:disabled{cursor:default}
@@ -63,3 +63,13 @@
 #enrollChips{flex:1;gap:5px;max-height:90px;overflow:auto}
 #enrollChips button{padding:4px 9px;background:var(--light);color:var(--primary);border-radius:15px;max-width:100%;white-space:normal;font-size:13px}
 #enrollChips small{color:var(--muted)}
+
+.viewOnly [data-fn=subscribe]{display:none}
+#subscriptionPreview{margin-top:16px}
+.monthTable{margin:17px 0;border:1px solid var(--line);border-radius:12px;max-height:52vh}
+.monthTable th{position:sticky;top:0;z-index:1}
+#pickMonths{max-height:245px;overflow:auto}
+#pickMonths label{padding:10px 14px;border-bottom:1px solid var(--line)}
+#pickMonths label:has(:checked){background:var(--light)}
+#utility .choicePanel+.field,#utility .choicePanel+.formgrid{margin-top:16px}
+.tabs{flex-wrap:wrap}

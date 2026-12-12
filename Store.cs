@@ -133,6 +133,7 @@ internal sealed partial class Store : IDisposable
             var list=new List<Row>();
             if(input.Op=="void"){
                 if(old==null || old.Kind=="office")throw new DeskError("취소할 수 없습니다.");
+                if(Monthly(old)&&!admin)throw new DeskError("정기 접수 취소는 주 PC에서만 가능합니다.",403);
                 if(old.Kind=="ledger" && !admin)throw new DeskError("회계 내역 취소는 주 PC에서만 가능합니다.",403);
                 if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id || x.OriginId==r.Id || x.Participants?.Contains(r.Id)==true || x.RenewedFrom==r.Id)))
                     throw new DeskError("연결된 가족, 영가, 접수 또는 입금 내역이 있습니다. 연결 내역부터 확인해 주세요.");
@@ -146,6 +147,9 @@ internal sealed partial class Store : IDisposable
                 r.OpeningPaid=old?.OpeningPaid??0;r.OriginId=old?.OriginId;r.OriginHash=old?.OriginHash;r.ReviewNote=old?.ReviewNote;
                 r.Series=old?.Series;r.Sequence=old?.Sequence;r.Participants=old?.Participants;r.RenewedFrom=old?.RenewedFrom;
                 if(r.Kind=="plan")r.SpiritId=old?.SpiritId;
+                if(old!=null&&Monthly(old)&&(old.Name!=r.Name||old.Day!=r.Day||old.Amount!=r.Amount||old.Link!=r.Link||
+                    old.EventId!=r.EventId||old.Category!=r.Category||old.SpiritId!=r.SpiritId||old.Place!=r.Place))
+                    throw new DeskError("정기 접수의 신도, 납부일과 금액은 바꿀 수 없습니다. 수납표에서 확인하세요.");
                 if(old is {Kind:"request",OriginId:not null}&&(old.Amount!=r.Amount||old.Link!=r.Link))
                     throw new DeskError("이어받은 접수의 금액과 신청자는 미납 대조에서 확인하세요.");
                 r.Deleted=false;r.VoidReason=null;

@@ -36,7 +36,7 @@ actions.slots=id=>{
   $('#slotPage').textContent=fmt(list.length)+'건　'+(page+1)+' / '+pages;
   $('#slotGrid').innerHTML=list.slice(page*size,page*size+size).map(n=>{
    const r=map.get(n);
-   return `<button type="button" class="slot ${!r?'free':balance(r)?'debt':'taken'}" ${!r&&S.status.network.viewOnly?'disabled':''} data-place="${n}"><b>${n}</b><span>${r?esc(person(r)):'빈 번호'}</span><small>${r?balance(r)?'미납':'완납':'　'}</small></button>`
+   return `<button type="button" class="eventSlot ${!r?'free':balance(r)?'debt':'taken'}" ${!r&&S.status.network.viewOnly?'disabled':''} data-place="${n}"><b>${n}</b><span>${r?esc(person(r)):'빈 번호'}</span><small>${r?balance(r)?'미납':'완납':'　'}</small></button>`
   }).join('')||'<p class="hint">해당 번호가 없습니다.</p>'
  };
  function filter(){

@@ -45,6 +45,7 @@ internal sealed partial class Store
             active.Values.Count(x=>x.Kind=="office")>1)throw errors;
         bool Link(string? id,string kind)=>id==null||active.GetValueOrDefault(id)?.Kind==kind;
         var totals=new Dictionary<string,long>();
+        var monthly=new HashSet<(string?,int?)>();
         foreach(var r in active.Values){
             var copy=r with {};copy.Normalize();
             if(!Link(r.Link,"member")||r.Link==r.Id||!Link(r.EventId,"event")||!Link(r.SpiritId,"spirit")||
@@ -52,6 +53,7 @@ internal sealed partial class Store
                 r.Participants?.Any(id=>!Link(id,"member"))==true||
                 r.Kind=="member"&&r.Link!=null&&active[r.Link].Link!=null||
                 r.OpeningPaid<0||r.OpeningPaid>r.Amount||r.OpeningPaid>0&&(r.OriginId==null||r.Kind!="request"))throw errors;
+            if(Monthly(r)&&(r.Link==null||r.Sequence is not (>=1 and <=36)||!monthly.Add((r.Series,r.Sequence))))throw errors;
             if(r.RequestId!=null){
                 if(r.Kind!="ledger"||r.Flow!="in")throw errors;
                 totals[r.RequestId]=totals.GetValueOrDefault(r.RequestId)+r.Amount;

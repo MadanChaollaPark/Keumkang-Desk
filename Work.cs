@@ -40,6 +40,9 @@ internal sealed partial class Store
             }
             var (list,action)=cmd.Op switch{
                 "enroll"=>Enroll(cmd),
+                "subscribe"=>Subscribe(cmd),
+                "collectMonths"=>CollectMonths(cmd),
+                "cancelMonths"=>CancelMonths(cmd,admin),
                 "household"=>Household(cmd,admin),
                 "memorial"=>ScheduleMemorial(cmd),
                 "carry"=>Carry(cmd),

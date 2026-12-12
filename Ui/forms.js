@@ -177,7 +177,7 @@ function details(id){
  const named=(k,v)=>{if(v)items.push([k,v])};
  const relate=(label,group)=>{
    if(!group.length)return;
-   links+=`<h3 class="relTitle">${label} · ${group.length}</h3><div class="relList">${group.slice(0,40).map(x=>`<button type="button" data-fn="detail" data-arg="${x.id}"><b>${esc(x.kind==='request'&&r.kind==='event'?person(x):x.name)}</b><span>${esc([x.relation,x.day,x.amount?won(x.amount):'',x.kind==='request'?'미납 '+won(balance(x)):''].filter(Boolean).join(' · '))}</span>${ico('right',15)}</button>`).join('')}</div>`;
+   links+=`<h3 class="relTitle">${label} · ${group.length}</h3><div class="relList">${group.slice(0,40).map(x=>`<button type="button" data-fn="detail" data-arg="${x.id}"><b>${esc(x.kind==='request'&&r.kind==='event'?person(x):x.name)}</b><span>${esc([x.relation,x.day,x.amount?won(x.amount):'',x.kind==='request'?(scheduled(x)?'예정 ':'미납 ')+won(balance(x)):''].filter(Boolean).join(' · '))}</span>${ico('right',15)}</button>`).join('')}</div>`;
  };
  if(r.kind==='member'||r.kind==='spirit'){
    named('불명',r.dharma);
@@ -193,6 +193,7 @@ function details(id){
     named('생년월일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);
     named('가족 관계',r.link?person(r)+' · '+(r.relation||'가족'):'대주');
     if(!r.link)commands.push(btn('가족 추가','family','addUser','',r.id));else relate('대주',[find(r.link)].filter(Boolean));
+    commands.push(btn('정기 접수','subscribe','calendar','',id));
     commands.push(btn('영가 추가','spiritFor','lotus','',id),btn('시주','donate','wallet','',id));
     relate('가족',rows('member').filter(x=>x.link===(r.link||id)&&x.id!==id));
     relate('영가',rows('spirit').filter(x=>x.link===id));
@@ -208,7 +209,8 @@ function details(id){
  }else{
    named('날짜',r.day);named(r.kind==='memo'?'다음 연락':'종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
    if(r.kind==='request'){
-    named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named('미납액',won(balance(r)));named('축원 내용',r.intention);
+    named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named(scheduled(r)?'예정 잔액':'미납액',won(balance(r)));named('축원 내용',r.intention);
+    if(monthly(r)){named('정기 납부',r.sequence+'회차');commands.push(btn('월별 수납표','monthSheet','calendar','soft',id))}
     if(r.participants)relate('함께 접수한 가족',r.participants.map(find).filter(Boolean));
     if(r.renewedFrom)relate('갱신 전 접수',[find(r.renewedFrom)].filter(Boolean));
     if(r.eventId)relate('등록 행사',[find(r.eventId)].filter(Boolean));
@@ -235,7 +237,7 @@ function details(id){
     else if(r.category==='이전 축원')commands.push(btn('축원 접수','priorPrayer','plus','',id))
    }
    if(r.kind==='event'){
-    named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,balance)));
+    named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,currentDue)));if(entries.some(scheduled))named('향후 납부 예정',won(sum(entries.filter(scheduled),balance)));
     if(r.numberFrom){
      named('번호 범위',r.numberFrom+' ~ '+r.numberTo);
      named('빈 번호',fmt(r.numberTo-r.numberFrom+1-entries.length)+'개');
@@ -250,8 +252,8 @@ function details(id){
  named('비고',r.note);named('최종 변경',[r.updated,r.author].join(' · '));
  if(r.link&&r.kind!=='member'&&find(r.link))relate('연결 신도',[find(r.link)]);
  if(['spirit','member','request','ledger','event'].includes(r.kind))commands.push(btn(r.kind==='spirit'?'위패 인쇄':r.kind==='request'?'축원문':'인쇄','print','print','',id));
- if(!['ledger','history'].includes(r.kind))right.unshift(btn('수정','edit','edit','',id));
- if(r.kind!=='history' && (r.kind!=='ledger'||S.status.admin))right.unshift(btn('내역 취소','void','','dangerText',id));
+ if(!monthly(r)&&!['ledger','history'].includes(r.kind))right.unshift(btn('수정','edit','edit','',id));
+ if(r.kind!=='history' && (r.kind!=='ledger'&&!monthly(r)||S.status.admin))right.unshift(btn('내역 취소','void','','dangerText',id));
  const content=`<div class="summary"><div><small>${esc(r.code)}</small><h2>${esc(r.name)}</h2></div><div>${r.kind==='request'?paymentStatus(r):''}${r.state?stateBadge(r):''}</div></div><dl class="fields">${items.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${commands.length?`<div class="inlineActs">${commands.join('')}</div>`:''}${links}${extra}`;
  showLayer(heading,content,btn('닫기','close')+'<span class="grow"></span>'+right.join(''),'profileModal')
 }

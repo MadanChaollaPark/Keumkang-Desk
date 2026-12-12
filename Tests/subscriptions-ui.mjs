@@ -1,0 +1,21 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const nav=k=>click('#nav [data-go='+k+']'),action=k=>click('#layer [data-fn='+k+']'),field=(k,v)=>page.locator('#field-'+k).fill(v);
+ const title=k=>page.locator('#window-title').filter({hasText:k}).waitFor();
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ await nav('member');await click('#page [data-fn=new]');await field('name','정기 연습');await submit();await title('신도 상세');
+ await action('subscribe');await field('months','4');await field('amount','25000');await field('day','2096-01-31');
+ assert.match(await page.locator('#subscriptionPreview').innerText(),/2096-04-30/);
+ await submit();await title('월별 수납표');assert.match(await page.locator('#layer').innerText(),/현재 미납 0원/);
+ await action('payMonths');await page.check('#selectAllMonths');await field('paid','35000');await page.check('[name=confirmed]');await submit();await title('월별 수납표');
+ await page.screenshot({path:'artifacts/subscription.png'});
+ assert.match(await page.locator('#layer').innerText(),/납부 예정 65,000원/);
+ assert.equal((await state()).rows.filter(r=>r.kind==='ledger').length,2);
+ await action('endMonths');await page.check('#selectAllMonths');await field('reason','남은 두 달 중단');await page.check('[name=confirmed]');await submit();await title('월별 수납표');
+ assert.equal(await page.locator('.monthTable tbody tr').count(),2);
+ await action('close');await nav('request');await click('[data-fn=filter][data-arg=due]');assert.equal(await page.locator('#results .cellname').count(),0);
+ await click('[data-fn=filter][data-arg=future]');assert.equal(await page.locator('#results .cellname').count(),1);
+ console.log('PASS browser monthly signup, month-end date, planned vs overdue, partial advance, stopping future months and filter');
+},{demo:false,width:1366,height:860});

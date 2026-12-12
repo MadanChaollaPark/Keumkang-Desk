@@ -21,7 +21,7 @@ internal sealed partial record Row
             throw new DeskError("함께 접수한 가족을 다시 확인하세요.");
     }
 }
-internal sealed record Pick(string Id,long Rev);
+internal sealed record Pick(string Id,long Rev,long? Balance=null);
 internal sealed partial class Work
 {
     public Pick[]? Picks {get;set;}
