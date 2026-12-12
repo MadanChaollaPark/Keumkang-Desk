@@ -37,10 +37,12 @@
 | 신도 · 가족 | F2 검색, 대주 변경, 분가, 가족 이동, 영가 연결, 모임, 연락 동의, 사찰 내부 상담 기록, 개인·가족 납부 내역 |
 | 영가 관리 · 일정 | 기일, 49재 일정, 양력·음력과 윤달, 행사와 일정 관리, 위패 |
 | 기도 · 행사 접수 | 번호별 현황, 가족 동참, 연등, 축원문과 명부, 생축·망축 낭독, 정기 납부, 미납 이월과 대조 |
-| 시주 · 회계 | 수입·지출, 분할 납부, 창구별·과목별·월별 집계, 현금 점검, 마감과 재개, 내부 수납 확인서와 취소 이력 |
+| 시주 · 회계 | 수입·지출, 분할 납부, 창구별·과목별·월별 집계, 연간 예산과 실적, 현금 점검, 마감과 재개, 내부 수납 확인서와 취소 이력 |
 | 전환 모드 | 금강 DB 읽기, SQL·ZIP·GZip 백업 미리 보기, 가구 찾기, 변경 사항 대조, 원본 자료 조회, 선택한 행사와 미납 인수 |
 | 자료 관리 | 신도 XLSX·CSV, 사찰 정보, 장부 분리, 암호화 백업과 시험 복원, 작업 이력 |
 | PC 연결 | 주 PC에서 공유, 창구별 초대, 조회 전용, 최근 연결 확인, 주소 변경, 등록 취소와 20대 점검표 |
+
+**시주 · 회계 → 결산 · 계표 → 예산 대비 실적**에서 연도와 장부를 고릅니다. 금강 예산과 해주 예산은 각각 따로 표시합니다. 해주 계정과목에 예산을 편성하거나 바꾸는 일은 주 PC에서 처리합니다. 예산이 없는 과목과 계정 코드가 없는 수납은 미편성 실적에 포함됩니다. 예산을 편성해도 거래를 만들지 않습니다. 연말까지 마감한 연도는 예산을 고칠 수 없습니다.
 
 공식 기부금영수증 발급, 세무 신고, 외부 문자·우편 발송, 금강 전용 보고서와 동일한 출력은 지원하지 않습니다. 내부 수납 확인서는 세무 증빙용이 아닙니다. 금강의 모든 표와 개별 사찰의 업무 양식을 그대로 재현하지 않습니다.
 
@@ -76,6 +78,7 @@ The transition reader extracts selected fields from these 15 source tables. It n
 | Prior finances, account codes, annual budgets, collections and subscriptions | `suib`, `sujicd`, `ysgs`, `sunab`, `jeonggi_hs` |
 | Calendar and prayer notes | `keumcld`, `chuck_memo` |
 
+- **Budgets.** Annual plans are kept apart from payments. Review them in **결산 · 계표 → 예산 대비 실적**. The previous totals reflect only the history actually read. An absent or ambiguous code, invalid amount or duplicate plan must be checked against the original. A prior plan never changes the Haeju chart or cash totals. Only the primary can set a budget on a local account or revise an existing plan with a reason.
 - **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If connection checks fail, use a verified export. A successful schema check alone says nothing about record accuracy.
 - **Review.** Check source, household relationships, date range, payment direction, known amounts, missing rows and unresolved names. A file identifier is different from a verified database code. Only associate an export with the installed database when its origin has been independently confirmed.
 - **Provisional registrations.** If the office opened with an empty Haeju book, manually registered members can be linked in a separate preview before applying the original records. A unique matching name and mobile number are necessary. Check birth dates, family and identity in person. Never link on the name alone. The operator must confirm every selected group. Linking preserves the Haeju ID, payments, existing contacts and notes. Ambiguous, conflicting and already connected records cannot be joined this way. Existing numbers with dependents cannot be moved under a different head. Review up to 75 at a time.

@@ -54,3 +54,13 @@
  .statementFilters input{min-width:110px;flex:1}
  .statementFilters select{width:100%}
 }
+.budgetHead{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.budgetHead .field{min-width:154px}
+.budgetHead+.note{margin:15px 0}
+.budgetRows,.budgetTotal{border:1px solid var(--line);border-radius:11px;margin:14px 0 7px}
+.budgetTotal :is(td,th):not(:first-child),.budgetRows .num{text-align:right;font-variant-numeric:tabular-nums}
+.budgetTotal td:last-child{font-weight:740;color:var(--primary)}
+.budgetRows .num .badge{margin-left:5px}
+.budgetRows td:nth-child(3){min-width:107px;white-space:normal;overflow-wrap:anywhere}
+.budgetRows tr:not([data-fn]){cursor:default}
+@media(max-width:500px){.budgetHead .field{flex:1;min-width:96px}}

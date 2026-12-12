@@ -247,6 +247,7 @@ function details(id){
     named('이전 신도',person(r));named('원본 금액',r.amount?won(r.amount):'');named('이전 미납금',r.legacyDue!=null?won(r.legacyDue):'');
     named('이전 수단',r.method);named('입출금',r.flow==='in'?'수입':r.flow==='out'?'지출':null);
     named('계정 코드',r.legacyAccount);named('이전 결산',r.legacyClose);named('금액 대조',r.reviewNote);named('금강 번호',r.external);
+    if(r.category==='금강 예산')commands.push(btn('예산 대비 실적','budgets','book','',id));
     if(r.category==='금강 계정과목'&&S.status.admin&&r.flow&&r.legacyAccount)commands.push(btn('해주 계정과목으로 등록','newAccount','book','',id));
     if(carried.has(id))relate('해주에서 이어받은 내역',[carried.get(id)]);
     else if(r.category==='금강 행사 설정'&&S.status.admin)right.push(btn('행사 이어받기','startPrevious','calendar','primary',id));
