@@ -1,30 +1,39 @@
 해주 종무실  /  처음 사용할 때
 
-1. 압축을 모두 풀고 Haeju.exe를 엽니다. 기본 브라우저에서 해주가 열립니다.
-   x64는 주 PC와 일반 창구용입니다. 32비트 프로그램이 필요한 창구는 x86을 먼저 연습 장부에서 시험하세요.
-   해주는 별도 프로그램입니다. 금강 설치 폴더, 인증키와 백업 원본은 그대로 보관하세요.
+1. 금강 프로그램, USB 인증키와 백업 원본은 그대로 두세요.
+   주 PC에는 x64를, 32비트 Windows 창구에는 x86을 사용합니다.
+   기존 해주 장부는 먼저 .kdb로 백업해 열어 보고, 시계 옆 해주를 모두 종료하세요.
+   갱신한 장부에는 예전 해주를 쓰지 마세요. 20대 모두 2.1로 맞춥니다.
+   압축을 모두 풀고 Haeju.exe를 엽니다. Practice.cmd는 연습용입니다.
 
-2. 실제 업무 전에 Practice.cmd 또는 간편 창구 → 창구 연습으로 연습합니다.
-   연습용 자료가 보이면 실제 신도 정보를 입력하지 마세요. 연습 탭을 닫고 실제 화면으로 돌아오세요.
+2. 장부를 구분합니다.
+   각 PC에서 Check-PC.cmd로 01~20번 점검표를 저장합니다. 서버 접속은 하지 않습니다.
+   주 PC의 전환 모드 → 여러 PC 대조에서 .hcheck를 함께 열어 묶음과 외부백업 후보를 봅니다.
+   코드가 같아도 가구와 거래를 대조하세요. 장부가 다르면 주 PC와 해주 장부를 나눕니다.
 
-3. PC마다 같은 장부를 쓰는지 모르면 Check-PC.cmd에서 서로 다른 번호로 점검표를 저장합니다.
-   주 PC의 전환 모드 → 여러 PC 대조에서 .hcheck 파일을 함께 엽니다.
-   이 파일은 설정을 비교하는 데만 사용합니다. 장부의 가구와 거래일, 금액도 확인하세요.
+3. 주 PC 한 곳에서만 전환 모드를 엽니다.
+   금강의 자료백업 → 외부백업을 사용할 수 있으면 새 폴더에 저장하고 복사본으로 진행하세요.
+   외장 백업 찾기 → 백업끼리 대조로 최근 사본을 찾거나 SQL 백업 열기를 누릅니다.
+   금강 DB 연결 → 이 설정으로 연결만 점검은 읽기 전용 연결과 표를 확인합니다.
+   외부 서버에 TLS가 없으면 확인한 SQL 백업을 사용하세요.
+   자료 범위 점검, 두 가구와 실제 입금일·금액을 대조한 뒤 해주에 반영합니다.
+   양쪽에서 입력한 돈은 두 장부 입금 대조로 확인합니다. 해주에서 금강으로 쓰지 않습니다.
+   자료가 없으면 새 업무만 시작합니다. 원본 미납은 보류하세요. 엑셀 임시 조회는 조회용입니다.
 
-4. 주 PC 한 대에서만 전환 모드를 엽니다. 먼저 백업 사본으로 확인하세요.
-   외장 백업 찾기 또는 SQL 백업 열기에서 최근 자료를 고릅니다.
-   금강 DB 연결은 승인된 읽기 전용 연결에 사용합니다. 인증서를 확인할 수 없으면 백업 사본을 사용하세요.
-   가구 대조와 거래 대조를 마친 뒤에만 해주에 반영합니다. 자료가 없으면 새 업무만 한 장부에 모으세요.
-   금강에서 넘어온 미납금은 원장과 대조 후 이어받습니다. 해주에 저장한 내역은 금강으로 전송되지 않습니다.
+4. 주 PC의 자료 관리 → 폴더에 저장 · 검증에서 다른 장치에 .kdb를 저장합니다.
+   비밀번호는 따로 보관하세요. 반복 백업은 해주가 실행 중일 때 최대 12시간 유지됩니다.
+   PC 연결 → 공유 시작 → 여러 대 초대에서 간편 접수 입력 · 연락처 가림을 검토합니다.
+   창구별 폴더 · 해주 포함으로 준비하고 각 창구에는 해당 번호의 폴더만 전달하세요.
+   32비트 Windows 창구는 폴더의 Haeju.exe만 같은 버전의 x86으로 바꾸세요.
+   한 창구에서 준비된 창구 연결 → 연결 전 점검으로 해주 장부 번호를 먼저 맞춥니다.
+   연결 후 같은 분의 신도번호와 미납액을 대조한 뒤 나머지 창구를 연결하세요.
+   주 PC에서 처음 설정 → 업무 전 점검을 열고 주 PC 포함 대수를 선택합니다.
 
-5. 주 PC에서 PC 연결 → 공유 시작을 누르고 창구별 일회용 초대를 만드세요.
-   한 창구에서 먼저 확인한 뒤 나머지를 연결하세요. 각 창구에는 본인의 .kdesk 파일 한 개만 주세요.
-   초대 압축 파일, 장부, 비밀번호와 점검표를 배포 폴더에 넣지 마세요. 주 PC는 켜 두세요.
-
-6. 수납 확인이 안 되면 다시 입력하지 마세요. 간편 창구 → 마지막 저장 확인으로 점검합니다.
-   주 PC와 연결이 끊기면 Haeju-Emergency.pdf의 창구별 종이 양식에 기록합니다.
-   복구 후 담당자 한 명이 저장된 내역을 먼저 확인하고 누락분만 종이 접수로 옮깁니다.
-   마감 후 자료 관리 → 백업 저장에서 만든 .kdb를 다른 드라이브에 복사하고 비밀번호는 따로 보관하세요.
+5. 전환 시각 이후의 새 수납은 해주에 한 번만 기록합니다.
+   저장을 확인할 수 없으면 다시 입력하지 말고 간편 창구 → 마지막 저장 확인을 누르세요.
+   주 PC 연결이 끊기면 창구별 종이 양식을 씁니다. 복구 후 한 사람이 빠진 건만 옮깁니다.
+   교체한 주 PC는 복원과 대조를 마친 뒤 공유합니다. 각 창구에서 이 창구 저장 대조를 확인하세요.
+   마감 시 창구별 현금 대조 후 입력을 멈추고 새 외부 백업이 장부와 일치하는지 확인합니다.
 
 안내서
 Haeju-Guide.pdf          한국어 사용 안내
@@ -35,13 +44,19 @@ Haeju-Setup.pdf          관리자용 영어 안내
 
 Haeju  /  Administrator
 
-Extract the entire folder. Open Haeju-Setup.pdf first. Haeju.exe starts a self-contained Windows app.
-Use x64 for the primary and large imports. The optional x86 counter build was tested on a 64-bit Windows host.
-Check-PC.cmd saves an offline settings comparison. Practice.cmd opens a separate sample book.
-The two launchers run the adjacent Haeju.exe. If scripts are unavailable, use the matching app buttons.
-Keep the package in a trusted folder. The executable is unsigned. Verify SHA-256 checksums from your private release.
-The data lives in the Windows account that runs Haeju. The application folder alone is not a backup.
-Do not send office files to GitHub. Keep passwords separate. Printed Haeju confirmations are for internal use.
-The app records payments. It does not process card charges, file taxes or send SMS. Check older balances against the source.
-For an upgrade, make and verify a .kdb backup first. Close the old tray app and open the new executable.
-Run one primary per book. Confirm the same member and balance from a pilot counter before opening other desks.
+Extract the entire folder. Open Haeju-Setup.pdf first. Haeju.exe runs independently on Windows.
+Use x64 for the primary PC and x86 for 32-bit counters. Match the release on all desks.
+Both executables are unsigned. Verify the hashes against the private release before use.
+The two launchers run the adjacent Haeju.exe. Check-PC.cmd writes an offline survey and
+Practice.cmd uses a separate sample book. Keep actual records out of practice.
+Before upgrading, verify an encrypted .kdb backup on a separate device and exit all tray instances.
+Books opened by 2.1 require 2.1 or later. Recreate invitations and check shortcuts after an upgrade.
+Keep one primary per distinct book. Connect a single pilot and verify the same member and balance.
+Run the database check on the primary. External MySQL requires authenticated TLS.
+If the source lacks TLS, use a verified SQL export. A workstation image can omit remote records.
+Use the temporary Excel lookup only for reference. Hold unverified old balances.
+Record new payments once in Haeju. This is a one-way transition with no write-back to Kumgang.
+Before closing, stop entry, compare the desk counts and verify a fresh external .kdb backup.
+Keep backups, invitations, credentials and office data private. Store the backup password separately.
+For an unreadable Haeju book, preserve the original. Haeju.exe --rescue offers a separate recovery book.
+Use official procedures for tax receipts and filings, card charges, transfers and SMS.

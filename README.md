@@ -69,6 +69,16 @@
 
 주 PC의 **전환 모드 → 여러 PC 대조**에서 `.hcheck` 파일을 함께 고르면 설정이 같은 PC가 한 묶음으로 표시됩니다. 설정이 없거나 이 PC 안의 서버를 쓰거나 다른 사용자별 설정이 감지되면 별도 대조로 표시합니다. 서로 다른 서버 주소가 같은 장부로 연결되는 경우도 있습니다. 신도 가구, 최근 거래 날짜와 금액까지 일치하는지 확인하기 전에는 장부를 합치지 마세요. 백업 후보는 파일명과 날짜를 기준으로 찾습니다. 내용은 SQL 미리 보기에서 따로 확인하세요.
 
+새 점검표에는 Windows 종류, 해주 버전과 종류, 금강의 외부백업 설정 여부도 포함됩니다. **외부백업 후보 PC**에서 해당 묶음의 금강을 열어 **자료백업 → 외부백업**을 확인하세요. 후보는 설정을 기준으로 한 안내입니다. 실제 권한과 서버 상태는 금강에서 확인해야 합니다. 새 빈 폴더를 사용하세요. 같은 날 받은 파일 이름이 같을 수 있습니다. 예전 점검표에서는 이 정보를 알 수 없습니다.
+
+### 금강 DB를 계속 읽을 때
+
+주 PC 한 곳에서만 **전환 모드 → 금강 DB 연결**을 엽니다. 기존 설정은 **연결만 점검**, 관리자가 별도로 준 TLS 주소 및 읽기 전용 계정은 **직접 입력 → 이 설정으로 연결만 점검**으로 확인합니다. 점검은 표 구성만 읽습니다. 필수 열이 다른 표가 있으면 원본 버전과 읽을 범위를 확인하세요. 표가 보이지 않으면 권한이 없을 수도 있습니다. 인증서 지문은 별도 경로로 확인한 값만 사용하세요.
+
+외부 서버가 TLS를 제공하지 않으면 원본 담당자에게 보안 주소나 최신 SQL 백업을 요청합니다. 암호화 예외는 이 PC에서 관리하는 복사본의 127.0.0.1 또는 ::1에만 적용됩니다. 새 서버로 이전 예정이면 첫 SQL 백업에 옛 서버 코드를 연결하지 않고 장부 이름과 가구를 확인하세요. 이미 묶인 장부와 다른 서버는 자동으로 합치지 않습니다. 다른 주소를 새 장부에서 시험하세요.
+
+**연결하고 미리 보기** 후 가구·거래·누락 건을 대조합니다. 갱신은 수동이 기본입니다. 처음에는 직접 갱신하고 표 변경, 미납과 삭제 표시를 살핍니다. 필요하면 연결을 저장하고 5·15·30·60분 간격을 지정합니다. 동시에 변경될 수 있는 표가 있으면 금강 입력을 잠시 멈추고 직접 대조하세요. 창구에는 마지막 반영분이 보입니다. 금강의 전체 기능을 대신하거나 양쪽 장부를 동시에 갱신하지 않습니다.
+
 ### SQL 백업이 여러 개일 때
 
 **전환 모드 → 백업끼리 대조**에서 백업 사본 2 ~ 6개를 선택하세요. **외장 백업 찾기**와 **이 PC에서 찾기**의 결과가 여러 개이면 그 목록에서도 대조할 수 있습니다. 파일 수정 시각이 복사한 날짜인 경우가 있어 SQL 완료 시각, 확인한 마지막 거래일, 신도·가구 수와 장부 이름 묶음을 함께 보여 줍니다. 대조만으로 해주 장부가 바뀌지는 않습니다. 완료 표시가 없거나 장부 이름이 다르면 사본의 출처부터 확인하세요. 장부 이름이 같아도 같은 사찰임을 보장하지 않습니다. 올바른 사본을 하나 고른 뒤 가구와 거래 금액을 미리 보기에서 다시 대조하세요.
@@ -76,6 +86,8 @@
 ### 금강 엑셀만 있을 때
 
 **전환 모드 → 엑셀 임시 조회**에서 금강 **신도 리스트** 또는 **축원문 리스트**의 `.xlsx`·`.csv` 사본을 엽니다. 검색어와 작업자 필터가 없는 **전체보기 → Excel변환** 사본인지 확인하세요. 신도 리스트는 축원번호별로 이름과 대주 표시(점)를 보여 줍니다. 축원문 리스트는 대주만 나옵니다. 명부에 개인별 번호, 전화, 생일과 돈 내역은 없습니다. 작업자 열은 쓰지 않습니다. 대주 표시, 동명이인 또는 주소가 모호한 가구는 등록 단추가 없습니다.
+
+명부와 함께 **기도 리스트**(16열), **영가 리스트**(10열 또는 마지막 빈 열 포함 11열)도 각각 한 파일씩 임시로 열 수 있습니다. 원래 열 순서를 유지하세요. 예전 .xls는 사본을 .xlsx로 변환합니다. 기도·영가 목록에는 연락처, 주소와 작업자를 남기지 않습니다. 각 목록에서 정확한 이름, 축원번호, 복위명 또는 접수번호 등 해당 항목으로 따로 찾습니다. 한 번에 표시하는 건은 최대 50건입니다. 기도 목록의 미납을 그대로 수납하지 마세요.
 
 기본은 주 PC만 조회합니다. 공유에 체크하면 연결한 창구가 **간편 창구 → 금강 임시 명부 조회**에서 전체 이름이나 축원번호로 조회할 수 있습니다. 연락처 가림 창구에는 주소를 보내지 않습니다. 명부는 주 PC에서 최대 12시간 임시로 열리며 명부 닫기, 프로그램 종료, 금강 DB·SQL 반영이나 장부 복원 시 사라집니다. 해주 장부와 백업에 명부가 들어가지 않으므로 사본을 보관하세요.
 
@@ -86,6 +98,12 @@
 **전환 모드 → 금강 자료 대조 → 자료 범위 점검**에서 지원하는 15개 표마다 읽은 행, 사용할 수 있는 열, 읽지 않은 범위, 내용이 비었거나 확인하지 못한 표를 구분합니다. 원본 표가 없거나 접근 권한이 없는 경우는 **확인 안 됨**으로 표시합니다. 외부 열과 표 이름은 보존하지 않습니다. 신도 주소록과 가족 표처럼 서로 합쳐지는 자료가 있어 입력 행 수와 해주에 보이는 기록 수는 다를 수 있습니다. 반영한 뒤에도 전환 모드에서 마지막 확인 결과를 볼 수 있습니다.
 
 여러 장부가 섞인 SQL, 손상된 글자, 선택한 항목의 이진 값이나 별도 변경 구문이 감지되면 중단합니다. SQL에 남은 장부 이름이 설치된 장부와 다르면 연결하지 않습니다. 원본 파일을 고치지 말고 같은 사무실의 완전한 백업 사본을 확보하세요.
+
+### 전환 중 두 장부와 실제 현금을 확인할 때
+
+주 PC의 **전환 모드 → 두 장부 입금 대조**에서 같은 신도에 연결된 금강과 해주 입금을 날짜별로 확인합니다. 같은 금액 한 건 또는 쪼개 받은 하루 합계가 같으면 우선 표시합니다. 다른 금액도 보려면 두 장부에 모두 입금된 날을 선택합니다. 동명이인, 가족과 연결이 불명확한 금액을 이름으로 맞추지 않습니다. 선택 범위 밖의 회계와 연결 안 된 입금은 원장에서 직접 확인하세요. 한 화면에 표시된 후보를 출력할 수 있습니다. 겹치는 금액만으로 취소하거나 다시 수납하지 마세요.
+
+**시주·회계 → 결산·계표 → 창구별 현금 대조**에서 준비금과 실제 현금을 적습니다. 중간에 인계한 현금을 포함하세요. 창구 이름을 중복 사용하면 같은 줄로 합쳐집니다. 종이 접수는 따로 확인합니다. 기타 수단, 저장이 불분명한 건과 차이가 있으면 원장과 먼저 맞춥니다. 대조용 입력은 화면을 닫으면 사라집니다. 출력 후 마감은 따로 진행하세요.
 
 ## 지원 업무
 
@@ -136,11 +154,11 @@ Extract the Windows x64 release and run `Haeju.exe`. Use x64 for the primary and
 
 Use **클래식**, **모던** or **큰 글씨** during entry without losing the form. Each desk remembers its own display preferences.
 
-Before pairing, use **전환 모드 → 여러 PC 대조** if you are unsure which PCs belong together. The same screen saves a check and compares up to twenty selected checks within the browser. Each `.hcheck` contains only a desk number, source type, optional short code, check time, candidate count (up to 30) and the most recent candidate's modified time. These unsigned reports are hints for a manual comparison. A matching code only indicates matching connection settings. Local servers can be different on different PCs even when their addresses match. No report grants any access. Keep all checks in the office and verify records independently before inviting a desk.
+Before pairing, use **전환 모드 → 여러 PC 대조** if you are unsure which PCs belong together. The same screen saves a check and compares up to twenty selected checks within the browser. Each `.hcheck` contains a desk number, source type, optional short code, check time, candidate count (up to 30) and the most recent candidate's modified time. Version 2 adds Windows and app architectures, app release, and an optional hint for the external backup menu. Check **외부백업 후보 PC** for each group. The report excludes file paths and login details. These unsigned reports are hints for a manual comparison. A matching code only indicates matching connection settings. Local servers can be different on different PCs even when their addresses match. No report grants any access. Keep all checks in the office and verify records independently before inviting a desk.
 
 ### Moving records safely
 
-If the SQL backup is unavailable, **전환 모드 → 엑셀 임시 조회** can display the original five-column Kumgang member list or six-column heads-only list. Select a copy, compare the household count, and choose whether to allow other desks to query exact names or household numbers. The active lookup lasts at most 12 hours in the primary process. It excludes operators and is absent from the ledger and backups. Masked counters receive no addresses. Check a visitor's identity separately, search for existing entries first, and confirm their mobile number for later reconciliation. Never infer a debt or a zero balance from these lists.
+If the SQL backup is unavailable, **전환 모드 → 엑셀 임시 조회** can display the original five-column Kumgang member list or six-column heads-only list. It also accepts one original prayer register and one memorial register alongside the directory. Select copies, compare counts, and choose separately which lists to share with counters. Search by exact names or the original reference numbers. The active lookup lasts at most 12 hours in the primary process. It excludes operators and is absent from the ledger and backups. Masked counters receive no addresses. Check a visitor's identity separately, search for existing entries first, and confirm their mobile number for later reconciliation. Never infer a debt or a zero balance from these lists.
 
 Use the latest verified export. The original application may offer **자료백업 → 외부백업** on a designated computer. An example filename is `backup_2026년12월12일.sql`. A PC image or copy of the application folder may lack the remote database. Work from a copy, preserve the original export and avoid running its SQL. The external finder looks for `backup_*` SQL, SQL.GZ and ZIP candidates under one selected local directory, skipping links and hidden/system locations. It returns up to 30 recent files and reports when coverage is incomplete. Use the ordinary file picker for renamed files.
 
@@ -154,7 +172,7 @@ The transition reader extracts selected fields from these 15 source tables. It n
 | Calendar and prayer notes | `keumcld`, `chuck_memo` |
 
 - **Budgets.** Annual plans are kept apart from payments. Review them in **결산 · 계표 → 예산 대비 실적**. The previous totals reflect only the history actually read. An absent or ambiguous code, invalid amount or duplicate plan must be checked against the original. A prior plan never changes the Haeju chart or cash totals. Only the primary can set a budget on a local account or revise an existing plan with a reason.
-- **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If connection checks fail, use a verified export. A successful schema check alone says nothing about record accuracy.
+- **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Use **이 설정으로 연결만 점검** before a preview. It checks the selected schema, highlights missing access and incompatible columns, and reads no member records. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If the host offers no TLS, ask for a TLS-enabled endpoint with a dedicated reader or use an export. If the host will change, leave the first file import independent of the old host. A book bound to one endpoint rejects a different endpoint. Test address changes in a separate empty book. A successful schema check alone says nothing about record accuracy.
 - **Review.** Before applying a SQL file or live preview, use **거래 대조** to check a known transaction date and optional exact amount. The summary and printed proof still show the full day even when a filter is active. **가구 대조** shows the household’s last confirmed day with its income and expense totals. Check source, household relationships, date range, payment direction, known amounts, missing rows and unresolved names. A file identifier is different from a verified database code. Only associate an export with the installed database when its origin has been independently confirmed.
 - **Provisional registrations.** If the office opened with an empty Haeju book, manually registered members can be linked in a separate preview before applying the original records. A unique matching name and mobile number are necessary. Check birth dates, family and identity in person. Never link on the name alone. The operator must confirm every selected group. Linking preserves the Haeju ID, payments, existing contacts and notes. Ambiguous, conflicting and already connected records cannot be joined this way. Existing numbers with dependents cannot be moved under a different head. Review up to 75 at a time.
 - **Refresh.** Saved settings are optional. Verified consistent live sources can be read every 5, 15, 30 or 60 minutes while the main process runs. Changed records are matched by their original identifiers. Simultaneous edits and mismatches require review. Missing rows are retained. An older or incomplete dated export requires extra confirmation. Haeju writes new work to its own ledger only. There is no reverse synchronization.
@@ -208,6 +226,8 @@ $env:MARIADB_BIN = 'D:\test-tools\mariadb-11.4.8-winx64\bin'
 dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-x86
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
+
+With `-Database` the transition test uses two private, disposable local servers. It checks rejection of a server without TLS, a real SQL export of all 15 supported tables, a matching encrypted replica, mixed EUC-KR and UTF-8, nontransactional tables, source refresh, receipt preservation and a clean restore. These synthetic tests cannot confirm any office's actual schema or connectivity.
 
 For a recovery rehearsal, run the following with your local standalone builds. The optional last argument alternates between editions on successive desks. Use an even number of desks from 4 to 20. The first exercise replaces a simulated primary, verifies an encrypted restore, pairs the counters again and reconciles a numbered paper receipt. The second keeps two different books separate even with the same household numbers and contact details. The third begins in a blank book, registers members and payments from every desk, then links the records when an export arrives. With 20 desks it checks 80 provisional members across two approval batches. All three exercises use fresh test folders and loopback connections.
 

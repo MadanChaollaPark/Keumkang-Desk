@@ -18,37 +18,38 @@
  <div class="choice"><h3>창구 업무　06–09</h3><p>접수 방법, 신도와 가족 찾기, 기도·행사, 미납과 회계</p></div>
  <div class="choice"><h3>백업과 장애　10–12</h3><p>하루 마감, 복원 연습, 종이 기록과 연결 문제 해결</p></div>
 </div>
-<div class="inset"><b>바로 사용할 때</b>　압축을 풀고 <code>Haeju.exe</code>를 두 번 누르세요. 해주는 USB 인증키 없이 실행됩니다. 금강 프로그램과 기존 USB 인증키는 원래 상태로 보관하세요.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>01　/　12</b></footer>
+<div class="inset"><b>바로 사용할 때</b>　압축을 풀고 <code>Haeju.exe</code>를 엽니다. 해주는 USB 인증키 없이 실행됩니다. 금강과 인증키는 그대로 보관하세요. 기존 해주는 먼저 백업한 뒤 모든 PC에서 종료하고 2.1로 함께 갱신하세요.</div>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>01　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>01 준비　 /　 관리자</span></header>
 <div class="eyebrow">처음 설정</div><h1>장부마다 주 PC 한 대를 정합니다</h1>
-<p class="lead">하루 종일 켜 둘 수 있는 PC를 고릅니다. 장부를 보관하는 곳과 접수하는 곳을 구분하세요.</p>
+<p class="lead">하루 종일 켜 둘 64비트 PC를 고릅니다. 32비트 Windows 창구에는 해주 x86을 씁니다.</p>
 <figure class="center" style="width:136mm"><img class="screen" src="setup.png" alt="처음 설정의 주 PC와 접수 PC 준비 순서"></figure>
 <ol class="steps mt tight">
  <li><h3>실제 장부와 연습 장부를 구분합니다</h3><p>화면에 <b>연습용 자료</b> 표시가 있으면 실제 접수를 입력하지 마세요. <b>간편 창구 → 창구 연습</b>에서 가상 신도로 3만 원과 7만 원을 나누어 받는 연습을 할 수 있습니다.</p></li>
- <li><h3>사무실끼리 같은 장부를 쓰는지 확인합니다</h3><p>각 PC에서 <b>전환 모드 → 여러 PC 대조</b> 또는 <code>Check-PC.cmd</code>를 열고 01~20번 점검표를 저장합니다. 주 PC의 <b>여러 PC 대조</b>에서 <code>.hcheck</code> 파일을 함께 엽니다. 코드가 같아도 가구와 금액을 비교하세요.</p></li>
+ <li><h3>사무실끼리 같은 장부를 쓰는지 확인합니다</h3><p>각 PC에서 <code>Check-PC.cmd</code>로 01~20번 점검표를 저장합니다. 주 PC의 <b>전환 모드 → 여러 PC 대조</b>에서 <code>.hcheck</code> 파일을 함께 열어 묶음과 외부백업 후보를 확인하세요. 같은 코드도 가구와 금액을 대조합니다.</p></li>
  <li><h3>서로 다른 장부는 분리합니다</h3><p><b>자료 관리 → 장부 관리 → 빈 장부 만들기</b>에서 이름을 정합니다. 장부마다 자료와 백업이 따로 있습니다. 한 PC에서 여러 장부를 동시에 공유할 수 없습니다.</p></li>
 </ol>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>02　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>02　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>02 자료 연결　 /　 주 PC</span></header>
 <div class="eyebrow">전환 모드</div><h1>금강 원본을 보존하고 자료를 읽습니다</h1>
-<p class="lead">금강이 열리면 최근 거래와 두 가구를 적고, 아래 세 가지 중 한 방법으로 진행합니다.</p>
-<figure class="center" style="width:119mm"><img class="screen" src="transition.png" alt="금강 DB 연결, SQL 백업 열기와 외장 백업 찾기가 있는 전환 모드"></figure>
+<p class="lead">최근 거래와 두 가구를 적습니다. 전환 시각부터 새 수납은 해주에만 입력합니다.</p>
+<figure class="center" style="width:164mm"><img class="screen" src="transition.png" alt="금강 DB 연결, SQL 백업 열기와 외장 백업 찾기가 있는 전환 모드"></figure>
 <table class="mt">
  <thead><tr><th class="rowhead">가지고 있는 자료</th><th>주 PC에서 할 일</th></tr></thead>
  <tbody>
- <tr><th>금강 SQL 백업</th><td><b>SQL 백업 열기</b>에서 복사본을 고릅니다. 위치를 모르면 <b>외장 백업 찾기</b>로 해당 폴더를 선택합니다. <code>.sql</code>, <code>.sql.gz</code>, SQL 하나가 든 <code>.zip</code>을 읽습니다.</td></tr>
- <tr><th>금강 서버에 접근 가능</th><td><b>연결만 점검</b>으로 연결 상태를 확인합니다. <b>금강 DB 연결</b>에서 승인된 설정이나 읽기 전용 계정을 선택하세요. 인증서를 확인할 수 없다면 SQL 백업을 사용합니다.</td></tr>
- <tr><th>아직 확인한 자료 없음</th><td>빈 해주 장부 한 곳에서 새 접수만 시작합니다. 과거 납부나 미납은 원본과 대조할 때까지 보류하세요.</td></tr>
+ <tr><th>금강 SQL 백업</th><td><b>외장 백업 찾기</b>에서 폴더를 고릅니다. 여러 사본은 <b>백업끼리 대조</b>로 날짜와 건수를 봅니다. <b>SQL 백업 열기</b>는 .sql, .sql.gz, SQL 하나가 든 .zip을 읽습니다.</td></tr>
+ <tr><th>금강 서버에 접근 가능</th><td><b>금강 DB 연결 → 이 설정으로 연결만 점검</b>에서 읽기 권한과 표를 확인합니다. 외부 서버에 TLS가 없으면 SQL 사본을 쓰세요. 새 주소에는 별도 읽기 계정을 사용합니다.</td></tr>
+ <tr><th>금강 엑셀만 있음</th><td><b>엑셀 임시 조회</b>로 명부·기도·영가 목록을 확인합니다. 최대 12시간, 해주 종료 시 닫힙니다. 미납 수납에는 쓰지 마세요.</td></tr>
+ <tr><th>장부 미확인</th><td>해주 한 곳에서 새 접수만 시작합니다. 금강 미납은 보류합니다.</td></tr>
  </tbody>
 </table>
-<p class="mt2 tiny"><b>20만 행을 넘으면</b>　읽을 자료에서 <b>창구 우선</b>을 선택합니다. 금강의 이전 회계는 연도를 지정해 나누어 읽습니다. 거래일이 없는 건은 연도별 읽기에서 빠지므로 원본과 대조하세요.</p>
-<div class="inset warn">PC 백업에 외부 서버 장부가 빠질 수 있습니다. 금강의 주 PC에서 <b>자료백업 → 외부백업</b>이 되면 새로 저장하세요. 파일명 예시는 <code>backup_2026년12월12일.sql</code>입니다.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>03　/　12</b></footer>
+<p class="mt2 tiny"><b>20만 행을 넘으면</b>　<b>창구 우선</b>을 선택하고 이전 회계는 연도별로 나누세요. 거래일 없는 건은 빠지므로 따로 확인합니다.</p>
+<div class="inset warn">PC 백업에 외부 장부가 빠질 수 있습니다. 금강의 <b>자료백업 → 외부백업</b>에서 빈 폴더에 새로 저장하세요. 예시　<code>backup_2026년12월12일.sql</code></div>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>03　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>03 대조　 /　 주 PC</span></header>
@@ -58,10 +59,10 @@
 <ol class="steps tight mt">
  <li><h3>백업 시각과 최근 거래일을 구분합니다</h3><p>복사한 날짜와 백업 날짜는 다를 수 있습니다. 아는 입금의 날짜와 금액을 입력해 <b>거래 대조</b>를 누르세요. 위쪽 합계는 선택한 날짜의 하루 전체 금액입니다.</p></li>
  <li><h3>익숙한 두 가구의 대주, 가족과 영가를 비교합니다</h3><p>이름이나 금강 번호를 입력하고 <b>가구 대조</b>를 누릅니다. 예시의 6만 원 수입과 4만 원 미납은 다른 금액입니다. 신도 수, 최근 입금과 미납도 비교합니다.</p></li>
- <li><h3>보류 사유를 읽고 맞는 자료만 반영합니다</h3><p>양쪽에서 수정한 항목은 별도로 대조합니다. 금강 내용으로 바꿀 건만 선택합니다. 확인란에 체크하고 <b>해주에 반영</b>을 누릅니다.</p></li>
+ <li><h3>보류 사유를 읽고 맞는 자료만 반영합니다</h3><p><b>자료 범위 점검</b>에서 빠진 표와 열을 확인하세요. 빈칸으로 바뀔 연락처와 보류 내역을 대조한 뒤 맞는 건만 골라 <b>해주에 반영</b>을 누릅니다.</p></li>
 </ol>
 <div class="inset"><b>갱신 방향은 금강 → 해주입니다.</b> 해주에서 받은 돈과 새 접수는 금강에 전송되지 않습니다. 금강 연결을 저장한 경우에만 수동 또는 자동 갱신이 가능합니다.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>04　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>04　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>04 함께 사용하기　 /　 관리자</span></header>
@@ -69,30 +70,30 @@
 <p class="lead">같은 사찰의 신뢰할 수 있는 내부망에서 사용하세요. 20대를 운영하면 주 PC 1대와 접수 PC 19대가 필요합니다.</p>
 <ol class="steps">
  <li><h3>주 PC에서 공유를 켭니다</h3><p><b>PC 연결 → 공유 시작</b>에서 창구와 같은 내부망의 주소를 선택합니다. 필요하면 공유 중 <b>자동 절전 방지</b>에서 근무 시간을 정합니다. 인터넷으로 공유 포트를 열지 마세요.</p></li>
- <li><h3>창구별로 초대 파일을 만듭니다</h3><p><b>여러 대 초대</b>를 누르고 시작 번호 2, 창구 수 19를 입력합니다. <b>간편 접수 입력</b>은 신도 신규 등록과 간편 창구 접수·수납만 허용합니다. 조회 전용이나 수정할 창구는 따로 초대합니다. 모든 창구에서 공유 장부를 볼 수 있습니다. 받은 압축 파일은 주 PC에서만 풉니다.</p></li>
- <li><h3>2번 창구에서 먼저 등록합니다</h3><p><code>Haeju.exe</code>와 <code>Haeju-02.kdesk</code>만 해당 창구에 전달합니다. 해주에서 <b>PC 연결 → 초대 파일 열기</b>로 그 파일을 선택합니다. 장부 코드가 다르면 확인 전 연결을 멈춥니다.</p></li>
+ <li><h3>창구별로 초대 파일을 만듭니다</h3><p><b>여러 대 초대 → 창구별 폴더 · 해주 포함</b>에서 시작 번호 2, 창구 수 19를 고릅니다. <b>간편 접수 입력 · 연락처 가림</b>은 이름과 수납액은 보이고 주소와 전체 전화번호는 가립니다. 별도 권한이 필요한 창구는 나누어 초대하세요.</p></li>
+ <li><h3>2번 창구에서 먼저 등록합니다</h3><p>2번 폴더만 전달합니다. 32비트 Windows라면 폴더의 실행 파일만 같은 버전의 x86으로 바꿉니다. <code>Haeju.exe</code>를 열고 <b>준비된 창구 연결 → 연결 전 점검</b>에서 주 PC의 해주 장부 번호와 다르면 멈추세요.</p></li>
  <li><h3>같은 기록이 보이는지 확인합니다</h3><p>두 컴퓨터에서 <kbd>F2</kbd>로 같은 분을 찾고 신도번호와 미납액을 대조합니다. 확인이 끝나면 3~20번도 각자 배정된 파일로 연결합니다. 창구에서 SQL을 다시 가져오지 마세요.</p></li>
  <li><h3>창구 아이콘을 만듭니다</h3><p><b>간편 창구 → 바로가기 → 바로가기 만들기</b>에서 간편 창구를 선택합니다. 현재 Windows 계정에 해주를 저장하므로 설치용 USB를 빼도 됩니다. 기존 금강 인증키는 건드리지 않습니다.</p></li>
 </ol>
-<div class="inset mt"><h3>주 PC의 ‘창구 점검표’에 확인 표시를 남기세요.</h3>
+<div class="inset mt"><h3>처음 설정 → 업무 전 점검에서 주 PC를 포함한 대수를 고르세요.</h3>
 <p>‘최근 연결’은 최근 90초 안에 해주가 응답한 기록입니다. 화면을 다른 곳으로 바꾸거나 입력 중이면 표시가 늦어질 수 있습니다. 실제 가구 조회 결과도 꼭 확인하세요.</p></div>
 <div class="inset warn"><b>초대 파일은 한 번만 사용합니다.</b> 기한이 지나거나 주 PC의 공유를 다시 켜면 남은 초대가 무효가 됩니다. 등록 후 사용한 파일과 전체 압축 파일은 안전하게 정리하세요.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>05　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>05　/　12</b></footer>
 </section>
 <section class="page card">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>간편 창구　 /　 접수대에 놓아 주세요</span></header>
 <h1>한 분씩, 한 번만 접수하세요</h1>
-<p class="lead"><b>해주 간편 창구</b>를 엽니다. <b>창구 연습</b>을 마친 뒤에는 연습 탭을 닫으세요.</p>
+<p class="lead"><b>해주 간편 창구</b>에서 사찰과 창구 번호를 확인하세요. 연습 탭은 닫으세요.</p>
 <div class="deskRow">
  <div><h2>1　신청자를 찾습니다</h2>
  <p><kbd>F2</kbd> 를 누르고 이름, 초성, 불명 또는 전화번호 끝 네 자리를 입력합니다.</p>
- <p>이름이 같으면 대주를 묻고 <b>김서윤 1000</b>처럼 찾습니다. 신규 신도만 <b>신도 등록</b>을 누릅니다.</p></div>
+ <p>같은 이름이면 대주와 끝자리를 묻습니다. 가림 창구에서는 뒷자리만 보입니다. 새 신도만 <b>신도 등록</b>을 누릅니다.</p></div>
  <img class="screen" src="find.png" alt="전화 끝번호 1004로 찾은 연습 신도">
 </div>
 <div class="deskRow">
  <div><h2>2　업무를 고릅니다</h2>
  <p><b>기도 · 행사 접수</b>에서 새 접수를 합니다.<br><b>시주 받기</b>에서 시주나 불전을 기록합니다.</p>
- <p>기존 건은 <b>입금</b>을 누릅니다. <b>금강 미납 확인</b>이 뜨면 담당자에게 먼저 알리세요.</p></div>
+ <p>기존 건은 <b>입금</b>을 누릅니다. <b>금강 미납 확인</b>이나 중복 경고가 뜨면 담당자와 대조하세요.</p></div>
  <img class="screen" src="tasks.png" alt="신청자의 두 가지 업무와 이전 미납금 입금 버튼">
 </div>
 <div class="deskRow">
@@ -102,8 +103,8 @@
  <img class="screen" style="width:62mm" src="approve.png" alt="신청자와 받은 금액 3만 원, 남은 금액 7만 원 확인">
 </div>
 <div class="inset"><b>‘저장했습니다’가 보이면</b>　접수번호와 남은 금액을 확인한 뒤 <b>다음 분 접수</b>를 누릅니다. 받은 돈은 회계에 반영됩니다. 따로 수입을 추가하지 마세요.</div>
-<div class="inset warn"><b>저장 여부가 불분명하면</b>　새로 입력하지 마세요. 연결이 돌아오면 같은 저장 창에서 확인하세요. 창을 닫았다면 해주를 다시 열고 <b>마지막 저장 확인</b>을 누릅니다. 번호가 없으면 주 PC에서 먼저 대조하세요.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>06　/　12</b></footer>
+<div class="inset warn"><b>저장 여부가 불분명하면</b>　다시 입력하지 마세요. 연결이 돌아오면 같은 창에서 확인하세요. 창을 닫았다면 <b>마지막 저장 확인</b>을 누릅니다. 번호가 없으면 주 PC 담당자에게 알리세요. 연결 장애 중 새 건은 번호를 붙인 종이에 적습니다.</div>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>06　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>05 신도와 가족　 /　 종무실</span></header>
@@ -118,9 +119,9 @@
  </div>
 </div>
 <h2>영가와 기일을 확인할 때</h2>
-<p><b>영가 관리</b>에서 영가와 신청 가구를 확인합니다. 기일을 적을 때 양력과 음력, 윤달을 구분합니다. 49재는 첫날과 마지막 날을 확인하고 가족과 실제 일정을 협의하세요.</p>
+<p><b>영가 상세 → 49재 · 100재 일정</b>에서 양력·음력·윤달을 확인합니다. 사망일을 첫날로 반혼재, 일곱 재일과 100재 중 필요한 날을 고릅니다. 가족과 협의한 뒤 등록하세요.</p>
 <div class="inset"><h3>연락처와 상담 내용은 필요한 범위에서만 사용합니다.</h3><p>모임과 수신 동의를 확인한 뒤 연락처를 내보내세요. 상담 기록은 주 PC에서 관리합니다. 자리를 비울 때는 <kbd>Windows</kbd> + <kbd>L</kbd>로 잠급니다.</p></div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>07　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>07　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>06 행사와 법회　 /　 종무실</span></header>
@@ -133,20 +134,20 @@
 </ol>
 <figure class="center mt" style="width:135mm"><img class="screen" src="recital.png" alt="법회 낭독 연습 화면"></figure>
 <div class="inset"><h3>법회 낭독 화면</h3><p>생축과 망축 중 읽을 범위를 고릅니다. 처음에는 직접 넘겨 순서를 확인하고 필요할 때만 <b>자동 시작</b>을 누릅니다. 잠시 자리를 비울 때 <kbd>B</kbd>를 눌러 내용을 가립니다.</p></div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>08　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>08　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>07 수납과 결산　 /　 회계 담당</span></header>
 <div class="eyebrow">시주 · 회계</div><h1>오늘 실제로 받은 돈만 기록합니다</h1>
 <p class="lead">접수할 때 받은 금액은 이미 수입으로 기록됩니다. 같은 돈을 수입에 다시 추가하지 마세요. 금강에서 받은 돈과 해주에서 새로 받은 돈은 구분해서 봅니다.</p>
-<figure class="center" style="width:134mm"><img class="screen" src="finance.png" alt="연습 장부의 거래와 결산 화면"></figure>
+<figure class="center" style="width:126mm"><img class="screen" src="finance.png" alt="연습 장부의 거래와 결산 화면"></figure>
 <div class="two mt">
  <div class="choice"><h3>금강 미납을 받는 예</h3><p>동참금 10만 원 중 금강에서 7만 원을 받았다면, <b>금강 미납 확인</b>에서 원장과 대조한 뒤 한 번만 이어받습니다. 오늘 2만 원을 받으면 새 수입은 2만 원, 남은 금액은 1만 원입니다.</p></div>
  <div class="choice"><h3>정기 접수와 나누어 받기</h3><p>정기 접수는 시작일과 회차, 회당 금액을 확인합니다. 이미 등록된 접수는 그 건에서 추가 수납합니다. 다른 회차나 새 접수에 같은 돈을 기록하지 마세요.</p></div>
 </div>
-<h2>마감 전에 현금과 장부를 맞춥니다</h2><p>날짜와 창구를 확인하고 현금, 계좌이체 등 수단별로 합계를 비교합니다. 금액이 다르면 마감을 미루고 창구별 거래와 종이 접수를 대조합니다. 연간 예산은 <b>결산 · 계표 → 예산 대비 실적</b>에서 확인합니다. 금강과 해주의 합계는 분리됩니다.</p>
+<h2>마감 전에 현금과 장부를 맞춥니다</h2><p>주 PC <b>결산 · 계표 → 창구별 현금 대조</b>에서 실제 현금과 종이 접수를 대조합니다. <b>두 장부 입금 대조</b>는 같은 분의 같은 날 입금액과 하루 합계가 겹치는 경우를 찾습니다. 영수증을 확인하고 차이가 남으면 마감을 미룹니다.</p>
 <div class="inset warn"><b>수납 확인서는 사찰 내부 확인용입니다.</b> 주 PC의 발급대장에서 재인쇄와 발급 취소 내역을 관리합니다. 세무 신고용 기부금영수증은 기존 공식 절차를 사용하세요.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>09　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>09　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>08 백업과 복구　 /　 주 PC</span></header>
@@ -154,12 +155,12 @@
 <p class="lead">장부가 있는 주 PC에서 직접 백업하세요. 다른 창구에는 주 장부가 저장되지 않습니다.</p>
 <figure class="center" style="width:116mm"><img class="screen" src="tools.png" alt="자료 관리와 백업 메뉴"></figure>
 <ol class="steps tight mt">
- <li><h3>하루 업무를 마치면 .kdb 파일을 만듭니다</h3><p><b>자료 관리 → 백업 저장</b>에서 비밀번호를 정하고 파일을 저장합니다. 다른 저장 장치에 복사하고 비밀번호는 별도로 보관하세요. 잊으면 열 수 없습니다.</p></li>
+ <li><h3>하루 업무를 마치면 .kdb 파일을 만듭니다</h3><p><b>자료 관리 → 폴더에 저장 · 검증</b>에서 별도 장치를 고릅니다. 모든 창구의 입력을 멈춘 뒤 저장하고 이력 일치를 확인하세요. 비밀번호는 따로 보관합니다.</p></li>
  <li><h3>복사한 파일로 검사합니다</h3><p><b>백업 파일 확인</b>에서 사찰명, 최근 거래일, 신도와 접수 건수, 수입과 지출을 확인합니다. 실제 파일이 열리는지 점검한 뒤 날짜와 결과를 기록하세요.</p></li>
  <li><h3>빈 장부에 시험 복원합니다</h3><p><b>장부 관리 → 빈 장부 만들기</b>로 시험용 장부를 준비합니다. 대상이 비어 있고 공유가 꺼져 있는지 확인합니다. 복원 후 익숙한 가구와 마지막 접수 금액을 다시 확인합니다. 실제 창구는 원래 업무 장부에 그대로 둡니다.</p></li>
 </ol>
-<div class="inset"><b>하루 사본</b>을 켜면 같은 Windows 계정에서 사용할 사본을 최근 7일분까지 보관합니다. PC가 고장 날 때를 대비해 다른 장치에 저장한 <code>.kdb</code>도 꼭 보관하세요. 복원 후에는 공유와 금강 연결을 별도로 설정해야 합니다.</div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>10　/　12</b></footer>
+<div class="inset"><b>반복 백업 관리</b>에서 5·15·30·60분 간격으로 최대 12시간 저장할 수 있습니다. 마감 때 <b>지금 확인 · 저장</b> 후 반복을 종료하세요. 해주 종료 시 설정이 사라집니다. 복원 후 공유와 금강 연결은 다시 설정합니다.</div>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>10　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>09 연결 장애　 /　 모든 창구</span></header>
@@ -178,8 +179,8 @@
  </ol></div>
  <figure><img class="screen" src="paper.png" alt="비상 접수 화면"><figcaption>종이 접수번호로 입력한 건을 찾습니다.</figcaption></figure>
 </div>
-<div class="inset warn"><h3>주소가 달라졌다는 메시지가 보일 때</h3><p>같은 주 PC의 내부망 주소만 바뀌었다면 <b>PC 연결 → 주 PC 주소 변경</b>에서 새 주소를 확인합니다. 주 PC를 교체했다면 원래 장부 복구와 합계 대조를 마친 뒤 새 초대 파일로 등록하세요.</p></div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>11　/　12</b></footer>
+<div class="inset warn"><h3>주소가 달라졌다는 메시지가 보일 때</h3><p>같은 PC는 <b>주 PC 주소 변경</b>을 씁니다. 교체 시 이전 공유를 끄고 복원과 합계 대조를 마친 뒤 새로 초대합니다. 각 창구의 <b>종이 접수 → 이 창구 저장 대조</b>로 복원본에서 빠진 건을 확인하세요.</p></div>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>11　/　12</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>10 첫날 점검　 /　 책임자</span></header>
@@ -187,7 +188,7 @@
 <div class="three mt mb"><p class="paperRule" style="margin:0;padding:0 0 1.3mm;border-top:0;border-bottom:.27mm solid #adc8bd">날짜</p><p style="margin:0;border-bottom:.27mm solid #adc8bd">담당자</p><p style="margin:0;border-bottom:.27mm solid #adc8bd">주 PC</p></div>
 <div class="two">
  <div class="choice"><h3>문을 열기 전</h3><ul class="checklist">
-  <li>주 PC에서 사찰명과 장부를 확인했습니다.</li>
+  <li><b>업무 전 점검</b>에서 사찰과 장부를 확인했습니다.</li>
   <li>금강 자료의 마지막 날짜와 수납액을 확인했습니다. 미확인 건은 표시했습니다.</li>
   <li>모든 창구에서 같은 신도번호와 미납액을 확인했습니다.</li>
   <li>창구별 안내문과 비상 양식을 인쇄했습니다.</li>
@@ -206,7 +207,7 @@
 </div>
 <div class="inset warn"><b>별도 절차가 필요한 일</b>　공식 기부금영수증, 세무 신고, 외부 문자나 우편 발송, 금강 전용 양식은 기존 절차를 따르세요. 결제 수단을 기록해도 실제 카드 결제나 송금은 처리되지 않습니다.</div>
 <div class="paperRule"><b>미확인 건과 인계 사항</b></div><div style="border-bottom:.26mm solid #adc8bd;height:10mm"></div>
-<footer><span>HAEJU　2.0　 · 　연습 자료로 만든 사용 안내</span><b>12　/　12</b></footer>
+<footer><span>HAEJU　2.1　 · 　연습 자료로 만든 사용 안내</span><b>12　/　12</b></footer>
 </section>
 </body>
 </html>

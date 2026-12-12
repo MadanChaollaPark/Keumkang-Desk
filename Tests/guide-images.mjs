@@ -54,7 +54,11 @@ await launch(async page=>{
  await shot(page,'setup','.guideColumns');
  await click('#nav [data-go=bridge]');await click('[data-fn=compareSource]');
  await page.locator('.sourceCode').waitFor();
- await shot(page,'transition','#page');
+ await page.mouse.move(1,1);
+ const start=await page.locator('.sourceLine:has(.sourceCode)').boundingBox(),end=await page.locator('.bridgeFlow').boundingBox();
+ assert(start&&end&&end.y>start.y);
+ await page.screenshot({path:path.join(out,'transition.png'),animations:'disabled',caret:'hide',
+  clip:{x:start.x-5,y:start.y-5,width:start.width+10,height:end.y+end.height-start.y+10}});
  await click('[data-fn=bridgeFile]');
  await page.locator('input[type=file]').setInputFiles({name:'backup_연습.sql',mimeType:'text/plain',buffer:Buffer.from(input)});
  await click('#layer [type=submit]');
