@@ -58,7 +58,7 @@ internal sealed partial class Store
     internal static void CheckBundle(Bundle b)
     {
         if(b.Format is not (1 or 2 or 3)||b.Rows==null||b.Audit==null||b.Rows.Length>500000||b.Audit.LongLength!=b.Version||
-            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||x.Kind==null||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version||x.Code==null)||
+            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||!CheckCode(x)||x.Rev<1||x.Rev>b.Version)||
             b.Rows.Select(r=>r.Id).Distinct().Count()!=b.Rows.Length||b.Rows.Select(r=>r.Code).Distinct().Count()!=b.Rows.Length)
             throw new DeskError("백업의 형식이나 크기를 확인하세요. 복원은 50만 건까지 지원합니다.");
         VerifyContents(b);

@@ -30,17 +30,24 @@ internal sealed partial class Store
     // Prevent an older desk from silently erasing fields it cannot represent.
     void MarkCurrent(SqliteTransaction tx){
         using var c=db.CreateCommand();c.Transaction=tx;
-        c.CommandText="UPDATE meta SET format=2 WHERE id=1 AND format=1";c.ExecuteNonQuery();
+        c.CommandText="UPDATE meta SET format=3 WHERE id=1 AND format IN (1,2)";c.ExecuteNonQuery();
     }
-    static void VerifyContents(Bundle b)
+    static void VerifyContents(Bundle b,bool historyChecked=false)
     {
         var active=b.Rows.Where(x=>!x.Deleted).ToDictionary(x=>x.Id);
-        var ids=b.Rows.Select(x=>x.Id).ToHashSet();
         var errors=new DeskError("백업 안의 번호, 연결 또는 거래 합계가 일치하지 않습니다. 이전 사본도 확인하세요.");
+        if(!historyChecked){
+            var all=b.Rows.ToDictionary(x=>x.Id);
+            var last=new HashSet<string>();
+            long next=b.Version;
+            foreach(var a in b.Audit.OrderByDescending(x=>x?.Rev)){
+                if(a==null||a.Rev!=next--||!Util.IsId(a.Id)||!all.TryGetValue(a.Id,out var row)||
+                    row.Kind!=a.Kind||row.Code!=a.Code||last.Add(a.Id)&&row.Rev!=a.Rev)throw errors;
+            }
+            if(next!=0||last.Count!=all.Count)throw errors;
+        }
         if(b.Bridge!=null&&(b.Bridge.Site==null||b.Bridge.Site.Length<12||b.Bridge.Version>b.Version)||
             b.Rows.Select(x=>x.Rev).Distinct().Count()!=b.Rows.Length||
-            b.Audit.Any(x=>x==null||x.Rev<1||x.Rev>b.Version||!ids.Contains(x.Id))||
-            b.Audit.Select(x=>x.Rev).Distinct().LongCount()!=b.Version||
             b.Rows.Where(x=>x.External!=null).GroupBy(x=>x.External).Any(g=>g.Count()!=1)||
             active.Values.Count(x=>x.Kind=="office")>1)throw errors;
         bool Link(string? id,string kind)=>id==null||active.GetValueOrDefault(id)?.Kind==kind;

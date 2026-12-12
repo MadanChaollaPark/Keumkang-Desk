@@ -25,8 +25,18 @@ await deskTest(async d=>{
 await deskTest(async d=>{
  assert.deepEqual(await d.state(),source);
  assert.deepEqual(await d.command('lookupCounter',{nonce:operation}),proof);
- newer=await d.api('backup',{password},200,true)
+ newer=await d.api('backup',{password},200,true);
+ const saved=await d.api('copies');
+ assert.equal(saved.filter(f=>f.name.includes('-upgrade-')).length,1);
 },{folder});
+let opened=false;
+await assert.rejects(deskTest(async()=>{opened=true},{folder,exe:old}));
+assert(!opened);
+await deskTest(async d=>{
+ assert.deepEqual(await d.state(),source);
+ assert.equal((await d.api('copies')).filter(f=>f.name.includes('-upgrade-')).length,1)
+},{folder});
+console.log('PASS previous 2.0 program cannot reopen the upgraded book, and the verified pre-upgrade copy was retained exactly once')
 await deskTest(async d=>{
  const check=await d.api('restore',upload(newer,'new.kdb',{password}));
  assert.equal(check.counterProofs,1);assert.equal(check.protectedRequests,2);

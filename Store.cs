@@ -15,20 +15,27 @@ internal sealed partial class Store : IDisposable
     readonly Dictionary<string,int> counters=new();
     readonly Dictionary<string,long> paymentTotals=new();
     long version;
-    bool preservePrior;
     string instance;
     public string Folder {get;}
     internal static readonly Dictionary<string,string> Prefixes = new(){
         ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M",["account"]="K",["closing"]="C",["receipt"]="G"
     };
-    public Store(string folder)
+    public Store(string folder,bool demo)
     {
         Folder=folder;
         Directory.CreateDirectory(folder);
         var path=Path.Combine(folder,"desk.sqlite3");
-        db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Pooling=false,DefaultTimeout=12}.ToString());
+        var identity=Path.Combine(folder,"book.id");
+        string mode=demo?"practice":"office";
+        var existing=BookSafety.Inspect(folder,mode);
+        db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Pooling=false,DefaultTimeout=5,
+            Mode=existing?SqliteOpenMode.ReadWrite:SqliteOpenMode.ReadWriteCreate}.ToString());
+        try{
         db.Open();
         using var init=db.CreateCommand();
+        init.CommandText="PRAGMA trusted_schema=OFF; PRAGMA locking_mode=EXCLUSIVE";
+        init.ExecuteNonQuery();
+        var previous=existing?PreviousSchema(identity):0;
         init.CommandText="""
             PRAGMA journal_mode=WAL;
             PRAGMA synchronous=FULL;
@@ -49,15 +56,25 @@ internal sealed partial class Store : IDisposable
         using var check=db.CreateCommand();
         check.CommandText="PRAGMA quick_check;";
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
-        check.CommandText="SELECT instance FROM meta WHERE format IN (1,2)";
+        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3)";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
-        check.CommandText="SELECT format=1 AND EXISTS(SELECT 1 FROM item) FROM meta WHERE id=1";
-        preservePrior=Convert.ToInt64(check.ExecuteScalar())==1;
         check.CommandText="SELECT body FROM bridge WHERE id=1";
         if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
-        check.CommandText="SELECT body FROM item";
-        using var read=check.ExecuteReader();
-        while(read.Read())AddToCache(JsonSerializer.Deserialize<Row>(read.GetString(0),Util.Json)!);
+        check.CommandText="SELECT id,rev,body FROM item";
+        using(var read=check.ExecuteReader()){
+            while(read.Read()){
+                var row=JsonSerializer.Deserialize<Row>(read.GetString(2),Util.Json);
+                if(row==null||!Util.IsId(row.Id)||row.Id!=read.GetString(0)||row.Rev<1||row.Rev!=read.GetInt64(1)||
+                    !CheckCode(row)||rows.ContainsKey(row.Id))throw BookSafety.Corrupt();
+                AddToCache(row);
+            }
+        }
+        ValidateActiveStore();
+        FinishUpgrade(identity,mode,existing,previous);
+        }catch(DeskError){db.Dispose();throw;}
+        catch(SqliteException ex) when(ex.SqliteErrorCode is 5 or 6){
+            db.Dispose();throw new DeskError("장부가 사용 중입니다. 이전 해주를 종료한 뒤 다시 여세요.");
+        }catch{db.Dispose();throw BookSafety.Corrupt();}
     }
     void AddToCache(Row row)
     {
@@ -186,8 +203,9 @@ internal sealed partial class Store : IDisposable
     }
     void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null,bool counter=false)
     {
+        if(rows.Count+list.Count(r=>!rows.ContainsKey(r.Id))>500000)
+            throw new DeskError("50만 건을 넘어 복구할 수 없는 변경입니다. 현재 장부를 백업하고 별도 장부를 사용하세요.");
         GuardPosting(list);
-        if(preservePrior){Checkpoint("upgrade",true);preservePrior=false;}
         var next=new Dictionary<string,int>(counters);
         var v=version;
         using var tx=db.BeginTransaction();

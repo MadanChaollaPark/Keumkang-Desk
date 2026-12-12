@@ -46,10 +46,8 @@ internal static class Program
         }
         try{
             Directory.CreateDirectory(folder);
-            var marker=Path.Combine(folder,"mode");
-            if(File.Exists(marker) && File.ReadAllText(marker)!=(demo?"practice":"office"))throw new DeskError("연습용과 실제 장부는 다른 폴더에서 실행해 주세요.");
-            if(!File.Exists(marker))File.WriteAllText(marker,demo?"practice":"office");
-            using var store=new Store(folder);
+            using var lease=BookSafety.Lock(folder);
+            using var store=new Store(folder,demo);
             if(demo && store.Empty)Sample.Seed(store);
             var session=new LocalSession(folder);
             using var cancel=new CancellationTokenSource();
@@ -122,7 +120,7 @@ internal sealed class DeskServer
     readonly Dictionary<string,(byte[] Bytes,string ContentType)> assets=new();
     public DeskServer(Store store,bool demo,bool loopback,int testPort)
     {
-        this.store=store;this.demo=demo;net=new Sharing(store.Folder,loopback,testPort);
+        this.store=store;this.demo=demo;net=new Sharing(store.Folder,store.Instance,loopback,testPort);
         var asm=Assembly.GetExecutingAssembly();
         foreach(var name in asm.GetManifestResourceNames()){
             const string prefix=".Ui.";

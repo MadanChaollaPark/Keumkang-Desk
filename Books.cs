@@ -18,7 +18,7 @@ internal sealed partial class Books
     public string Folder {get;}
     public Books(string home,string? id,bool headless)
     {
-        primary=Path.GetFullPath(home);quiet=headless;
+        primary=Path.TrimEndingDirectorySeparator(Path.GetFullPath(home));quiet=headless;
         Current=Get(id??Default);
         Folder=Current.Id==Default?primary:Path.Combine(Root,Current.Id);
     }

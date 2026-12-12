@@ -13,7 +13,7 @@ internal sealed record Ticket(string Address,string Thumbprint,string Secret,str
 internal sealed record Invite(string Name,DateTime Expires,bool ViewOnly=false,bool CounterOnly=false);
 internal sealed record Access(string Name,string Token,bool ViewOnly=false,bool CounterOnly=false);
 internal sealed record Paired(string Name,string Address,string Thumbprint,string Token,bool ViewOnly=false,string? BookCheck=null,bool CounterOnly=false);
-internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client);
+internal sealed record NetData(string? Address,Peer[] Peers,Paired? Client,string? LocalId=null);
 
 // The browser only talks to its local process. A paired Windows client forwards allowlisted
 // routes over certificate-pinned TLS. A one-time invitation is never a permanent session.
@@ -30,24 +30,35 @@ internal sealed partial class Sharing
     string? issue;
     string? fingerprint;
     readonly Dictionary<string,Invite> invites=new();
-    public Sharing(string folder,bool loopback,int testPort=48571)
+    readonly string localId;
+    string Ready=>Path.Combine(folder,"network.ready");
+    public Sharing(string folder,string instance,bool loopback,int testPort=48571)
     {
-        this.folder=folder;test=loopback;port=test?testPort:LanPort;
-        config=File.Exists(Path.Combine(folder,"network.dat"))?
-            JsonSerializer.Deserialize<NetData>(ReadFile("network.dat"),Util.Json)??throw new DeskError("PC 연결 정보를 읽지 못했습니다."):new(null,[],null);
-        if(config.Client!=null)client=CreateClient(config.Client.Address,config.Client.Thumbprint,config.Client.Token);
+        this.folder=folder;localId=instance;test=loopback;port=test?testPort:LanPort;
+        try{
+            bool stored=File.Exists(Path.Combine(folder,"network.dat"));
+            config=stored?JsonSerializer.Deserialize<NetData>(ReadFile("network.dat"),Util.Json)??throw new InvalidDataException():new(null,[],null);
+            if(File.Exists(Ready)&&(!stored||new FileInfo(Ready).Length!=32||File.ReadAllText(Ready)!=instance)||
+                config.Peers==null||config.LocalId!=null&&config.LocalId!=instance)throw new InvalidDataException();
+            if(stored&&(config.LocalId==null||!File.Exists(Ready)))Change(config);
+            if(config.Client!=null)client=CreateClient(config.Client.Address,config.Client.Thumbprint,config.Client.Token);
+        }catch{throw new DeskError("PC 연결 정보를 확인할 수 없습니다. 빈 장부로 대신 시작하지 않았습니다. 같은 Windows 사용자로 열고 주 PC에서 연결 상태를 확인하세요.");}
     }
     public bool IsClient {get{lock(gate)return config.Client!=null;}}
     public bool IsHosting {get{lock(gate)return host!=null;}}
     public string Operator {get{lock(gate)return config.Client?.Name??"주 PC";}}
     void WriteFile(string name,byte[] data){
         string path=Path.Combine(folder,name),tmp=path+"."+Util.Id();
-        File.WriteAllBytes(tmp,ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));
+        using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+            stream.Write(ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));stream.Flush(true);
+        }
         File.Move(tmp,path,true);
     }
     byte[] ReadFile(string name)=>ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(folder,name)),null,DataProtectionScope.CurrentUser);
     void Change(NetData c){
+        c=c with {LocalId=localId};
         WriteFile("network.dat",JsonSerializer.SerializeToUtf8Bytes(c,Util.Json));
+        if(!File.Exists(Ready))BookSafety.CreateMarker(Ready,localId);
         config=c;
     }
     bool IsPrivate(IPAddress ip){
