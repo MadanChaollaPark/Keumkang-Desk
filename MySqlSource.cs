@@ -157,7 +157,7 @@ internal static class MySqlSource
                 if(++total>RowLimit)throw new DeskError("선택한 자료가 20만 행을 넘습니다. 신도·영가 범위로 다시 확인하세요.");
                 var d=new Dict();
                 for(int i=0;i<columns.Length;i++){
-                    if(read.IsDBNull(i))continue;
+                    if(read.IsDBNull(i)){if(columns[i]=="del_gb")d[columns[i]]="";continue;}
                     var value=read.GetString(i);
                     if(value.Length>65535||(length+=value.Length)>TextLimit)throw new DeskError("선택한 자료가 너무 큽니다. 신도·영가만 읽거나 SQL 백업을 사용하세요.");
                     if(value.Contains('\ufffd'))throw new DeskError($"{t} 표의 한글 문자 변환을 확인해 주세요. 반영하지 않았습니다.");

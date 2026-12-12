@@ -8,7 +8,7 @@ INSERT INTO haengsa(hnum,mcode,rcode,hsjsno,keum,misu,ibkeum,s_date) VALUES ('1'
 await deskTest(async({api,state,command})=>{
  const stage=data=>api('bridge/file',upload(data,'source.sql'));
  const {ticket,proof}=await stage(sample());
- assert.deepEqual(proof,{people:3,households:1,spirits:2,unlinked:1,lastEntry:'2026-11-30',lastEvent:'2026-11-22',events:2,pending:1,due:'10000',ledger:3,income:'30000',expense:'20000',investigate:2,unknown:1,missing:0});
+ assert.deepEqual(proof,{people:3,households:1,spirits:2,unlinked:1,lastEntry:'2026-11-30',lastEvent:'2026-11-22',events:2,pending:1,due:'10000',ledger:3,deletedLedger:0,income:'30000',expense:'20000',investigate:2,unknown:1,missing:0});
  assert.equal((await state()).rows.length,0);
  await api('bridge/inspect',{ticket:'wrong',term:'연습'},409);
  await api('bridge/inspect',{ticket,term:' '},400);

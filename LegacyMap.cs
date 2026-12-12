@@ -129,6 +129,7 @@ internal static partial class Import
                     _=>events.GetValueOrDefault(V(d,"hnum"))??V(d,"sname")
                 };
                 string category=table switch{
+                    "suib" when V(d,"del_gb")=="2"=>"금강 삭제 내역",
                     "suib"=>"이전 회계","keumcld"=>"이전 일정","chuck_memo"=>"이전 축원",
                     "jeonggi_hs"=>"이전 정기납부","sunab"=>"이전 수납",_=>"이전 행사"
                 };
@@ -143,6 +144,7 @@ internal static partial class Import
                 var ibkeum=V(d,"ibkeum");
                 string? flow=table=="suib"?V(d,"suji") switch{"1"=>"in","2"=>"out",_=>null}:null;
                 string? issue=table switch{
+                    "suib" when d.ContainsKey("del_gb")&&V(d,"del_gb") is not ("1" or "2")=>"금강 삭제 구분 확인 필요",
                     "suib" when price==null=>"금액 확인 필요",
                     "suib" when flow==null=>"입출금 구분 확인 필요",
                     "haengsa" when price==null||due==null||due>price=>"동참금과 미납금 확인 필요",
@@ -154,6 +156,7 @@ internal static partial class Import
                 var months=table!="jeonggi_hs"?"":string.Join(" ",Enumerable.Range(1,12).Where(i=>V(d,"m"+i)!="").Select(i=>i+"월 "+V(d,"m"+i)));
                 var link=Match(d,V(d,"irum"));
                 if(issue==null&&table=="suib"&&dayValue==null)issue="거래일 확인 필요";
+                if(category=="금강 삭제 내역")issue=null; // A retained reference, never an active ledger row.
                 records.Add(new Row{Kind="history",Id=Util.Id(),Link=link,Category=category,
                     Flow=flow,ReviewNote=issue,LegacyAccount=table=="suib"?V(d,"ghm"):null,
                     LegacyClose=table=="suib"?V(d,"settle") switch{"O"=>"결산","X"=>"미결산",_=>null}:null,

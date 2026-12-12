@@ -8,6 +8,7 @@ function proofRows(p){
  ];
  if(p.scope!=='people')all.push(
   ['이전 회계 · 최근 거래일',fmt(d.ledger)+'건 · '+(d.lastEntry||'날짜 없음')],
+  ['금강 삭제 내역',fmt(d.deletedLedger)+'건 · 합계 제외'],
   ['구분된 수입 · 지출',proofMoney(d.income)+' · '+proofMoney(d.expense)],
   ['이전 행사 · 최근 시작일',fmt(d.events)+'건 · '+(d.lastEvent||'날짜 없음')],
   ['확인 가능한 미납',fmt(d.pending)+'건 · '+proofMoney(d.due)],
@@ -16,7 +17,7 @@ function proofRows(p){
  );
  return all
 }
-const proofCaption='불러온 원본 전체의 대조용 합계입니다. 날짜와 금액, 입출금 구분 등을 확인해야 하는 건은 해당 합계에서 제외합니다. 이전 거래는 해주 결산에 더하지 않습니다.';
+const proofCaption='불러온 원본 전체의 대조용 합계입니다. 금강에서 삭제했거나 날짜와 금액, 입출금 구분 등을 확인해야 하는 건은 합계에서 제외합니다. 이전 거래는 해주 결산에 더하지 않습니다.';
 function sourceReport(p){
  if(!p.proof)return '';
  return `<section class="proofBox"><div class="slotStatus"><h3>반영 전 원본 확인</h3><span class="grow"></span><button type="button" class="btn mini" id="printProof">${ico('print')}대조표 인쇄</button></div>

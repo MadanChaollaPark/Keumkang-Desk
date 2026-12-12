@@ -43,6 +43,7 @@ function financeStats(t){
 function financeReport(){
  const [start,end]=bookRange(),prior=isPriorBook();
  const src=prior?rows('history').filter(x=>x.category==='이전 회계'):rows('ledger');
+ const removed=prior?rows('history').filter(x=>x.category==='금강 삭제 내역'&&(!x.day||((!start||x.day>=start)&&(!end||x.day<=end)))).length:0;
  const review=src.filter(x=>!x.day||((!start||x.day>=start)&&(!end||x.day<=end)&&(x.reviewNote||!x.flow)));
  const entries=src.filter(x=>x.day&&!x.reviewNote&&x.flow&&(!start||x.day>=start)&&(!end||x.day<=end));
  const summary=financeNumbers(entries);
@@ -63,10 +64,10 @@ function financeReport(){
   })
  }
  const title=(prior?'금강 이전 회계':'해주 회계')+' · '+bookGroup()+' 계표';
- return {start,end,summary,review,entries,headers,list,title,caption:(start||'처음')+' ~ '+(end||'마지막')+' · '+fmt(entries.length)+'건'}
+ return {start,end,summary,review,removed,entries,headers,list,title,caption:(start||'처음')+' ~ '+(end||'마지막')+' · '+fmt(entries.length)+'건'}
 }
 function financeView(){
- const prior=isPriorBook(),report=financeReport(),{start,end,title,caption,headers,list,summary:t,review}=report;
+ const prior=isPriorBook(),report=financeReport(),{start,end,title,caption,headers,list,summary:t,review,removed}=report;
  const right=btn('거래 목록','bookReturn','wallet')+btn('계정과목','accounts','grid')+btn('마감표','closeHistory','book')+
   (!prior&&S.status.admin?btn('마감하기','closeBook','check','primary'):'');
  const source=`<select data-book="source" aria-label="결산 장부">${opts([['haeju','해주 장부'],['previous','금강 이전 회계']],book.source)}</select>`;
@@ -80,7 +81,7 @@ function financeView(){
  }).join('')}</tr>`).join('');
  return pageHeading('회계 결산','기준일이 속한 기간을 선택하고 계표에서 각 항목의 거래를 확인하세요.',right)+
  `<div class="panel financeFilter">${source}${period}<span class="grow"></span>${dates}</div>`+
- (prior?`<div class="note warn">금강 원본의 이전 자료만 집계합니다. 해주에서 받은 돈은 포함하지 않습니다. 날짜가 없거나 입출금 구분·금액 확인이 필요한 ${fmt(review.length)}건을 제외했습니다. ${btn('원본 대조','previousCheck','book','mini')}</div>`:financeLink())+
+ (prior?`<div class="note warn">금강 원본의 이전 자료만 집계합니다. 해주에서 받은 돈은 포함하지 않습니다. 금강 삭제 내역 ${fmt(removed)}건, 대조 필요 ${fmt(review.length)}건을 제외했습니다. ${btn('원본 대조','previousCheck','book','mini')}</div>`:financeLink())+
  (start&&end&&start>end?'<p class="note warn">종료일을 시작일 이후로 변경하세요.</p>':'')+
  financeStats(t)+`<section class="panel registry reportCard"><div class="panelHead"><div><h2>${esc(title)}</h2><small>${esc(caption)}</small></div><div class="actions">${btn('인쇄','printBook','print') }${S.status.admin?btn('CSV','csvBook','download'):''}</div></div>
  <div class="tabs">${reportGroups.filter(([k])=>!prior||k!=='operator').map(([k,label])=>`<button type="button" class="${book.group===k?'selected':''}" data-fn="bookGroup" data-arg="${k}">${label}</button>`).join('')}</div>
@@ -115,11 +116,11 @@ function closeFigures(t){
 }
 actions.printBook=()=>{
  const r=financeReport();if(!r.list.length||r.list.length>1000)throw Error('인쇄할 항목을 1 ~ 1,000개로 줄여 주세요.');
- paper(r.title,`<p>${esc(r.caption)}${isPriorBook()?' · 원본 중 확인 필요 '+r.review.length+'건 제외':''}</p>`+gridPrint(r.headers,r.list.map(x=>x.values))+'<h3>합계</h3>'+gridPrint(['구분','금액'],closeFigures(r.summary)),'listprint')
+ paper(r.title,`<p>${esc(r.caption)}${isPriorBook()?' · 금강 삭제 내역 '+r.removed+'건, 확인 필요 '+r.review.length+'건 제외':''}</p>`+gridPrint(r.headers,r.list.map(x=>x.values))+'<h3>합계</h3>'+gridPrint(['구분','금액'],closeFigures(r.summary)),'listprint')
 };
 actions.csvBook=()=>{
  if(!S.status.admin)return;
- const r=financeReport();textFile(csvText([[r.title,r.caption],...(isPriorBook()?[['확인 필요 제외 건수',r.review.length]]:[]),r.headers,...r.list.map(x=>x.values),[],...closeFigures(r.summary)]),filename(isPriorBook()?'금강_계표':'해주_계표')+'.csv','text/csv')
+ const r=financeReport();textFile(csvText([[r.title,r.caption],...(isPriorBook()?[['금강 삭제 내역 제외 건수',r.removed],['확인 필요 제외 건수',r.review.length]]:[]),r.headers,...r.list.map(x=>x.values),[],...closeFigures(r.summary)]),filename(isPriorBook()?'금강_계표':'해주_계표')+'.csv','text/csv')
 };
 
 actions.accounts=()=>{

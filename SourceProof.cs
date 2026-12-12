@@ -20,7 +20,8 @@ internal static class SourceProof
         var pending=events.Where(UsableDue).ToList();
         return new{
             people=people.Count,households=people.Count(x=>x.Link==null),spirits=spirits.Count,unlinked=spirits.Count(x=>x.Link==null),
-            lastEntry=LastDay(ledger),lastEvent=LastDay(events),events=events.Count,
+            deletedLedger=history.Count(r=>r.Category=="금강 삭제 내역"),
+            lastEntry=LastDay(ledger.Where(x=>x.ReviewNote==null)),lastEvent=LastDay(events),events=events.Count,
             pending=pending.Count,due=Total(pending,r=>r.LegacyDue!.Value),ledger=ledger.Count,
             income=Total(ledger.Where(r=>r.Flow=="in"&&r.ReviewNote==null),r=>r.Amount),
             expense=Total(ledger.Where(r=>r.Flow=="out"&&r.ReviewNote==null),r=>r.Amount),
@@ -45,7 +46,7 @@ internal static class SourceProof
             var phone=Simple(r.Phone);
             return new{r.Name,r.External,r.Dharma,phoneEnd=phone.Length>=4?phone[^4..]:null,
                 head=family.FirstOrDefault(x=>x.Link==null)?.Name,people=family.Count,spirits=records.Count(x=>x.Kind=="spirit"),
-                lastEntry=LastDay(records.Where(x=>x.Category=="이전 회계")),events=records.Count(x=>x.Category=="이전 행사"),
+                lastEntry=LastDay(records.Where(x=>x.Category=="이전 회계"&&x.ReviewNote==null)),events=records.Count(x=>x.Category=="이전 행사"),
                 due=Total(records.Where(UsableDue),x=>x.LegacyDue!.Value),investigate=records.Count(x=>x.ReviewNote!=null)};
         }).ToArray();
         return new{found,more=hits.Count>10};
