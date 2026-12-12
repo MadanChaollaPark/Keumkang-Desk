@@ -14,6 +14,7 @@ function setScreenTimer(n){
 }
 if(screenChannel)screenChannel.onmessage=ev=>{
  if(ev.data==='end')endScreen();
+ if(ev.data==='revoked')deskRevoked(false);
  if(ev.data?.type==='timer')setScreenTimer(ev.data.minutes);
  if(ev.data==='role'){S.dirty=false;location.reload()}
 };

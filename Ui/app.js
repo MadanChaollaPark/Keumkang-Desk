@@ -74,22 +74,42 @@ async function readStatePages(){
  }
  throw Error('변경 중인 자료가 많아 읽기를 멈췄습니다. 다시 시도하세요.')
 }
+function deskRevoked(broadcast=true){
+ if(S.revoked||screenEnded||!S.status.network.client)return;
+ S.revoked=true;S.connected=false;S.dirty=false;
+ closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;
+ S.search='';S.detail=null;resetCounter();indexRows();S.page='network';
+ $('#paper').replaceChildren();$('#message').textContent='';frame();
+ $('#page').innerHTML='<div class="panel pad"><h2>연결이 해제되었습니다</h2><p>주 PC에서 새 초대 파일을 받아 연결하세요.</p>'+goLink('PC 연결 설정','network')+'</div>';
+ if(broadcast)screenChannel?.postMessage('revoked')
+}
+// A cashier can stay on a form for a long time. Check access without replacing
+// the form or its revision numbers. Only an explicit refusal closes it.
+let checkingDesk=false;
+async function checkDeskAccess(){
+ if(checkingDesk||screenEnded||!S.status.network.client||S.revoked||!S.instance)return;
+ checkingDesk=true;
+ try{await api('pairing')}
+ catch(e){if(e.status===403)deskRevoked()}
+ finally{checkingDesk=false}
+}
 let queue=Promise.resolve();
 function sync(force=false){
  const next=async()=>{
+  if(S.revoked&&S.status.network.client)throw Error('주 PC에서 새 초대 파일을 받으세요.');
   let response;
   try{response=await readStatePages()}
   catch(e){
    const wasConnected=S.connected;S.releaseMismatch=e.status===426;
    S.connected=false;statusMark('연결 끊김');
    if(e.status===403&&S.status.network.client){
-    S.revoked=true;closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;indexRows();S.page='network';frame();
-    $('#page').innerHTML='<div class="panel pad"><h2>연결이 해제되었습니다</h2><p>주 PC에서 새 초대 파일을 받아 연결하세요.</p>'+goLink('PC 연결 설정','network')+'</div>'
+    deskRevoked()
    }else if(S.status.network.client&&wasConnected&&!S.dirty&&!$('#layer').childElementCount){
     draw()
    }
    throw e
   }
+  if(S.revoked||screenEnded)return false;
   const changed=force||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;S.revoked=false;S.releaseMismatch=false;
   if(response.reset)db.clear();
@@ -236,12 +256,17 @@ window.addEventListener('DOMContentLoaded',async()=>{
   draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
   if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
+  if(S.revoked)return;
   frame();
   if(S.status.network.client)paintPage();
   else $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
  }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDeskAccess()});
  setInterval(async()=>{
-   if(document.hidden||S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea'))return;
+   if(document.hidden||screenEnded||S.revoked)return;
+   if(S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea')){
+    await checkDeskAccess();return
+   }
    S.loading=true;
    try{
     let different=false;

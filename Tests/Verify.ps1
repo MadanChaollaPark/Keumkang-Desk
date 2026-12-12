@@ -54,7 +54,7 @@ try {
         Register-DeskTest upgrade-network @($Haeju20Executable)
     }
     if ($Browser) {
-        foreach ($name in 'flow','payment-race-ui','bridge-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','masked-counter','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','office-check-ui') {
+        foreach ($name in 'flow','payment-race-ui','bridge-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','emergency-ui','dates-ui','subscriptions-ui','finance-ui','budgets-ui','statement','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','office-check-ui') {
             Register-DeskTest $name
         }
     }
