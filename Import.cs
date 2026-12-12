@@ -141,7 +141,7 @@ internal static partial class Import
             var match=Start.Match(text,i);if(!match.Success)break;i=match.Index+match.Length;
             stats.Owner(match.Groups["owner"].Value);
             var table=match.Groups["name"].Value.ToLowerInvariant();
-            if(stats.PeopleOnly&&table is not ("sindo1" or "sindo2" or "youngga" or "modum"))return;
+            if(!SourceScope.Table(stats.Scope,table))return;
             bool definition=match.Groups["create"].Success;
             string[]? names=null;
             if(Eat('(')){
@@ -170,8 +170,9 @@ internal static partial class Import
                     index++;
                 }while(Eat(','));
                 if(!Eat(')') || index!=names.Length)throw new DeskError($"{table} 열 개수가 일치하지 않습니다. 가져오기를 중단했습니다.");
+                if(table=="suib"&&stats.Year is { } year&&!V(d,"nalja").StartsWith(year,StringComparison.Ordinal))continue;
                 tables[table].Add(d);
-                if(++stats.Rows>200000)throw new DeskError("20만 행 이하로 나누어 가져와 주세요.");
+                if(++stats.Rows>200000)throw new DeskError(SourceScope.TooMany);
             }while(Eat(','));
             if(!Eat(';'))throw new DeskError("완료되지 않은 SQL 구문입니다. 원본 백업을 확인해 주세요.");
         }

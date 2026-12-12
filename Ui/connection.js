@@ -16,7 +16,7 @@ async function readBridge(route,payload,form){
 actions.bridgeConnect=()=>{
  const present=S.status.installed;
  const choices=[...(present?[['installed','이 PC의 금강 설정 사용']]:[]),['manual','직접 입력 · 읽기 전용 계정']];
- const scope=select('읽을 자료','scope',S.bridge?.scope||'all',[['all','지원하는 모든 표'],['people','신도 · 가족 · 영가만']]);
+ const scope=backupScope();
  const manual=field('서버 주소','server','','text',{required:true,limit:253,attr:'autocomplete="off"'})+
   field('포트','port','3306','number',{required:true,attr:'min="1" max="65535" step="1"'})+
   field('장부 이름','database','','text',{required:true,wide:true,limit:64})+
@@ -33,7 +33,7 @@ actions.bridgeConnect=()=>{
   </details>
   <p class="hint">서버가 닫혔거나 인증서로 확인할 수 없다면 SQL 백업 열기로 진행하세요.</p>`,'연결하고 미리 보기',async(data,form)=>{
    const installed=data.get('source')==='installed';
-   const input={installed,scope:data.get('scope'),localPlain:data.has('localPlain'),pin:data.get('pin')};
+   const input={installed,scope:chosenScope(data),localPlain:data.has('localPlain'),pin:data.get('pin')};
    if(!installed)Object.assign(input,{server:data.get('server'),port:Number(data.get('port')),user:data.get('user'),password:data.get('password'),database:data.get('database')});
    await readBridge('preview',input,form)
   },'');
@@ -47,7 +47,7 @@ actions.bridgeFile=()=>{
  <p class="hint">.sql 또는 .sql.gz 파일과 SQL 백업 하나가 들어 있는 ZIP을 사용할 수 있습니다. 영수증 PDF와 설치 폴더에는 금강 장부가 없을 수 있습니다.</p>
  ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부의 백업입니다. 이 PC의 장부 코드를 연결합니다.</label>':''}
  ${S.bridge?' <label class="agree"><input type="checkbox" required>이전에 연결한 장부와 같은 곳에서 받은 백업입니다.</label>':''}
- <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>`,'미리 보기',(data,form)=>readBridge('file',data,form))
+ <p class="hint">신도 명단 엑셀이나 CSV 파일은 자료 관리에서 불러오세요.</p>`,'미리 보기',(data,form)=>{data.set('scope',chosenScope(data));data.delete('scopeYear');return readBridge('file',data,form)})
 };
 actions.bridgeRefresh=async()=>{
  showLayer('금강 DB 갱신',`<p class="note" id="checking">저장된 설정으로 최신 자료를 읽고 있습니다. 현재 해주 장부는 그대로입니다.</p>`);
@@ -167,6 +167,7 @@ function reviewBridge(p,refresh,changed=false){
  <div class="compareCounts">${[['추가',p.added],['갱신',p.updated],['유지',p.same],['보류',p.held+p.skipped],['원본에 없음',p.absent]].map(([k,n])=>`<div>${k}<strong>${fmt(n)}</strong></div>`).join('')}</div>
  <p class="hint">금강에서 확인한 원본 행 수　${Object.entries(p.counts).map(([k,n])=>esc(sourceNames[k]||k)+' '+fmt(n)).join(' · ')}</p>
  ${sourceReport(p)}
+ ${p.scope==='desk'||p.scope.startsWith('year-')?`<p class="note warn"><b>${esc(scopeLabel(p.scope))}</b>　금강의 과거 회계 내역 일부가 이번 대조에 포함되지 않습니다. 이미 가져온 다른 연도와 해주의 수납은 유지합니다.</p>`:''}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
  ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
  ${plannedMembers(p)}
@@ -238,9 +239,34 @@ function humanWarning(text){
  const label=String(text).match(/^([A-Za-z0-9_]+) 표/);
  return label&&sourceNames[label[1]]?text.replace(label[1],sourceNames[label[1]]):text
 }
-function backupScope(){
- return select('읽을 자료','scope',S.bridge?.scope||'all',[['all','지원하는 모든 표'],['people','신도 · 가족 · 영가만']])
+function scopeLabel(value){
+ if(/^year-\d{4}$/.test(value))return '창구 업무 + 금강 회계 ('+value.slice(5)+'년)';
+ return value==='desk'?'창구 우선 · 이전 회계 제외':value==='people'?'신도·가족·영가만':'지원하는 모든 표'
 }
+function ledgerScopeNote(){
+ const b=S.bridge;
+ if(!b)return '';
+ if(b.scope!=='all')return '마지막 금강 읽기 범위는 ‘'+scopeLabel(b.scope)+'’입니다. 이전 회계에 빠진 기간이 있을 수 있습니다.';
+ if(!b.counts?.suib)return '마지막 금강 읽기에서 이전 회계 행을 확인하지 못했습니다. 원본과 대조하세요.';
+ return ''
+}
+function backupScope(){
+ const current=S.bridge?.scope||'all',year=/^year-\d{4}$/.test(current)?current.slice(5):'';
+ return select('읽을 자료','scope',year?'year':current,[['all','지원하는 모든 표'],['desk','창구 우선 · 이전 회계 제외'],['year','창구 업무 + 이전 회계 연도 지정'],['people','신도 · 가족 · 영가만']])+
+ `<div class="scopeYear wide" id="scopeYear" ${year?'':'hidden'}>${field('이전 회계 대상 연도','scopeYear',year||S.today.slice(0,4),'number',{required:true,attr:'min="1900" max="2199" step="1" '+(year?'':'disabled')})}
+ <p class="hint">금강 회계는 이 연도만 읽습니다. 신도·행사·미납 등 다른 자료는 연도와 관계없이 읽습니다. 전에 반영한 다른 연도는 보존합니다.</p></div>`
+}
+function chosenScope(data){
+ const scope=data.get('scope');
+ if(scope!=='year')return scope;
+ const year=data.get('scopeYear');
+ if(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2199)throw Error('이전 회계 연도를 네 자리로 입력하세요.');
+ return 'year-'+year
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='field-scope'||!$('#scopeYear'))return;
+ const annual=e.target.value==='year';$('#scopeYear').hidden=!annual;$('#field-scopeYear').disabled=!annual
+});
 actions.knownBackup=async()=>{
  const files=await api('bridge/backups');
  if(!files.length)return showLayer('금강 백업 찾기',`<p class="note warn">이 PC의 금강 기본 폴더와 지정 폴더에서 backup_*.sql 백업을 찾지 못했습니다.</p>
@@ -271,5 +297,5 @@ function backupList(files,fromFolder,detail){
   ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부임을 확인했습니다. 장부 코드를 연결합니다.</label>':''}
   <label class="agree"><input type="checkbox" required>${S.bridge?'앞서 연결한 장부와 같은 곳에서 받은 백업입니다.':'이 사찰의 금강 백업을 선택했습니다.'} 내용을 먼저 확인합니다.</label>
   <div class="actions">${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
-  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:d.get('scope'),fromFolder,installed:d.has('installed')},form),'')
+  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,installed:d.has('installed')},form),'')
 };

@@ -45,7 +45,7 @@ try {
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }
     if ($Browser) {
-        foreach ($name in 'flow','bridge-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-watch-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
+        foreach ($name in 'flow','bridge-ui','source-scope-ui','guide-images','books','external','dated','issues','member-link-ui','busy-transition','invitations-ui','limited-counter','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','members-ui','modum','contacts','events-ui','roster-ui','counter-ui','counter-watch-ui','emergency-ui','dates-ui','subscriptions-ui','finance-ui','statement','receipts-ui','papers','recital','recovery-ui') {
             Register-DeskTest $name
         }
     }
@@ -54,9 +54,11 @@ try {
         Register-DeskTest mysql
         Register-DeskTest tls-dump
         Register-DeskTest serial-live
+        Register-DeskTest source-scope
         if ($Browser) { foreach ($name in 'mysql-ui','catalog','legacy-voids') { Register-DeskTest $name } }
     }
     if ($Scale) {
+        Register-DeskTest heavy-book @('--commit-both')
         Register-DeskTest scale @('17000')
         Register-DeskTest sync-pages @('20000','19')
         if ($Browser) { Register-DeskTest search-load @('50000') }

@@ -32,7 +32,7 @@ internal sealed class SourceInput
         if(resolved.Port is 0 or >65535 || resolved.Server.Any(c=>c is ',' or ';' or '/' or '\\' or '%' or '[' or ']' ||char.IsWhiteSpace(c)) ||
             Uri.CheckHostName(resolved.Server) is UriHostNameType.Unknown or UriHostNameType.Basic ||
             resolved.Database.Length==0||resolved.User.Length==0||string.IsNullOrEmpty(resolved.Password)||resolved.Password.Length>1024 ||
-            Scope is not ("all" or "people"))
+            !SourceScope.Valid(Scope))
             throw new DeskError("금강 서버, 포트, 장부 이름과 읽기 전용 계정 정보를 확인해 주세요.");
         if(resolved.Pin!=""&&(resolved.Pin.Length!=64||!resolved.Pin.All(Uri.IsHexDigit)))
             throw new DeskError("서버 인증서의 SHA-256 지문은 64자리 16진수입니다.");
@@ -110,7 +110,7 @@ internal static class MySqlSource
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
         var tables=Import.NewTables();
-        var wanted=Import.Fields.Keys.Where(t=>input.Scope!="people" || t is "sindo1" or "sindo2" or "youngga" or "modum").ToArray();
+        var wanted=Import.Fields.Keys.Where(t=>SourceScope.Table(input.Scope,t)).ToArray();
         var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
         bool consistent=true;
         var notes=new List<string>();
@@ -148,6 +148,7 @@ internal static class MySqlSource
             if(!match.ContainsKey("sindo1")&&!match.ContainsKey("sindo2"))throw new DeskError("신도 자료에 필요한 열을 찾지 못했습니다.");
             return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent);
         }
+        if(SourceScope.Description(input.Scope) is { } scopeNote)notes.Add(scopeNote);
         int total=0;long length=0;
         foreach(var t in wanted){
             if(!schema.TryGetValue(t,out var table)){
@@ -159,10 +160,15 @@ internal static class MySqlSource
             var columns=Import.Fields[t].Where(table.Fields.Contains).Order(StringComparer.Ordinal).ToArray();
             string select=string.Join(",",columns.Select(x=>"CAST(\u0060"+x+"\u0060 AS CHAR CHARACTER SET utf8mb4)"));
             await using var cmd=db.CreateCommand();cmd.Transaction=tx;
-            cmd.CommandText="SELECT "+select+" FROM \u0060"+table.Name+"\u0060 LIMIT "+(RowLimit-total+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string filter="";
+            if(t=="suib"&&SourceScope.Year(input.Scope) is { } year){
+                filter=" WHERE LEFT(TRIM(CAST(\u0060nalja\u0060 AS CHAR)),4)=@year";
+                cmd.Parameters.AddWithValue("@year",year);
+            }
+            cmd.CommandText="SELECT "+select+" FROM \u0060"+table.Name+"\u0060"+filter+" LIMIT "+(RowLimit-total+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             await using var read=await cmd.ExecuteReaderAsync(CommandBehavior.SequentialAccess,ct);
             while(await read.ReadAsync(ct)){
-                if(++total>RowLimit)throw new DeskError("선택한 자료가 20만 행을 넘습니다. 신도·영가 범위로 다시 확인하세요.");
+                if(++total>RowLimit)throw new DeskError(SourceScope.TooMany);
                 var d=new Dict();
                 for(int i=0;i<columns.Length;i++){
                     if(read.IsDBNull(i)){if(columns[i]=="del_gb")d[columns[i]]="";continue;}

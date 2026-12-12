@@ -50,6 +50,7 @@ actions.statement=id=>{
  <select id="statementWho" aria-label="조회 대상"><option value="self">본인만</option>${family.length>1?'<option value="family">가족 전체</option>':''}</select>
  <input id="statementFrom" type="date" aria-label="시작일"><span>~</span><input id="statementTo" type="date" aria-label="종료일">
  <button type="button" class="btn mini" id="statementYear">올해</button><button type="button" class="btn mini" id="statementAll">전체 기간</button></div>
+ ${ledgerScopeNote()?`<p class="note warn">${esc(ledgerScopeNote())}</p>`:''}
  <section id="statementResults"></section>
  <p class="hint">수입은 입금일, 미납과 예정은 접수일 기준입니다. 미납은 지금 남은 금액입니다. 신청자 기준으로 한 번만 계산하며, 인수 전 수납액과 일정을 해주 수입에 더하지 않습니다. 금강 삭제 거래는 제외합니다.</p>`,
  btn('신도 상세','detail','left','',id)+'<span class="grow"></span>'+
@@ -101,7 +102,7 @@ actions.statement=id=>{
    const person=(who.value==='family'?'가족 전체 · 대주 ':'')+subject.name+' '+subject.code;
    const subtitle=person+'　·　'+range()+'　·　조회일 '+S.today;
    const sums=model.buckets.filter(x=>!mode||mode===x.kind).map(x=>[x.label,x.value]);
-   const note='내부 대조용입니다. 영수증이 아닙니다. 입금일 기준 수입과 접수일 기준 현재 잔액을 구분합니다.';
+   const note='내부 대조용입니다. 영수증이 아닙니다. 입금일 기준 수입과 접수일 기준 현재 잔액을 구분합니다. '+ledgerScopeNote();
    if(print)paper(title,`<p>${esc(subtitle)}</p>${gridPrint(['항목','합계'],sums)}<p>${esc(note)}</p>${gridPrint(headers,records.map(x=>x.values))}`,'listprint');
    else textFile(csvText([[title],[subtitle],[note],...sums,[],headers,...records.map(x=>x.values)]),filename('납부_내역')+'.csv','text/csv')
   }catch(e){problem(e)}

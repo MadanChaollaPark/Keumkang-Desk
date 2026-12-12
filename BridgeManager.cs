@@ -162,7 +162,8 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 var form=await r.ReadFormAsync(options,ctx.RequestAborted);
                 var file=form.Files.GetFile("file")??throw new DeskError("금강 SQL 백업을 선택하세요.");
                 using var stream=file.OpenReadStream();
-                string scope=form["scope"]=="people"?"people":"all";
+                string scope=form.ContainsKey("scope")?form["scope"].ToString():"all";
+                if(!SourceScope.Valid(scope))throw new DeskError("읽을 자료와 대상 연도를 확인하세요.");
                 var plan=Import.ReadBackup(stream,file.FileName,scope);
                 return HoldFile(plan,scope,form["installed"]=="yes");
             }

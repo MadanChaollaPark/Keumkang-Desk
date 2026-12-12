@@ -12,11 +12,12 @@ internal static partial class Import
     internal const long ArchiveLimit=512L*1024*1024;
     const int LineLimit=32*1024*1024;
     static readonly Regex UseDb=new(@"(?i)^\s*USE\s+\x60?(?<db>[\w-]+)\x60?\s*;\s*$",RegexOptions.CultureInvariant);
-    sealed class DumpStats(bool peopleOnly)
+    sealed class DumpStats(string scope)
     {
         string? owner;
         public string? DatabaseTag=>owner==null?null:Util.Dig("haeju-db:"+owner.ToLowerInvariant());
-        public bool PeopleOnly=>peopleOnly;
+        public string Scope=>scope;
+        public string? Year {get;}=SourceScope.Year(scope);
         public int Rows;
         public bool HasHeader;
         public bool Complete;
@@ -32,7 +33,7 @@ internal static partial class Import
     // No path from an archive is ever extracted. Only the selected SQL text is streamed.
     public static ImportPlan ReadBackup(Stream raw,string filename,string scope)
     {
-        if(scope is not ("all" or "people"))throw new DeskError("불러올 자료 범위를 선택하세요.");
+        if(!SourceScope.Valid(scope))throw new DeskError("불러올 자료 범위를 선택하세요.");
         if(!raw.CanSeek||raw.Length<=0||raw.Length>ArchiveLimit)throw new DeskError("크기가 512MB 이하인 금강 백업을 선택하세요.");
         try{
             raw.Position=0;var digest=Convert.ToHexString(SHA256.HashData(raw));
@@ -59,7 +60,7 @@ internal static partial class Import
                 Stream input=entry??(Stream?)gz??raw;
                 using var payload=entry!=null||gz!=null?new ArchivePayload(input,raw,sql):null;
                 using var reader=new StreamReader(payload??input,encoding,true,32768,true);
-                var columns=new Dictionary<string,string[]>();var tables=NewTables();var stats=new DumpStats(scope=="people");
+                var columns=new Dictionary<string,string[]>();var tables=NewTables();var stats=new DumpStats(scope);
                 foreach(var statement in Statements(reader,stats)){
                     if(statement.StartsWith("USE",StringComparison.OrdinalIgnoreCase)){
                         var used=UseDb.Match(statement);
@@ -73,7 +74,7 @@ internal static partial class Import
                 if(stats.HasHeader&&!stats.Complete)notes.Add("백업 완료 표시가 없습니다. 일부만 저장된 파일인지 원본과 대조하세요.");
                 if(stats.When!=null)notes.Add($"SQL에 기록된 백업 완료 시각　{stats.When}");
                 if(!tables["sindo1"].Any()&&!tables["sindo2"].Any())notes.Add("신도 원본이 없는 자료입니다. 신도와의 연결을 확인하세요.");
-                if(stats.PeopleOnly)notes.Add("신도·가족·영가만 선택해 다른 표는 읽지 않았습니다.");
+                if(SourceScope.Description(scope) is { } scopeNote)notes.Add(scopeNote);
                 if(reader.CurrentEncoding.CodePage is 1200 or 1201)label="UTF-16";
                 return MapLegacy(tables,"SQL"+(zip!=null?" · ZIP":gz!=null?" · GZIP":"")+" · "+label,digest,notes) with {
                     DumpedAt=stats.When,Incomplete=stats.HasHeader&&!stats.Complete,DatabaseTag=stats.DatabaseTag

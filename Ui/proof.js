@@ -7,10 +7,13 @@ function proofRows(p){
   ['영가 · 복위자 미연결',fmt(d.spirits)+'위 · '+fmt(d.unlinked)+'위']
  ];
  if(p.reviewHeads)all.push(['대주 대조 필요',fmt(p.reviewHeads)+'가구']);
- if(p.scope!=='people')all.push(
+ if(p.scope!=='all')all.push(['읽기 범위',scopeLabel(p.scope)]);
+ if(p.scope!=='people'&&p.scope!=='desk')all.push(
   ['이전 회계 · 최근 거래일',fmt(d.ledger)+'건 · '+(d.lastEntry||'날짜 없음')],
   ['금강 삭제 내역',fmt(d.deletedLedger)+'건 · 합계 제외'],
-  ['구분된 수입 · 지출',proofMoney(d.income)+' · '+proofMoney(d.expense)],
+  ['구분된 수입 · 지출',proofMoney(d.income)+' · '+proofMoney(d.expense)]
+ );
+ if(p.scope!=='people')all.push(
   ['이전 행사 · 최근 시작일',fmt(d.events)+'건 · '+(d.lastEvent||'날짜 없음')],
   ['확인 가능한 미납',fmt(d.pending)+'건 · '+proofMoney(d.due)],
   ['신도 미연결 행사',fmt(d.missing)+'건'],
@@ -47,7 +50,7 @@ function bindProof(p){
    if(q!==term.value){result.textContent='검색어가 바뀌었습니다. 다시 대조하세요.';return}
    result.innerHTML=d.found.map(x=>`<article class="proofHit"><b>${esc(x.name)} ${esc(x.dharma)}</b>　${esc(x.external?.replace('sindo:',''))} ${x.phoneEnd?'· 끝자리 '+esc(x.phoneEnd):''}
     <p>대주 ${esc(x.head)}　·　가족 포함 ${fmt(x.people)}명　·　영가 ${fmt(x.spirits)}위</p>
-    ${p.scope==='people'?'':`<p>가구 합계　행사 ${fmt(x.events)}건　미납 ${proofMoney(x.due)}　최근 거래 ${esc(x.lastEntry||'없음')}　대조 필요 ${fmt(x.investigate)}건</p>`}</article>`).join('')||
+    ${p.scope==='people'?'':`<p>가구 합계　행사 ${fmt(x.events)}건　미납 ${proofMoney(x.due)}　최근 거래 ${p.scope==='desk'?'대조 제외':esc(x.lastEntry||'없음')}　대조 필요 ${fmt(x.investigate)}건</p>`}</article>`).join('')||
       '<p class="hint">이 원본에서 신도를 찾지 못했습니다. 이전의 이름이나 번호도 확인하세요.</p>';
    if(d.more)result.insertAdjacentHTML('beforeend','<p class="hint">처음 10명만 표시합니다. 검색어를 더 입력하세요.</p>')
   }catch(e){result.textContent=e.message}finally{button.disabled=false;if(result.isConnected)result.scrollIntoView({block:'nearest'})}

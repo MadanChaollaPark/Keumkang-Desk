@@ -202,7 +202,7 @@ internal sealed partial class Store
             }
             if(matchCount!=matches.Count)throw new DeskError("연결 대상 가구를 반영할 수 없습니다. 대주부터 확인하세요.",409);
             var absent=current.Where(kv=>!kv.Value.Deleted&&kv.Value.SourceHash!=null&&!incoming.Contains(kv.Key)&&
-                    (source.Scope=="all"||kv.Value.Kind is "member" or "spirit")).Select(kv=>kv.Value).ToArray();
+                    SourceScope.Covers(source.Scope,kv.Value)).Select(kv=>kv.Value).ToArray();
             var changes=add.Concat(update).ToDictionary(x=>x.Id);
             Row? Final(string id)=>changes.GetValueOrDefault(id)??Find(id);
             foreach(var r in rows.Values.Where(x=>!x.Deleted&&!changes.ContainsKey(x.Id)).Concat(changes.Values)){

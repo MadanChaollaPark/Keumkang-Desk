@@ -64,7 +64,7 @@ function financeReport(){
   })
  }
  const title=(prior?'금강 이전 회계':'해주 회계')+' · '+bookGroup()+' 계표';
- return {start,end,summary,review,removed,entries,headers,list,title,caption:(start||'처음')+' ~ '+(end||'마지막')+' · '+fmt(entries.length)+'건'}
+ return {start,end,summary,review,removed,entries,headers,list,title,caption:(start||'처음')+' ~ '+(end||'마지막')+' · '+fmt(entries.length)+'건'+(prior&&ledgerScopeNote()?' · '+ledgerScopeNote():'')}
 }
 function financeView(){
  const prior=isPriorBook(),report=financeReport(),{start,end,title,caption,headers,list,summary:t,review,removed}=report;

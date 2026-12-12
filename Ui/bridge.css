@@ -61,3 +61,7 @@
 .conflict .matchOption{font-weight:700;color:#175742}
 #prepareMatches .actions{margin-top:10px}
 #prepareMatches[hidden]{display:none}
+
+.scopeYear{grid-column:1/-1;min-width:0;padding:12px 16px;border:1px solid var(--line);background:var(--light);border-radius:10px}
+.scopeYear[hidden]{display:none}
+.scopeYear .field{margin:0}
