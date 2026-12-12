@@ -92,3 +92,4 @@
 .rosterTable thead th{position:sticky;top:0;z-index:1;background:#edf3ef}
 .rosterTable .singleCheck{display:flex;gap:8px;align-items:center;white-space:nowrap}
 .rosterTable td,.rosterTable th{padding:12px 10px}
+#hits>button[aria-selected=true],.matches>button[aria-selected=true]{background:var(--light);box-shadow:inset 3px 0 var(--primary)}

@@ -37,21 +37,21 @@ function submitButtons(text='저장',icon='check'){return btn('취소','close')+
 function picker(label,key,kind,value,heads=false,exclude=''){
  let current=find(value);
  return `<div class="field wide lookup"><label for="pick-${key}">${label}</label><div class="picker">
- <input type="hidden" name="${key}" value="${esc(value)}"><input type="text" id="pick-${key}" data-picker="${kind}" data-heads="${heads}" data-exclude="${exclude}" value="${current?esc(current.name+' · '+current.code):''}" placeholder="이름, 번호 또는 연락처로 찾아서 선택" autocomplete="off">
- ${tool('선택 지우기','clearPicker','x',key)}</div><div class="matches" hidden></div></div>`
+ <input type="hidden" name="${key}" value="${esc(value)}"><input type="text" id="pick-${key}" role="combobox" aria-controls="matches-${key}" aria-expanded="false" aria-autocomplete="list" data-picker="${kind}" data-heads="${heads}" data-exclude="${exclude}" value="${current?esc(current.name+' · '+current.code):''}" placeholder="이름, 번호 또는 연락처로 찾아서 선택" autocomplete="off">
+ ${tool('선택 지우기','clearPicker','x',key)}</div><div id="matches-${key}" role="listbox" aria-label="${esc(label)} 결과" class="matches" hidden></div></div>`
 }
 function pickerInput(input){
  const box=input.closest('.lookup'),out=box.querySelector('.matches'),q=input.value.trim();
  box.querySelector('input[type=hidden]').value='';
- if(!q){out.hidden=true;return}
+ if(!q){hideSuggestions(input);return}
  const list=matchPeople(input.dataset.picker,q,10,x=>x.id!==input.dataset.exclude && (input.dataset.heads!=='true'||!x.link));
- out.innerHTML=list.map(r=>`<button type="button" data-fn="choose" data-arg="${r.id}"><b>${esc(r.name)}</b><span>${esc(r.dharma)} · ${esc(r.phone||r.code)} ${esc(r.address||'')}</span></button>`).join('')||'<p>일치하는 기록이 없습니다. 이름을 직접 입력할 수도 있습니다.</p>';out.hidden=false
+ out.innerHTML=list.map(r=>`<button type="button" data-fn="choose" data-arg="${r.id}"><b>${esc(r.name)}</b><span>${esc(r.dharma)} · ${esc(r.phone||r.code)} ${esc(r.address||'')}</span></button>`).join('')||'<p>일치하는 기록이 없습니다. 이름을 직접 입력할 수도 있습니다.</p>';out.hidden=false;updateSuggestions(input)
 }
 actions.clearPicker=key=>{let input=$('#pick-'+key);input.value='';pickerInput(input);input.focus();S.dirty=true};
 actions.choose=(id,b)=>{
  const box=b.closest('.lookup'),input=box.querySelector('[data-picker]'),r=find(id);
  input.value=r.name+' · '+r.code;box.querySelector('input[type=hidden]').value=r.id;
- box.querySelector('.matches').hidden=true;
+ hideSuggestions(input);input.focus({preventScroll:true});
  if(r.kind==='member' && $('#field-guest'))$('#field-guest').value='';
  if(r.kind==='spirit' && !$('#record [name=link]').value && find(r.link)){
   const member=find(r.link);$('#record [name=link]').value=r.link;$('#pick-link').value=member.name+' · '+member.code

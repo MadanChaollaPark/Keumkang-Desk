@@ -47,6 +47,7 @@ function problem(e){
  else toast(e.message||String(e),true)
 }
 function indexRows(){
+ resetRelations();
  for(const k of Object.keys(groups))delete groups[k];received.clear();carried.clear();
  for(const r of db.values()){
   (groups[r.kind]??=[]).push(r);
@@ -54,24 +55,7 @@ function indexRows(){
   if(r.kind==='ledger' && r.requestId)received.set(r.requestId,(received.get(r.requestId)||0)+r.amount)
  }
  for(let k in groups)groups[k].sort((a,b)=>b.rev-a.rev);
- buildDates();
-}
-function includes(row,needle,direct=false){
- if(!needle)return true;
- const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
- const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.kumgangGroups?.join(' '),row.affiliation,row.addressUnknown?'주소불명':'',row.email,row.category,row.place,row.note,row.accountNumber,row.legacyAccount,row.legacyEventNo,row.legacyEventType,row.legacyEventYear,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
- return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
-}
-function matchPeople(kind,q,limit,ok=()=>true){
- const primary=[],others=[];
- for(const r of rows(kind)){
-  if(!ok(r))continue;
-  if(includes(r,q,true)){
-   const exact=[r.name,r.code,r.dharma,r.phone].some(v=>v&&v.replace(/[\s-]/g,'').toLowerCase()===q.replace(/[\s-]/g,'').toLowerCase());
-   if(exact)primary.unshift(r);else if(primary.length<limit)primary.push(r)
-  }else if(others.length<limit&&includes(r,q))others.push(r)
- }
- return [...primary,...others].slice(0,limit)
+ buildDates();prepareSearch();
 }
 async function readStatePages(){
  let cursor=S.version,instance=S.instance,first=true,reset=false,changes=[];
@@ -133,7 +117,7 @@ function frame(){
  const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${(S.page===k||subPages[S.page]?.[1]===k)?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
  $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
- $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
+ $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits" placeholder="이름, 초성, 불명, 전화번호로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" role="listbox" aria-label="신도 검색 결과" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
  document.documentElement.classList.toggle('practice',!!S.status.demo);
@@ -165,6 +149,7 @@ function go(p,opt={}){
 function globalResults(input){
  const needle=input.value.trim(),out=$('#hits');out.hidden=!needle;
  if(needle)out.innerHTML=matchPeople('member',needle,7).map(r=>`<button type="button" data-fn="detail" data-arg="${r.id}"><b>${esc(r.name)}</b><span>${esc([r.dharma,r.phone||r.code,r.link?person(r)+'의 가족':''].filter(Boolean).join(' · '))}</span></button>`).join('')||`<p>검색 결과가 없습니다.</p>${btn('새 신도 등록','new','plus','soft','member')}`
+ updateSuggestions(input)
 }
 actions.refresh=async()=>{S.status=await api('status');await sync(true);draw();toast('최신 자료를 불러왔습니다.')};
 actions.menu=()=>document.body.classList.toggle('menu-open');
@@ -188,7 +173,7 @@ actions.complete=async id=>{
 };
 document.addEventListener('click',async e=>{
  let el=e.target.closest('button,[data-go],[data-fn]');
- if(!e.target.closest('.global')||el?.dataset.fn==='detail'){const p=$('#hits');if(p)p.hidden=true}
+ if(!e.target.closest('.global')||el?.dataset.fn==='detail')hideSuggestions($('#lookup'))
  if(!e.target.closest('#rail,.mobilemenu'))document.body.classList.remove('menu-open');
  if(!el||el.disabled)return;
  if(el.dataset.go){go(el.dataset.go);return}
@@ -209,8 +194,9 @@ document.addEventListener('change',e=>{
  if(t.name==='link' && t.closest('select'))S.dirty=true;
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if($('#layer').childElementCount){e.preventDefault();closeLayer()}else{let hits=$('#hits');if(hits)hits.hidden=true;document.body.classList.remove('menu-open')}}
- if(e.key==='F2' && !$('#layer').childElementCount){e.preventDefault();$('#lookup')?.focus()}
+ if(e.isComposing||e.keyCode===229||keyboardLookup(e))return;
+ if(e.key==='Escape'){if($('#layer').childElementCount){e.preventDefault();closeLayer()}else{hideSuggestions($('#lookup'));document.body.classList.remove('menu-open')}}
+ if(e.key==='F2' && !$('#layer').childElementCount){e.preventDefault();$('#lookup')?.select();$('#lookup')?.focus()}
  if(e.key==='Enter' && e.target.id==='lookup'){e.preventDefault();if(e.target.value.trim())go('member',{search:e.target.value.trim()})}
  if(e.key==='Tab' && $('#layer').childElementCount){
    let nodes=$$('#layer input:not([type=hidden]),#layer button,#layer textarea,#layer select').filter(x=>!x.disabled && x.offsetParent);
