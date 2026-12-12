@@ -45,7 +45,7 @@ try {
         }
     }
     Register-DeskTest smoke @($env:EXE)
-    foreach ($name in 'archives','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','enroll-race','roster','roster-source','dates','counter','payment-race','duplicate-posting','counter-watch','emergency','subscriptions','finance','daybook-model','budgets','receipts','recovery','storage-safety','content-check','book-position','office-check','desk-pending','portable','repeat-backup','rescue','request-identity','retry-restore','sync-pages') {
+    foreach ($name in 'archives','workbook','dump-safety','sql-variants','coverage','legacy-map','member-link','proof','carry','balance-holds','empty-fields','supplements','households','household-head','source-identity','events','enroll-race','roster','roster-source','dates','counter','payment-race','duplicate-posting','counter-watch','emergency','subscriptions','finance','daybook-model','budgets','receipts','recovery','storage-safety','content-check','book-position','office-check','desk-pending','portable','repeat-backup','rescue','request-identity','retry-restore','sync-pages') {
         Register-DeskTest $name
     }
     if ($PriorExecutable) { Register-DeskTest upgrade @($PriorExecutable) }

@@ -87,7 +87,7 @@ actions.backup=()=>formLayer('장부 백업',`<p class="note">비밀번호가 �
 function transfer(op){
  const restoring=op==='restore';
  if(S.status.demo&&!confirm('연습 장부입니다. 실제 개인정보를 가져오지 마세요. 연습을 계속할까요?'))return;
- const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 미리 보기에서 주요 항목과 건수를 확인하세요. 100MB 이하의 파일을 사용하세요.';
+ const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'UTF-8 또는 CP949 형식의 신도 CSV, 엑셀 첫 시트(.xlsx) 또는 금강장사 MySQL 백업(.sql)을 지원합니다. 100MB 이하 파일을 사용하세요. .xls는 복사본을 .xlsx로 다시 저장하세요. 첫 탭에 명부를 두고 전화·우편·신도번호의 앞자리 0을 확인한 뒤 텍스트로 저장하세요.';
  formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${restoring&&S.status.rescue?rescueBanner():''}${filePick('파일 선택',restoring?'.kdb':'.sql,.csv,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):''}`,'미리 보기',async data=>{
    const preview=await api(op,data),counts=preview.added||preview.counts||{};
    const can=restoring?preview.empty&&!S.status.network.hosting:preview.total>0;

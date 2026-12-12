@@ -10,6 +10,7 @@ internal sealed class ArchivePayload : Stream
     readonly Stream input;
     readonly long expectedLength;
     readonly uint expectedCrc;
+    readonly string? problem;
     long length;
     uint crc=uint.MaxValue;
     static readonly uint[] Table=BuildTable();
@@ -22,9 +23,9 @@ internal sealed class ArchivePayload : Stream
         }
         return table;
     }
-    public ArchivePayload(Stream input,Stream archive,ZipArchiveEntry? entry)
+    public ArchivePayload(Stream input,Stream archive,ZipArchiveEntry? entry,string? problem=null)
     {
-        this.input=input;
+        this.input=input;this.problem=problem;
         if(entry!=null){
             expectedLength=entry.Length;
             expectedCrc=entry.Crc32;
@@ -49,7 +50,7 @@ internal sealed class ArchivePayload : Stream
         crc=value;
         return n;
     }
-    static DeskError Damaged()=>new("압축 백업의 크기 또는 검사값이 일치하지 않습니다. 원본에서 다시 복사한 단일 SQL 백업을 사용하세요.");
+    DeskError Damaged()=>new(problem??"압축 백업의 크기 또는 검사값이 일치하지 않습니다. 원본에서 다시 복사한 단일 SQL 백업을 사용하세요.");
     public void Verify(){
         if(length!=expectedLength||~crc!=expectedCrc)throw Damaged();
     }

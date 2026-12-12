@@ -42,9 +42,24 @@ internal static partial class Import
         if(yr.Length!=4 || !int.TryParse(V(d,"mm"),out var m) || !int.TryParse(V(d,"dd"),out var day))return null;
         return Date($"{yr}-{m:D2}-{day:D2}");
     }
+    internal static string Header(string key)=>key.Trim().ToLowerInvariant() switch{
+        "이름" or "성명" or "신도명" or "name" or "irum"=>"name",
+        "생년월일" or "생일" or "birth" or "day"=>"birth",
+        "휴대전화" or "휴대폰" or "연락처" or "전화번호" or "phone" or "handphone"=>"phone",
+        "집전화" or "land"=>"land",
+        "번호" or "신도번호" or "신도코드" or "code"=>"code",
+        "법명" or "불명" or "dharma" or "birum"=>"dharma",
+        "주소" or "address" or "juso"=>"address",
+        "우편번호" or "zip"=>"zip",
+        "음양" or "달력" or "calendar"=>"calendar",
+        "비고" or "메모" or "note"=>"note",
+        "성별" or "category"=>"category",
+        var label=>label
+    };
     public static ImportPlan Parse(byte[] bytes,string format)
     {
         if(bytes.Length==0 || bytes.Length>100*1024*1024)throw new DeskError("크기가 100MB 이하인 SQL 또는 CSV 파일을 선택하세요.");
+        if(format=="xls")throw new DeskError("이전 엑셀 형식(.xls)입니다. 원본은 보관하고 복사본을 엑셀에서 .xlsx로 다시 저장하세요.");
         if(format=="sql"){using var source=new MemoryStream(bytes,false);return ReadBackup(source,"source.sql","all");}
         string data,encoding="UTF-8";
         if(format=="xlsx"){data=Workbook.ConvertFirstSheet(bytes);encoding="첫 시트";}
@@ -63,8 +78,10 @@ internal static partial class Import
         if(format is "csv" or "xlsx"){
             var csv=ReadCsv(data).GetEnumerator();
             if(!csv.MoveNext())throw new DeskError("CSV 파일에 내용이 없습니다.");
-            var keys=csv.Current.Select(s=>s.Trim().ToLowerInvariant()).ToArray();
-            if(!keys.Any(x=>x is "이름" or "성명" or "신도명" or "name" or "irum"))throw new DeskError("첫 행에 ‘이름’ 열이 있어야 합니다. 예시 양식을 참고해 주세요.");
+            var keys=csv.Current.Select(Header).ToArray();
+            if(keys.Where(x=>x!="").GroupBy(x=>x).Any(g=>g.Count()>1))
+                throw new DeskError("같은 항목의 열 제목이 두 개 이상입니다. 한 열만 남겨 주세요.");
+            if(!keys.Contains("name"))throw new DeskError("첫 행에 ‘이름’ 열이 있어야 합니다. 예시 양식을 참고해 주세요.");
             int line=1;
             while(csv.MoveNext()){
                 line++;
@@ -73,16 +90,16 @@ internal static partial class Import
                 if(parts.Count!=keys.Length)throw new DeskError($"CSV {line}행의 열 개수가 다릅니다.");
                 var d=new Dict();
                 for(int k=0;k<keys.Length;k++)d[keys[k]]=parts[k].Trim();
-                string name=V(d,"이름","성명","신도명","name","irum");
+                string name=V(d,"name");
                 if(name=="")throw new DeskError($"CSV {line}행의 이름이 비었습니다.");
-                var birth=V(d,"생년월일","생일","birth","day");
+                var birth=V(d,"birth");
                 if(birth!="" && !Util.Date(birth) && Date(birth)==null)throw new DeskError($"CSV {line}행의 생년월일은 YYYY-MM-DD 형식으로 작성해 주세요.");
-                string phone=V(d,"휴대전화","휴대폰","연락처","전화번호","phone","handphone");
-                string code=V(d,"번호","신도번호","신도코드","code");
+                string phone=V(d,"phone");
+                string code=V(d,"code");
                 records.Add(new Row{Kind="member",Id=Util.Id(),External="csv:"+(code!=""?code:digest[..16]+":"+line),
-                    Name=name,Dharma=V(d,"법명","불명","dharma","birum"),Phone=phone.TrimStart('\''),
-                    Land=V(d,"집전화","land").TrimStart('\''),Address=V(d,"주소","address","juso"),Zip=V(d,"우편번호","zip"),
-                    Day=Date(birth),Calendar=V(d,"음양","달력","calendar"),Note=V(d,"비고","메모","note"),Category=V(d,"성별","category")});
+                    Name=name,Dharma=V(d,"dharma"),Phone=phone.TrimStart('\''),
+                    Land=V(d,"land").TrimStart('\''),Address=V(d,"address"),Zip=V(d,"zip"),
+                    Day=Date(birth),Calendar=V(d,"calendar"),Note=V(d,"note"),Category=V(d,"category")});
                 if(records.Count>150000)throw new DeskError("한 번에 15만 건 이하로 나누어 주세요.");
             }
             counts["csv"]=records.Count;
