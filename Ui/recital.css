@@ -1,0 +1,46 @@
+.recital{position:fixed;inset:0;background:#fbf8ed;color:#153e37;display:flex;flex-direction:column;overflow:auto;isolation:isolate;outline:0}
+.recital:before{content:"";position:absolute;inset:20px;border:1px solid #aa885449;pointer-events:none}
+.recital button,.recital select{min-height:44px;border-radius:9px;padding:10px 18px;border:1px solid #afbaa8;background:#fffefa;color:#24473e;font-size:16px}
+.recital button:hover{border-color:currentColor}
+.recital button:disabled{opacity:.4;cursor:default}
+.recital button:focus-visible{outline:3px solid #b67e24;outline-offset:3px}
+.recital button.readPrimary{background:#185c49;border-color:#185c49;color:white}
+.readBar,.readTools,.readBar>div,.readBrand{display:flex;align-items:center;gap:12px}
+.readBar{padding:36px 42px 14px;justify-content:space-between}
+.readBrand{font-size:18px;font-weight:650;letter-spacing:-.02em}
+.readBrand svg{color:#a48040}
+.recitalReady{max-width:590px;width:calc(100% - 70px);margin:auto;padding:30px 10px 65px;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
+.recitalReady h2{font-size:clamp(25px,4vw,40px);letter-spacing:-.04em}
+.recitalReady p{margin:0;font-size:18px;line-height:1.65;word-break:keep-all}
+.recitalReady>div{display:flex;gap:15px;width:100%;text-align:left}
+.recitalReady label{flex:1;font-size:16px}
+.recitalReady select{width:100%;margin-top:7px}
+.recitalReady .readNotice{background:#edeadf;color:#665435;padding:13px 20px;border-radius:10px;font-size:15px}
+.readAgree{display:flex;align-items:center;gap:8px;text-align:left;align-self:flex-start}
+.recitalReady .readPrimary{width:100%;min-height:57px;font-size:19px}
+#recitalPage{flex:1;min-height:200px;display:flex;flex-direction:column;justify-content:safe center;align-items:center;text-align:center;gap:clamp(15px,4vh,50px);overflow:auto;padding:4vh 8vw;overflow-wrap:anywhere;word-break:keep-all}
+#recitalPage>*{max-width:100%;flex:none}
+#recitalPage .readingLabel{font-size:clamp(21px,min(3.4vw,4.5vh),58px);font-weight:620;color:#806032}
+#recitalPage .readingLabel:after{content:"";display:block;width:45px;height:2px;margin:3vh auto 0;background:#b59c6b}
+#recitalPage h1,#recitalPage p{margin:0;font-family:"Batang","바탕","Noto Serif KR",serif}
+#recitalPage h1{font-size:clamp(40px,min(7.2vw,13vh),145px);line-height:1.46;letter-spacing:.03em;text-wrap:balance}
+#recitalPage p{font-size:clamp(26px,min(4.1vw,6.5vh),82px);line-height:1.62;letter-spacing:0;text-wrap:pretty;white-space:pre-line}
+#recitalPage.compactRead h1{font-size:clamp(28px,min(4.8vw,6.2vh),85px)}
+#recitalPage.compactRead p{font-size:clamp(23px,min(3.2vw,4.5vh),62px)}
+.readTools{justify-content:center;flex-wrap:wrap;padding:14px 35px 40px}
+.readTools span{min-width:90px;text-align:center;letter-spacing:.04em;font-size:19px}
+.recital.covered{background:#113c32;color:#eee8d7}
+.recital.covered:before{border-color:#c6b48050}
+.coverSeal svg{color:#c6ad6c;margin-bottom:18px}
+#recitalPage .coverSeal p{font-family:inherit;font-size:22px}
+@media(max-height:660px),(max-width:760px){
+ .recital:before{inset:8px}
+ .readBar{padding:20px;gap:6px;flex-wrap:wrap}
+ .readBar>div,.readTools{gap:7px}
+ .readBrand{font-size:14px}
+ .readTools{padding:12px 18px 22px}
+ .recital button{padding:7px 11px;font-size:14px;min-height:39px}
+ .recitalReady{gap:14px;padding-top:4px}
+ .recitalReady label{min-width:0}
+ .recitalReady select{padding:6px}
+}

@@ -59,7 +59,7 @@ function prayerSummary(list){
  '<p>신도와 영가는 같은 번호를 한 번만 셉니다. 미등록 신청자는 접수 건수로 셉니다. 현재 미납은 납부일이 오지 않은 정기 접수를 제외합니다.</p>','listprint')
 }
 function prayerPrint(list,mode,settings){
- if(!list.length)throw Error('인쇄할 기록을 선택하세요.');
+ if(!list.length)throw Error('인쇄하거나 낭독할 기록을 선택하세요.');
  if(list.length>500)throw Error('한 번에 500건까지 인쇄할 수 있습니다. 행사나 날짜로 범위를 좁혀 주세요.');
  if(mode==='summary')return prayerSummary(list);
  if(mode==='roll')return paper('축원 명부',gridPrint(['번호','기도 · 행사','신청자 · 동참자','영가','기간','축원 내용'],
@@ -84,7 +84,7 @@ function paperChooser(input,title,spirits=false){
  const data=sortByPlace(input),picks=new Set(),limit=40;let matches=[],page=0;
  const categories=[...new Set(data.map(r=>r.category).filter(Boolean))].sort((a,b)=>byPlace.compare(a,b));
  const output=spirits?[['tablet','위패 · 한 장에 2위']]:[['roll','축원 명부'],['summary','축원 집계표'],['prayer','축원문 · 접수별로'],['lantern','등표 · 한 장에 8개'],['tablet','위패 · 한 장에 2위']];
- showLayer(title,`<p class="hint">현재 목록 ${fmt(data.length)}건을 번호순으로 표시합니다. 인쇄할 기록을 선택하세요.</p>
+ showLayer(title,`<p class="hint">현재 목록 ${fmt(data.length)}건을 번호순으로 표시합니다. 인쇄하거나 낭독할 기록을 선택하세요.</p>
  <div class="slotFilters"><input type="search" id="petitionTerm" aria-label="인쇄 대상 검색" placeholder="이름, 번호, 축원 내용 검색">
  <select id="petitionCategory" aria-label="인쇄 대상 구분">${opts([['','모든 구분'],...categories],'')}</select>
  ${spirits?'':`<select aria-label="진행 상태" id="petitionState">${opts([['','전체 상태'],['open','진행 중'],['done','완료'],['spirit','영가 연결'],['written','축원 있음']],'')}</select>`}</div>
@@ -96,6 +96,7 @@ function paperChooser(input,title,spirits=false){
  <div class="checks" id="paperOptions" hidden><label><input type="checkbox" id="paperAddress">주소 포함</label><label><input type="checkbox" id="paperBirth">생년월일과 시 포함</label></div>
  <p class="hint">A4 세로 · 배율 100%를 권장합니다. 인쇄 미리 보기에서 글자와 용지 배치를 먼저 확인하세요.</p>`,
  btn('닫기','close')+'<span class="grow"></span>'+(!spirits&&S.status.admin?'<button type="button" id="petitionEdit" class="btn">축원 일괄 변경</button>':'')+
+ '<button type="button" class="btn soft" id="readPetitions">'+ico('screen')+'법회 낭독</button>'+
  '<button type="button" class="btn primary" id="printPetitions">'+ico('print')+'선택 인쇄</button>','largeModal');
  const selected=()=>data.filter(x=>picks.has(x.id));
  function score(){
@@ -103,7 +104,7 @@ function paperChooser(input,title,spirits=false){
   $('#allPetitions').checked=n>0&&n===matches.length;$('#allPetitions').indeterminate=n>0&&n<matches.length;
   $('#allPetitions').disabled=matches.length===0;
   $('#petitionTotal').textContent='대상 '+fmt(matches.length)+'건　·　선택 '+fmt(picks.size)+'건';
-  $('#printPetitions').disabled=picks.size===0;
+  $('#printPetitions').disabled=$('#readPetitions').disabled=picks.size===0;
   if($('#petitionEdit'))$('#petitionEdit').disabled=picks.size===0
  }
  function render(){
@@ -126,6 +127,10 @@ function paperChooser(input,title,spirits=false){
  $('#allPetitions').onchange=ev=>{if(ev.target.checked&&matches.length>500){problem(Error('먼저 목록을 500건 이하로 좁혀 주세요.'));score();return}
   for(const x of matches)if(ev.target.checked)picks.add(x.id);else picks.delete(x.id);render()};
  $('#field-paperType').onchange=ev=>$('#paperOptions').hidden=ev.target.value!=='prayer';
+ $('#readPetitions').onclick=async ev=>{
+  const trigger=ev.currentTarget;trigger.disabled=true;
+  try{await openRecital(selected(),trigger)}catch(e){problem(e)}finally{trigger.disabled=picks.size===0}
+ };
  $('#printPetitions').onclick=()=>{
   try{prayerPrint(selected(),$('#field-paperType').value,{address:$('#paperAddress').checked,birth:$('#paperBirth').checked})}catch(e){problem(e)}
  };
