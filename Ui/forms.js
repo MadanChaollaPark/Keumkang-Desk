@@ -166,7 +166,8 @@ function edit(kind,v={}){
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
     const result=await api('save',{op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today});
     closeLayer(true);await sync(true);draw();toast('저장했습니다. '+result.code);
-    if(kind!=='office')details(result.id)
+    if(kind==='member'&&isNew&&S.page==='counter')actions.counterChoose(result.id);
+    else if(kind!=='office')details(result.id)
   }catch(e){problem(e)}finally{submit.disabled=false}
  })
 }

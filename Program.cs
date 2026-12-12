@@ -36,10 +36,11 @@ internal static class Program
         using var toSetup=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-setup-"+key);
         using var toTransition=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-transfer-"+key);
         using var toJoin=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-join-"+key);
+        using var toCounter=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-counter-"+key);
         using var toRestore=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\KKDesk-restore-"+key);
-        string entry=demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
+        string entry=args.Contains("--counter")?"counter":demo?"":args.Contains("--restore")?"restore":args.Contains("--transition")?"bridge":args.Contains("--connect")?"join":args.Contains("--setup")?"setup":"";
         if(!first){
-            if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,"restore"=>toRestore,_=>signal}).Set();
+            if(!quiet)(entry switch{"bridge"=>toTransition,"join"=>toJoin,"setup"=>toSetup,"restore"=>toRestore,"counter"=>toCounter,_=>signal}).Set();
             return 0;
         }
         try{
@@ -74,6 +75,7 @@ internal static class Program
                 using var tray=new NotifyIcon {Icon=icon,Text=demo?"해주 종무실 · 연습":"해주 · "+books.Current.Name,ContextMenuStrip=menu,Visible=true};
                 menu.Items.Add("해주 열기",null,(_,_)=>Open());
                 if(!demo){
+                    menu.Items.Add("간편 창구",null,(_,_)=>Open("counter"));
                     menu.Items.Add("처음 설정",null,(_,_)=>Open("setup"));
                     menu.Items.Add("전환 모드",null,(_,_)=>Open("bridge"));
                     menu.Items.Add("PC 연결",null,(_,_)=>Open("join"));
@@ -91,6 +93,7 @@ internal static class Program
                     if(toTransition.WaitOne(0))Open("bridge");
                     if(toJoin.WaitOne(0))Open("join");
                     if(toRestore.WaitOne(0))Open("restore");
+                    if(toCounter.WaitOne(0))Open("counter");
                 };
                 check.Start();
                 Open(entry);System.Windows.Forms.Application.Run();

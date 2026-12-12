@@ -23,7 +23,7 @@ export async function launch(action,{demo=true,width=1440,height=960,seed=null,l
   await context.route('**/*',route=>{const u=new URL(route.request().url()); if(u.origin===url.origin)return route.continue();errors.push('unexpected external request');return route.abort()});
   await page.goto(url.href);
   try{
-   await page.locator(entry==='--setup'?'.setupGuide':entry==='--connect'?'.setupClient':entry==='--transition'?'.bridgeFlow':entry==='--restore'?'#utility':'.hero').waitFor();
+   await page.locator(entry==='--setup'?'.setupGuide':entry==='--connect'?'.setupClient':entry==='--transition'?'.bridgeFlow':entry==='--restore'?'#utility':entry==='--counter'?'.counterPage':'.hero').waitFor();
    await page.evaluate(()=>document.fonts.ready);
    await action(page,errors,root,url);
    if(errors.length)throw Error(JSON.stringify(errors));

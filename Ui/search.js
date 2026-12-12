@@ -81,7 +81,7 @@ function matchPeople(kind,q,limit,ok=()=>true){
  return [...exact,...primary,...others].slice(0,limit)
 }
 function suggestions(input){
- return input.id==='lookup'?$('#hits'):input.closest('.lookup')?.querySelector('.matches')
+ return input.id==='counterFind'?$('#counterMatches'):input.id==='lookup'?$('#hits'):input.closest('.lookup')?.querySelector('.matches')
 }
 function updateSuggestions(input){
  const box=suggestions(input);if(!box)return;
@@ -97,7 +97,7 @@ function hideSuggestions(input){
  const box=suggestions(input);if(box){box.hidden=true;updateSuggestions(input)}
 }
 function keyboardLookup(event){
- const input=event.target;if(!input.matches?.('#lookup,[data-picker]'))return false;
+ const input=event.target;if(!input.matches?.('#lookup,#counterFind,[data-picker]'))return false;
  const box=suggestions(input);if(!box||box.hidden)return false;
  if(event.key==='Escape'){event.preventDefault();hideSuggestions(input);return true}
  const items=Array.from(box.querySelectorAll('button'));

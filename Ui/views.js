@@ -25,7 +25,7 @@ function homeView(){
  const shortcuts=[['member','addUser','신도 등록'],['spirit','lotus','영가 등록'],['event','flame','행사 등록'],['income','up','수입 입력'],['expense','down','지출 입력'],['plan','calendar','일정 추가']];
  const qs=`<div class="shortcuts">${shortcuts.map(([kind,icon,t])=>btn(t,'new',icon,'',kind)).join('')}</div>`;
  return `<section class="hero"><div class="scene"></div><div class="heroText"><div class="dateline">${koreanDate(t)}<i></i>${esc(S.lunar)}</div>
- <h1>오늘의 종무</h1><div class="actions">${btn('기도 · 행사 접수','new','plus','primary','request')}${btn('신도 등록','new','addUser','','member')}<button type="button" class="btn bridgeEntry" data-go="bridge">${ico('bridge')}전환 모드</button></div></div></section>
+ <h1>오늘의 종무</h1><div class="actions"><button type="button" class="btn primary" data-go="counter">${ico('screen')}간편 창구</button>${btn('기도 · 행사 접수','new','plus','','request')}${btn('신도 등록','new','addUser','','member')}<button type="button" class="btn bridgeEntry" data-go="bridge">${ico('bridge')}전환 모드</button></div></div></section>
  ${setupBanner()}
  ${stats([['오늘 접수',today.length,'건','checklist','green','todayRequests'],['오늘 수입',sum(income),'원','wallet','blue','todayLedger'],['미납 접수',due.length,'건','clock','sand','outstanding'],['등록 신도',memberCount,'명','people','lilac','members']])}
  <div class="dash"><section class="panel"><div class="panelHead"><h2>오늘 접수 내역<span class="number">${today.length}</span></h2>${goLink('전체 보기','request')}</div>${recentTable(today.slice(0,6))}</section>

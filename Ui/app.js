@@ -12,7 +12,7 @@ const sections=[
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
  ['bridge','bridge','전환 모드'],['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
 ];
-const subPages={setup:['처음 설정','home'],finance:['회계 결산','ledger']};
+const subPages={counter:['간편 창구','home'],setup:['처음 설정','home'],finance:['회계 결산','ledger']};
 const actions={},db=new Map(),groups={},received=new Map(),carried=new Map();
 const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
 const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',localPaid=r=>received.get(r.id)||0,paid=r=>localPaid(r)+(r.openingPaid||0),balance=r=>Math.max(0,r.amount-paid(r));
@@ -119,6 +119,7 @@ function frame(){
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
  $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits" placeholder="이름, 초성, 불명, 전화번호로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" role="listbox" aria-label="신도 검색 결과" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
+ if(S.page==='counter')$('#bar .global').outerHTML=`<div class="counterHeader">${ico('lotus',22)}<span>${esc(office().name||'해주 종무실')}</span></div>`;
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
  document.documentElement.classList.toggle('practice',!!S.status.demo);
 }
@@ -129,6 +130,7 @@ function draw(){
 function paintPage(){
  const body=$('#page');
  if(S.page==='home')body.innerHTML=homeView();
+ else if(S.page==='counter')body.innerHTML=counterPage();
  else if(S.page==='setup')body.innerHTML=setupView();
  else if(S.page==='plan')body.innerHTML=calendarView();
  else if(S.page==='finance')body.innerHTML=financeView();
@@ -143,7 +145,7 @@ function go(p,opt={}){
  if(!sections.some(v=>v[0]===p)&&!Object.hasOwn(subPages,p))return;
  if(!closeLayer())return;
  document.body.classList.remove('menu-open');
- Object.assign(S,{page:p,pageIndex:0,event:'',group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
+ resetCounter();Object.assign(S,{page:p,pageIndex:0,event:'',group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
  draw();window.scrollTo(0,0);$('#page').focus({preventScroll:true})
 }
 function globalResults(input){
@@ -183,6 +185,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='lookup')globalResults(t);
+ if(t.id==='counterFind')findCounterPerson(t);
  if(t.id==='filterTerm'){S.search=t.value;S.pageIndex=0;listBody()}
  if(t.closest('#layer form'))S.dirty=true;
  if(t.dataset.picker!==undefined)pickerInput(t)
@@ -196,7 +199,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.keyCode===229||keyboardLookup(e))return;
  if(e.key==='Escape'){if($('#layer').childElementCount){e.preventDefault();closeLayer()}else{hideSuggestions($('#lookup'));document.body.classList.remove('menu-open')}}
- if(e.key==='F2' && !$('#layer').childElementCount){e.preventDefault();$('#lookup')?.select();$('#lookup')?.focus()}
+ if(e.key==='F2' && !$('#layer').childElementCount){e.preventDefault();const entry=$('#counterFind')||$('#lookup');entry?.select();entry?.focus()}
  if(e.key==='Enter' && e.target.id==='lookup'){e.preventDefault();if(e.target.value.trim())go('member',{search:e.target.value.trim()})}
  if(e.key==='Tab' && $('#layer').childElementCount){
    let nodes=$$('#layer input:not([type=hidden]),#layer button,#layer textarea,#layer select').filter(x=>!x.disabled && x.offsetParent);
@@ -210,6 +213,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
  try{
   S.status=await api('status');S.layout=S.status.layout||'modern';await sync();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
+  if(initialRoute==='counter')S.page='counter';
   draw();watchScreen();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
   if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
