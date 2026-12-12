@@ -49,7 +49,13 @@ internal static partial class Import
             if(line.StartsWith(done,StringComparison.Ordinal)||line.TrimEnd()=="-- Dump completed"){
                 if(Complete)throw Mixed();
                 Complete=true;
-                if(line.Length>done.Length&&DateTime.TryParseExact(line[done.Length..].Trim(),"yyyy-MM-dd HH:mm:ss",
+                if(line.Length<=done.Length)return;
+                // MariaDB can space-pad a single-digit hour. Normalize just that
+                // field so older morning copies still require a date review.
+                string value=line[done.Length..].Trim();
+                if(value.Length==19 && value[10]==' ' && value[11]==' ')value=value[..11]+"0"+value[12..];
+                else if(value.Length==18 && value[10]==' ' && value[12]==':')value=value[..11]+"0"+value[11..];
+                if(DateTime.TryParseExact(value,"yyyy-MM-dd HH:mm:ss",
                     CultureInfo.InvariantCulture,DateTimeStyles.None,out var stamp))
                     When=stamp.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture);
             }

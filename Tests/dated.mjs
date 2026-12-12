@@ -1,6 +1,7 @@
 import {deskTest,temp,upload} from './fixture.mjs';
 import {launch} from './run.mjs';
 import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
 
 const folder=temp('dated-');
 const sql=(date,note='새 주소',name='templeDB')=>`-- MySQL dump 10.13
@@ -22,6 +23,20 @@ await deskTest(async({api,state})=>{
  const stale=await read(sql(old,'오래된 주소'));
  assert(stale.earlier&&stale.reviewDate&&!stale.incomplete);assert.equal(stale.priorDate,first);
  await api('bridge/apply',{ticket:stale.ticket},409);
+ assert.deepEqual(await state(),copy);
+ // MariaDB dumps can pad a single-digit hour with a space.
+ for(const hour of [' 0',' 4',' 8',' 9','0','4','8','9','09','10','23']){
+  const raw=sql('2026-12-09 '+hour+':30:00','이전 주소').replace('MySQL dump','MariaDB dump');
+  const padded=await api('bridge/file',upload(gzipSync(raw),'morning.sql.gz'));
+  assert.equal(padded.dumpedAt,'2026-12-09 '+hour.trim().padStart(2,'0')+':30:00');
+  assert(padded.earlier&&padded.reviewDate&&!padded.incomplete);
+  await api('bridge/apply',{ticket:padded.ticket},409);
+ }
+ for(const bad of ['2026-02-29  4:40:00','2026-12-11 24:00:00','2026-12-11  9:60:00',
+                    '2026-12-11  9:00:60','2026-12-11 04:00:00Z','2026-12-11 4:0:00']){
+  const unknown=await read(sql(bad,'시각 미확인'));
+  assert.equal(unknown.dumpedAt,undefined);
+ }
  assert.deepEqual(await state(),copy);
  const partial=await read(sql(null,'완료표시 없음'));
  assert(partial.incomplete&&partial.reviewDate);
@@ -51,7 +66,7 @@ await launch(async page=>{
  };
  await open(sql(first));await page.locator('[name=verified]').check();await click('#layer [type=submit]');
  await page.locator('.bridgeStatus').waitFor();assert.match(await page.locator('.bridgeStatus').innerText(),/06:40:00/);
- await open(sql(old,'오래된 주소'));
+ await open(sql(old.replace('08:',' 8:'),'오래된 주소'));
  assert.match(await page.locator('#layer').innerText(),/더 오래된 사본/);
  assert(await page.locator('[name=checkedDate]').evaluate(el=>el.required&&!el.checked));
  await page.screenshot({path:'artifacts/older.png'});
