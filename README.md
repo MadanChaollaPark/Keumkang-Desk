@@ -128,7 +128,7 @@ dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
 
-For a recovery rehearsal, run the following with your local standalone builds. The optional last argument alternates between editions on successive desks. Use an even number of desks from 4 to 20. The first exercise replaces a simulated primary, verifies an encrypted restore, pairs the counters again and reconciles a numbered paper receipt. The second keeps two different books separate even with the same household numbers and contact details. Both use fresh test folders and loopback connections.
+For a recovery rehearsal, run the following with your local standalone builds. The optional last argument alternates between editions on successive desks. Use an even number of desks from 4 to 20. The first exercise replaces a simulated primary, verifies an encrypted restore, pairs the counters again and reconciles a numbered paper receipt. The second keeps two different books separate even with the same household numbers and contact details. The third begins in a blank book, registers members and payments from every desk, then links the records when an export arrives. With 20 desks it checks 80 provisional members across two approval batches. All three exercises use fresh test folders and loopback connections.
 
 ```powershell
 $env:EXE = (Resolve-Path dist/Haeju.exe).Path

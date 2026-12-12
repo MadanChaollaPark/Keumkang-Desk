@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:net';
+import {gzipSync} from 'node:zlib';
 import path from 'node:path';
 import fs from 'node:fs';
 import {launchDesk,nonce,temp,upload} from './fixture.mjs';
@@ -183,5 +184,80 @@ async function separateBooks(start){
  }
 }
 
+// A confirmed export may arrive only after new counter payments are on file.
+async function delayedSource(start){
+ const port=await getPort(),peers=[],passes=4;
+ const primary=await start(port,1,fresh('provisional',1)),route=primary.api;
+ const day=(await primary.state()).today;
+ peers.push(primary);await serve(primary);
+ for(let i=2;i<=count;i+=4){
+  const group=await batch(Array.from({length:Math.min(count-i+1,4)},(_,k)=>start(port,i+k,fresh('provisional',i+k))));
+  await batch(group.map((d,k)=>connect(primary,d,i+k)));
+  peers.push(...group)
+ }
+ const provisional=new Map();
+ async function transact(d,i){
+  const suffix=String(i).padStart(4,'0'),name='임시보살'+suffix,phone='010-0000-'+suffix;
+  const item=await d.save({kind:'member',name,phone});
+  const row=(await d.state()).rows.find(r=>r.id===item.id);
+  const prompt={mode:'join',day,id:row.id,rev:row.rev,name:'접수연습',
+   category:'기도',method:'현금',amount:20000,paid:3000,nonce:nonce()};
+  await d.command('counter',prompt);assert((await d.command('counter',prompt)).repeated);
+  provisional.set(suffix,{id:row.id,number:row.code,name,phone})
+ }
+ for(let turn=0;turn<passes;turn++)await batch(peers.map((d,i)=>transact(d,turn*count+i+1)));
+ const people=passes*count;assert.equal(provisional.size,people);
+ const base=await primary.state(),initial=base.rows.filter(r=>r.kind!=='member');
+ assert.equal(initial.length,people*2);
+ console.log('PASS empty Haeju book,',count,'desks and',people,'provisional members, payments and replay checks');
+
+ // Invented fixture values only. The importer reads these statements as data.
+ const sql=[...provisional.entries()].map(([end,x])=>
+  "INSERT INTO sindo1(mcode,daeju,juso) VALUES ('A"+end+"','"+x.name+"','원주소"+end+"');\n"+
+  "INSERT INTO sindo2(mcode,rcode,irum,famiry,handphone,birum) VALUES "+
+  "('A"+end+"','01','"+x.name+"','대주','"+x.phone.replaceAll('-','')+"','본인'),('A"+end+"','02','가족"+end+"','자녀','','');\n"+
+  "INSERT INTO suib(mcode,num,irum,nalja,keum,suji) VALUES ('A"+end+"',"+Number(end)+",'"+x.name+"','20261103',13000,1);"
+ ).join('\n');
+ const packed=gzipSync(Buffer.from(sql));
+ const preview=()=>route('bridge/file',upload(packed,'사본.sql.gz'));
+ let p=await preview(),rounds=0,linked=0;
+ assert.equal(p.linkable,people);assert.equal(p.held,people);
+ while(p.linkable>0&&rounds<Math.ceil(people/75)){
+  const keys=p.issues.filter(x=>x.linkable).map(x=>x.key);
+  assert.equal(keys.length,Math.min(people-linked,75));
+  const plan=await route('bridge/match',{ticket:p.ticket,keys});
+  assert.equal(plan.matches.length,keys.length);
+  await route('bridge/apply',{ticket:plan.ticket,recheck:true},409);
+  await route('bridge/apply',{ticket:plan.ticket,recheck:true,confirmMatches:true});
+  linked+=keys.length;rounds++;
+  p=await preview();
+  assert.equal(p.linkable,people-linked);assert.equal(p.held,people-linked);
+  console.log('Confirmed',keys.length,'reviewed links in batch',rounds,'remaining',p.held)
+ }
+ assert.equal(linked,people);assert.equal(p.same,people*3);assert.equal(p.added+p.updated+p.held+p.skipped,0);
+ const snap=await primary.state();
+ await route('bridge/apply',{ticket:p.ticket});
+ assert.equal((await primary.state()).version,snap.version);
+ for(const row of initial)assert.deepEqual(snap.rows.find(r=>r.id===row.id),row);
+ for(const [end,item] of provisional){
+  const m=snap.rows.find(r=>r.id===item.id);assert.equal(m.name,item.name);assert.equal(m.code,item.number);
+  assert.equal(m.external,'sindo:A'+end+'/01');
+  const kin=snap.rows.find(r=>r.name==='가족'+end);assert.equal(kin.link,item.id);
+  const history=snap.rows.filter(r=>r.kind==='history'&&r.link===item.id);
+  assert.equal(history.length,1);assert.equal(history[0].amount,13000)
+ }
+ assert.equal(balance(snap),people*3000);
+ for(const d of peers){
+  const s=await d.state();
+  assert.equal(balance(s),balance(snap));assert.equal(s.rows.filter(r=>r.kind==='member').length,people*2)
+ }
+ const password=nonce(),bytes=await route('backup',{password},200,true);
+ const check=await start(port,2,fresh('delayed-restore',2));
+ await check.api('restore',upload(bytes,'인계.kdb',{password,confirm:'yes'}));
+ assert.deepEqual((await check.state()).rows,snap.rows);
+ console.log('PASS delayed source, IDs, payments, household links, repeat preview and restored records. Cash',people*3000,'history',people*13000)
+}
+
 await exercise(replacement);
 await exercise(separateBooks);
+await exercise(delayedSource);
