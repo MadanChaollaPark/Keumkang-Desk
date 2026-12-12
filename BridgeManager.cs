@@ -166,7 +166,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
             }
             case "/api/bridge/check":{
                 var input=await DeskServer.Body<SourceInput>(ctx,8192);
-                return await Readiness.Check(input,locator,ctx.RequestAborted);
+                return await Readiness.Check(input,locator,ctx.RequestAborted,store.SourceInfo);
             }
             case "/api/bridge/preview":
             case "/api/bridge/refresh":{

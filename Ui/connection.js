@@ -13,6 +13,27 @@ async function readBridge(route,payload,form){
   reviewBridge(p,route==='refresh')
  }finally{if(button?.isConnected)button.innerHTML=initial}
 }
+function sourceFormInput(data){
+ const installed=data.get('source')==='installed';
+ const input={installed,scope:chosenScope(data),localPlain:data.has('localPlain'),pin:data.get('pin')};
+ if(!installed)Object.assign(input,{server:data.get('server'),port:Number(data.get('port')),user:data.get('user'),password:data.get('password'),database:data.get('database')});
+ return input
+}
+function sourceCheckResult(c){
+ const names=xs=>xs.map(x=>esc(sourceNames[x]||x)).join(' · ');
+ const kind={tls:'인증서와 주소 확인',pin:'인증서 지문 확인',loopback:'이 PC 내부 연결'}[c.connection];
+ return `<p class="note ${c.ready?'':'warn'}">${kind?'<b>'+kind+'</b>　':''}${esc(c.message)}</p>
+  ${c.tables.length?`<p><b>인식한 표　${c.tables.length}개</b>　${names(c.tables)}</p>`:''}
+  ${c.incompatible?.length?`<p class="note warn"><b>필수 열 불일치</b>　${names(c.incompatible)}</p>`:''}
+  ${c.unavailable?.length?`<p class="hint"><b>표 없음 또는 권한 없음</b>　${names(c.unavailable)}</p>`:''}
+  <p class="hint">${esc(c.at)} 기준 · 신도와 거래 내역을 읽지 않았습니다. 금강과 해주 장부는 그대로입니다.</p>
+  ${!c.ready?sourceFallback():''}`
+}
+function sourceFallback(){
+ return `<section class="note"><b>기존 자료가 필요할 때</b>
+ <p>기존 주 PC의 금강에서 자료백업 → 외부백업을 실행하고 완성된 SQL 파일을 복사해 오세요. 백업을 적용한 뒤에는 해주 한 곳에서만 수납하세요.</p>
+ <div class="actions">${btn('SQL 백업 열기','bridgeFile','upload','soft')}${btn('외장 백업 찾기','externalFolder','search')}${btn('이 PC에서 찾기','knownBackup','search')}${!S.bridge?btn('엑셀 임시 조회','listOpen','file'):''}</div></section>`
+}
 actions.bridgeConnect=()=>{
  const present=S.status.installed;
  const choices=[...(present?[['installed','이 PC의 금강 설정 사용']]:[]),['manual','직접 입력 · 읽기 전용 계정']];
@@ -31,15 +52,30 @@ actions.bridgeConnect=()=>{
    ${field('서버 인증서 SHA-256 지문','pin','','text',{limit:110,placeholder:'기본 인증서를 사용할 때는 비워 두세요.'})}
    <label class="agree"><input type="checkbox" name="localPlain">이 PC에서만 실행되는 복사본입니다. 127.0.0.1 또는 ::1에만 암호화 예외를 허용합니다.</label>
   </details>
-  <p class="hint">서버가 닫혔거나 인증서로 확인할 수 없다면 SQL 백업 열기로 진행하세요.</p>`,'연결하고 미리 보기',async(data,form)=>{
-   const installed=data.get('source')==='installed';
-   const input={installed,scope:chosenScope(data),localPlain:data.has('localPlain'),pin:data.get('pin')};
-   if(!installed)Object.assign(input,{server:data.get('server'),port:Number(data.get('port')),user:data.get('user'),password:data.get('password'),database:data.get('database')});
-   await readBridge('preview',input,form)
+  <p class="hint">관리자가 새 TLS 주소를 제공했다면 ‘직접 입력’에서 전용 읽기 계정으로 확인하세요.</p>
+  <button type="button" class="btn soft" id="checkSourceForm">이 설정으로 연결만 점검</button>
+  <div id="sourceResult" aria-live="polite"></div>`,'연결하고 미리 보기',async(data,form)=>{
+   const result=form.querySelector('#sourceResult');result.replaceChildren();
+   try{await readBridge('preview',sourceFormInput(data),form)}
+   catch(e){if(!form.isConnected)return;result.innerHTML=sourceFallback();throw e}
   },'');
  const mode=$('#field-source');
  const toggle=()=>{const local=mode.value==='installed';$('#manualSource').disabled=local;$('#manualSource').hidden=local;$('#fromInstalled').hidden=!local};
- mode.onchange=toggle;toggle()
+ mode.onchange=toggle;toggle();
+ const form=$('#utility'),button=$('#checkSourceForm'),answer=$('#sourceResult'),submit=form.querySelector('[type=submit]');
+ let revision=0;
+ const reset=()=>{revision++;answer.replaceChildren();form.querySelector('.alert').hidden=true};
+ form.addEventListener('input',reset);form.addEventListener('change',reset);
+ button.onclick=async()=>{
+  if(button.disabled||submit.disabled||!form.reportValidity())return;
+  reset();const at=revision;button.disabled=submit.disabled=true;
+  answer.textContent='연결과 표 구성만 확인하고 있습니다…';
+  try{
+   const check=await api('bridge/check',sourceFormInput(new FormData(form)));
+   if(form.isConnected&&revision===at){answer.innerHTML=sourceCheckResult(check);answer.scrollIntoView({block:'nearest'})}
+  }catch(e){if(form.isConnected&&revision===at){answer.replaceChildren();problem(e)}}
+  finally{button.disabled=submit.disabled=false}
+ }
 };
 function backupOptions(){
  return `${backupScope()}
@@ -239,10 +275,7 @@ actions.checkInstalled=async()=>{
  const area=$('#probe');
  const check=await api('bridge/check',{installed:true});
  if(!area.isConnected)return;
- const content=`<p class="note ${check.ready?'':'warn'}">${esc(check.message)}</p>
-  ${check.tables.length?`<p><b>인식한 표　${check.tables.length}개</b></p><p>${check.tables.map(x=>esc(sourceNames[x]||x)).join(' · ')}</p>`:''}
-  <p class="hint">${esc(check.at)} 기준 · 실제 자료와 금액은 아직 확인하지 않았습니다. 금강과 해주 모두 장부를 변경하지 않았습니다.</p>`;
- showLayer('금강 연결 점검',content,btn('닫기','close')+(check.ready?btn('금강 DB 연결','bridgeConnect','db','primary'):btn('SQL 백업 열기','bridgeFile','upload','primary')),'narrow')
+ showLayer('금강 연결 점검',sourceCheckResult(check),btn('닫기','close')+btn('금강 DB 연결','bridgeConnect','db',check.ready?'primary':''),'narrow')
 };
 
 function humanWarning(text){

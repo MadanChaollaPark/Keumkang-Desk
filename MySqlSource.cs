@@ -44,7 +44,11 @@ internal sealed class SourceInput
     }
     public string Site()=>SourceLocator.SourceId(Server,Port,Database);
 }
-internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,string At,bool Live,bool Consistent);
+internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,string At,bool Live,bool Consistent)
+{
+    public string[] Unavailable {get;init;}=[];
+    public string[] Incompatible {get;init;}=[];
+}
 
 internal static class MySqlSource
 {
@@ -175,8 +179,10 @@ internal static class MySqlSource
                 match[key]=Import.Fields[key].Count(fields.Fields.Contains);
             }
             await tx.RollbackAsync(ct);
-            if(!match.ContainsKey("sindo1")&&!match.ContainsKey("sindo2"))throw new DeskError("신도 자료에 필요한 열을 찾지 못했습니다.");
-            return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent);
+            return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent){
+                Unavailable=wanted.Where(t=>!schema.ContainsKey(t)).ToArray(),
+                Incompatible=wanted.Where(t=>schema.ContainsKey(t)&&!match.ContainsKey(t)).ToArray()
+            };
         }
         if(SourceScope.Description(input.Scope) is { } scopeNote)notes.Add(scopeNote);
         var inventory=new SourceInventory();

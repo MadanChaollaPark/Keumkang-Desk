@@ -65,7 +65,7 @@ try {
         Register-DeskTest tls-dump
         Register-DeskTest serial-live
         Register-DeskTest source-scope
-        if ($Browser) { foreach ($name in 'mysql-ui','catalog','legacy-voids') { Register-DeskTest $name } }
+        if ($Browser) { foreach ($name in 'mysql-ui','source-check','catalog','legacy-voids') { Register-DeskTest $name } }
     }
     if ($Scale) {
         Register-DeskTest interrupted-postings
