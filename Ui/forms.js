@@ -122,7 +122,7 @@ function edit(kind,v={}){
  if(kind==='ledger'){
   const base=openPayment;
   if(base){
-   html=`<div class="note wide">${esc(person(base))} · ${esc(base.name)}<br>남은 금액 <b>${won(balance(base))}</b></div>`;submit='입금 저장'
+   html=`${priorPaymentNote(base)}<div class="note wide">${esc(person(base))} · ${esc(base.name)}<br>남은 금액 <b>${won(balance(base))}</b></div>`;submit='입금 저장'
   }else html=select('입출금','flow',r.flow||'in',[['in','수입'],['out','지출']])+select('계정과목','category',r.category||'',accountOptions(r.flow))+
      field('거래 내용','name',r.name,'text',{required:true,wide:true,placeholder:'예: 대웅전 시주'})+personLink('신도 / 거래처');
   html+=field('금액','amount',r.amount,'money',{required:true,min:1,max:base?balance(base):undefined})+field('거래일','day',S.today,'date',{required:true})+

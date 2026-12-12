@@ -95,6 +95,7 @@ try{
   log('scheduled change reached final desk; no write-back to source');
  },{tls:true});
  await main.api('bridge/refresh',{},503);
+ for(const d of desks)assert.equal((await d.state()).sourceAttention,true);
  log('server stopped, writing counters on local book');
  await openRound();
  await until(async()=>!!(await main.api('status')).bridgeOptions.issue,'source offline');
@@ -107,6 +108,7 @@ try{
  await main.api('bridge/apply',{ticket:preview.ticket,recheck:true});
  const status=await main.api('status');assert.equal(status.bridgeOptions.minutes,0);
  const confirmed=await active();assert.equal(confirmed.bridge.mode,'file');
+ for(const d of desks)assert.equal((await d.state()).sourceAttention,false);
  const password=nonce();
  const exported=await main.api('backup',{password},200,true);
  await deskTest(async blank=>{

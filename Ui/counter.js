@@ -168,7 +168,7 @@ function reviewCounter(heading,member,cmd){
   <label class="agree"><input type="checkbox" name="additional" required>이미 저장한 내역과 다른 건임을 확인했습니다.</label>`:'';
  cmd.picks=related.map(x=>({id:x.id,rev:x.rev}));
  const coaching=lessonReview(cmd);
- formLayer(heading+' 확인',`${coaching}<div class="counterCheck">${summary.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>${duplicate}
+ formLayer(heading+' 확인',`${coaching}<div class="counterCheck">${summary.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>${carriedRequest?.originId?balanceSourceCare():''}${duplicate}
  <label class="agree"><input name="confirmed" type="checkbox" required>신청자와 실제로 받은 금액이 맞습니다.</label>
  <button id="counterEdit" class="btn" type="button">${ico('edit')}다시 입력</button>`,'확인하고 저장',async(d,form)=>{
   const back=form.querySelector('#counterEdit');back.disabled=true;

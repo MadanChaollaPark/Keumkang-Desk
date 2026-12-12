@@ -96,7 +96,7 @@ actions.bridgeRefresh=async()=>{
  showLayer('금강 DB 갱신',`<p class="note" id="checking">저장된 설정으로 최신 자료를 읽고 있습니다. 현재 해주 장부는 그대로입니다.</p>`);
  const progress=$('#checking');
  try{await readBridge('refresh',{},progress)}
- catch(e){if(progress.isConnected){progress.textContent='불러오지 못했습니다. 현재 해주 장부로 계속 일할 수 있습니다.';problem(e)}}
+ catch(e){if(progress.isConnected){progress.textContent='불러오지 못했습니다. 새 접수는 해주에서 계속할 수 있습니다. 이전 미납은 원본을 대조하세요.';problem(e);await refreshBridge()}}
 };
 actions.bridgeForget=async()=>{
  if(!confirm('저장한 금강 연결 정보를 이 PC에서 지울까요? 자동 갱신은 멈추고 이미 불러온 장부와 새 접수는 남습니다.'))return;
@@ -289,9 +289,10 @@ function scopeLabel(value){
 function ledgerScopeNote(){
  const b=S.bridge;
  if(!b)return '';
- if(b.scope!=='all')return '마지막 금강 읽기 범위는 ‘'+scopeLabel(b.scope)+'’입니다. 이전 회계에 빠진 기간이 있을 수 있습니다.';
- if(!b.counts?.suib)return '마지막 금강 읽기에서 이전 회계 행을 확인하지 못했습니다. 원본과 대조하세요.';
- return ''
+ const info=S.sourceAttention?'금강 갱신 확인 필요 · 마지막 반영분을 사용합니다. ':'';
+ if(b.scope!=='all')return info+'마지막 금강 읽기 범위는 ‘'+scopeLabel(b.scope)+'’입니다. 이전 회계에 빠진 기간이 있을 수 있습니다.';
+ if(!b.counts?.suib)return info+'마지막 금강 읽기에서 이전 회계 행을 확인하지 못했습니다. 원본과 대조하세요.';
+ return info.trim()
 }
 function backupScope(){
  const current=S.bridge?.scope||'all',year=/^year-\d{4}$/.test(current)?current.slice(5):'';

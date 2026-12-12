@@ -14,6 +14,16 @@ function previousStamp(){
  if(b.mode==='file')return b.dumpedAt?'금강 백업 기준 '+b.dumpedAt:'금강 백업 날짜 미확인 · 읽은 시각 '+b.at;
  return '금강 DB 마지막 읽기 '+b.at
 }
+function balanceSourceCare(){
+ const b=S.bridge;
+ if(!b)return '';
+ const when=b.mode==='db'?b.at:b.dumpedAt;
+ const reason=S.sourceAttention?'금강 갱신 확인 필요':b.scope==='people'||!b.counts?.haengsa?
+  '최근 반영에 금강 행사가 없습니다':!when?'금강 백업 날짜 미확인':b.lastDatedSource&&when<b.lastDatedSource?
+  '이전보다 오래된 금강 자료':when.slice(0,10)!==S.today?'오늘 확인한 금강 자료가 아닙니다':'';
+ if(!reason)return '';
+ return `<p class="note warn wide sourceAttention"><b>${esc(reason)}</b>　이전 미납은 담당자와 원본을 대조한 뒤 받으세요.</p>`
+}
 function previousCounter(member,previous){
  if(!member?.id||S.status.demo)return '';
  const b=S.bridge,{open,held}=previous,hasItems=open.length||held.length;
@@ -27,6 +37,7 @@ function previousCounter(member,previous){
  return `<section class="counterSource ${hasItems?'withPrevious':''}">
   <div class="grow">${hasItems?`<h3>${esc(title)}${held.length?'　'+badge('대조 '+fmt(held.length)+'건','sand'):''}</h3>
    <p class="sourceCare">해주에 새로 접수하지 마세요. 이전 미납은 원장과 대조한 뒤 이어받아야 합니다.</p>`:''}
+   ${hasItems||rows('request').some(r=>r.originId&&r.link===member.id)?balanceSourceCare():''}
    <p>${esc(previousStamp())}${note?'　·　'+esc(note):''}</p></div>
   <div class="actions">${hasItems?btn('금강 미납 확인','previousCounter','book','soft',member.id):''}
    ${btn('납부 내역','statement','wallet','',member.id)}</div>
@@ -39,7 +50,7 @@ actions.previousCounter=id=>{
  const pages=Math.max(1,Math.ceil(list.length/15));
  const render=index=>{
   const lines=list.slice(index*15,index*15+15);
-  showLayer('금강 미납 확인',`<p class="note"><b>${esc(member.name)}</b>　${esc(counterCaption(member))}<br>${esc(previousStamp())}</p>
+  showLayer('금강 미납 확인',`<p class="note"><b>${esc(member.name)}</b>　${esc(counterCaption(member))}<br>${esc(previousStamp())}</p>${balanceSourceCare()}
    <p class="note warn">${restricted?'담당자에게 아래 금강 내역 번호를 알려 주세요. 주 PC에서 대조해 이어받은 뒤 이 창구에서 새로 고침을 누르세요.':
     '이전 접수일과 금액을 원장과 대조하세요. 이어받기를 마친 후 실제로 받은 돈만 해주 미납금에 입금하세요.'}</p>
    ${lines.map(r=>`<section class="dueCard"><div class="grow"><b>${esc(r.name)}</b>
@@ -59,5 +70,5 @@ actions.previousCounter=id=>{
 };
 function priorPaymentNote(target){
  if(!target?.originId)return '';
- return `<p class="note wide">금강에서 이어받은 접수입니다. 동참금 ${won(target.amount)} 중 이전 수납분 ${won(target.openingPaid)}, 해주에서 받은 금액 ${won(localPaid(target))}입니다. 지금 받은 돈만 입력하세요.</p>`
+ return `${balanceSourceCare()}<p class="note wide">금강에서 이어받은 접수입니다. 동참금 ${won(target.amount)} 중 이전 수납분 ${won(target.openingPaid)}, 해주에서 받은 금액 ${won(localPaid(target))}입니다. 지금 받은 돈만 입력하세요.</p>`
 }

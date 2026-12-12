@@ -132,6 +132,7 @@ internal sealed class DeskServer
 {
     readonly Store store;
     readonly Sharing net;
+    volatile BridgeManager? primaryBridge;
     readonly bool demo;
     readonly SemaphoreSlim manage=new(1,1);
     readonly Dictionary<string,(byte[] Bytes,string ContentType)> assets=new();
@@ -205,6 +206,7 @@ internal sealed class DeskServer
         var source=new SourceLocator(quiet?store.Folder:null);
         var picker=new BackupPicker(quiet?store.Folder:null);
         var transfer=new BridgeManager(store,source,picker);
+        primaryBridge=transfer;
         var portable=new PortableCopy(store,quiet);
         var kits=new DeskKits(store,net,quiet);
         bool ClientSetup()=>!demo&&books.Current.Id=="main"&&books.RecoverySource==null;
@@ -465,8 +467,9 @@ internal sealed class DeskServer
         var r=ctx.Request;
         if(r.Path=="/api/state" && HttpMethods.IsGet(r.Method)){
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
-            if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit,maskContacts));
-            return Json(store.State(since,r.Query["instance"],admin,maskContacts));
+            bool attention=primaryBridge?.Attention==true;
+            if(int.TryParse(r.Query["limit"],out int limit))return Json(store.SyncPage(since,r.Query["instance"],admin,limit,maskContacts,attention));
+            return Json(store.State(since,r.Query["instance"],admin,maskContacts,attention));
         }
         if(r.Path=="/api/check-receipts"&&HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부를 다시 확인하세요.",409);

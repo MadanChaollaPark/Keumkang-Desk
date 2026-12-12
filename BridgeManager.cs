@@ -17,6 +17,9 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
     volatile string? issue;
     volatile string? next;
     volatile bool checking;
+    volatile bool manualWarning;
+    // The shared view gets only a warning bit, with no connection error or account data.
+    public bool Attention=>manualWarning||issue!=null;
     DateTime due;
     static bool Interval(int n)=>n is 0 or 5 or 15 or 30 or 60;
     void Schedule(int n){
@@ -24,7 +27,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         due=DateTime.UtcNow.AddMinutes(minutes);
         next=minutes==0?null:due.AddHours(9).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
     }
-    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking};
+    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking,attention=Attention};
     public async Task Run(SemaphoreSlim manage,Func<bool> primary,CancellationToken ct)
     {
         if(File.Exists(SavedPath)&&store.SourceInfo?.Mode=="db"){
@@ -46,7 +49,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                     var source=await MySqlSource.Read(input.Resolve(locator),ct);
                     ct.ThrowIfCancellationRequested();
                     store.ApplyScheduled(source);
-                    issue=null;Schedule(minutes);
+                    issue=null;manualWarning=false;Schedule(minutes);
                 }catch(DeskError ex){
                     issue=ex.Message;
                     Schedule(ex.Status is 503 or 504?minutes:0);
@@ -171,12 +174,19 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
             case "/api/bridge/preview":
             case "/api/bridge/refresh":{
                 pending=null;
-                var input=path.EndsWith("refresh",StringComparison.Ordinal)?Load():await DeskServer.Body<SourceInput>(ctx,8192);
-                var resolved=input.Resolve(locator);
-                if(store.SourceInfo is { } previous&&previous.Site!=resolved.Site()&&!previous.Site.StartsWith("FILE",StringComparison.Ordinal))
-                    throw new DeskError("이 장부와 다른 금강 연결입니다. 장부 코드를 먼저 확인하세요.",409);
-                var source=await MySqlSource.Read(resolved,ctx.RequestAborted);
-                return Hold(source,input);
+                bool refresh=path.EndsWith("refresh",StringComparison.Ordinal);
+                try{
+                    var input=refresh?Load():await DeskServer.Body<SourceInput>(ctx,8192);
+                    var resolved=input.Resolve(locator);
+                    if(store.SourceInfo is { } previous&&previous.Site!=resolved.Site()&&!previous.Site.StartsWith("FILE",StringComparison.Ordinal))
+                        throw new DeskError("이 장부와 다른 금강 연결입니다. 장부 코드를 먼저 확인하세요.",409);
+                    var source=await MySqlSource.Read(resolved,ctx.RequestAborted);
+                    return Hold(source,input);
+                }catch(DeskError) when(refresh){
+                    // A later preview alone does not advance what the desks use.
+                    if(store.SourceInfo?.Mode=="db")manualWarning=true;
+                    throw;
+                }
             }
             case "/api/bridge/compare-pick":
             case "/api/bridge/pick":{
@@ -237,7 +247,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal),recheck:action.Recheck);
                 pending=null;
                 string? warning=null;
-                issue=null;Schedule(0);
+                issue=null;manualWarning=false;Schedule(0);
                 try{
                     if(item.Input!=null&&action.Remember){
                         Save(item.Input,item.Preview.Source.Site,action.Minutes);

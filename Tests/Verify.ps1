@@ -66,7 +66,7 @@ try {
         Register-DeskTest serial-live
         Register-DeskTest transition-route
         Register-DeskTest source-scope
-        if ($Browser) { foreach ($name in 'mysql-ui','source-check','catalog','legacy-voids') { Register-DeskTest $name } }
+        if ($Browser) { foreach ($name in 'mysql-ui','source-check','source-outage','catalog','legacy-voids') { Register-DeskTest $name } }
     }
     if ($Scale) {
         Register-DeskTest interrupted-postings

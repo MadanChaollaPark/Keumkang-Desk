@@ -56,6 +56,7 @@ await withMaria(async({query,client,seed,pin,dump})=>{
 },{tls:true});
 await deskTest(async({api,state,save})=>{
  await api('bridge/refresh',{},503);
+ assert((await state()).sourceAttention);
  assert.deepEqual((await state()).rows,snapshot.rows);
  await save({kind:'member',name:'연결 중단 후 접수'});
  const p=await api('bridge/file',upload(backup,'backup_2026.sql'));
@@ -63,6 +64,6 @@ await deskTest(async({api,state,save})=>{
  await api('bridge/apply',{ticket:p.ticket});
  assert.equal((await state()).rows.length,7);
  assert((await state()).rows.some(r=>r.name==='연결 중단 후 접수'));
- assert.equal((await api('bridge/status')).info.mode,'file');
+ assert.equal((await api('bridge/status')).info.mode,'file');assert(!(await state()).sourceAttention);
  console.log('PASS after server shutdown, previous data and new local work retained through SQL fallback');
 },{folder});

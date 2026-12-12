@@ -13,7 +13,7 @@ internal sealed partial class Store
         if(row.Deleted)return new Row{Id=row.Id,Kind=row.Kind,Rev=row.Rev,Deleted=true};
         return maskContacts?CounterView(row):row;
     }
-    public object SyncPage(long since,string? from,bool admin,int limit,bool maskContacts=false)
+    public object SyncPage(long since,string? from,bool admin,int limit,bool maskContacts=false,bool attention=false)
     {
         if(limit is <1 or >4000)throw new DeskError("한 번에 읽을 수 있는 양은 1 ~ 4,000건입니다.");
         lock(gate){
@@ -37,7 +37,7 @@ internal sealed partial class Store
                     list.Add(ForDesk(row,admin,maskContacts));
                 }
             }
-            return new {instance,version=more?list[^1].Rev:version,through=version,reset,more,bridge,PositionWarning,directory=DirectoryStatus(admin),rows=list,
+            return new {instance,version=more?list[^1].Rev:version,through=version,reset,more,bridge,sourceAttention=attention&&bridge!=null,PositionWarning,directory=DirectoryStatus(admin),rows=list,
                 today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }

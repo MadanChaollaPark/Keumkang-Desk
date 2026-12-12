@@ -99,13 +99,13 @@ internal sealed partial class Store : IDisposable
     }
     public bool Empty {get{lock(gate)return rows.Count==0;}}
     public string Instance=>instance;
-    public object State(long since, string? from,bool admin=true,bool maskContacts=false)
+    public object State(long since, string? from,bool admin=true,bool maskContacts=false,bool attention=false)
     {
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
             IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
             if(!admin)data=data.Where(x=>Visible(x,false)).Select(x=>ForDesk(x,false,maskContacts));
-            return new {instance,version,reset,bridge,PositionWarning,directory=DirectoryStatus(admin),rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
+            return new {instance,version,reset,bridge,sourceAttention=attention&&bridge!=null,PositionWarning,directory=DirectoryStatus(admin),rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
     public Change[] History(int take=250)

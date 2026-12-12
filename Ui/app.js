@@ -110,11 +110,11 @@ function sync(force=false){
    throw e
   }
   if(S.revoked||screenEnded)return false;
-  const changed=force||listKey(S.directory)!==listKey(response.directory)||S.positionWarning!==response.positionWarning||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
+  const changed=force||listKey(S.directory)!==listKey(response.directory)||S.positionWarning!==response.positionWarning||S.sourceAttention!==response.sourceAttention||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
   S.connected=true;S.revoked=false;S.releaseMismatch=false;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
-  S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.directory=response.directory;S.positionWarning=response.positionWarning;S.today=response.today;S.lunar=response.lunar;
+  S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.sourceAttention=response.sourceAttention;S.directory=response.directory;S.positionWarning=response.positionWarning;S.today=response.today;S.lunar=response.lunar;
   if(changed){indexRows();S.month||=S.today.slice(0,7);S.picked||=S.today;await ensureCalendar(S.today.slice(0,7))}
   statusMark(S.status.seat?'주 PC 연결 대기':S.status.network.client?'주 PC 연결됨':S.status.network.hosting?'공유 중':'이 PC에 저장');
   return changed
