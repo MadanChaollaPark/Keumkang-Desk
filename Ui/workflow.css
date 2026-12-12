@@ -93,3 +93,10 @@
 .rosterTable .singleCheck{display:flex;gap:8px;align-items:center;white-space:nowrap}
 .rosterTable td,.rosterTable th{padding:12px 10px}
 #hits>button[aria-selected=true],.matches>button[aria-selected=true]{background:var(--light);box-shadow:inset 3px 0 var(--primary)}
+.dayProof{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.dayProof .field{flex:1 1 158px;min-width:0}
+.dayProof .btn{min-height:42px}
+#proofDayResult .scroll{max-height:290px;border-radius:8px}
+#proofDayResult :is(th,td):last-child{text-align:right;font-variant-numeric:tabular-nums}
+#proofDayResult .pagebar{padding:8px 1px;flex-wrap:wrap;gap:8px}
+#proofDayResult .pagebar button{min-height:33px}

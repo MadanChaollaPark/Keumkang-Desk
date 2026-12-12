@@ -205,7 +205,7 @@ document.addEventListener('input',e=>{
  if(t.id==='lookup')globalResults(t);
  if(t.id==='counterFind')findCounterPerson(t);
  if(t.id==='filterTerm'){S.search=t.value;S.pageIndex=0;listBody()}
- if(t.closest('#layer form')&&!t.matches('[name=proofTerm],#issueTerm,#issueActionable'))S.dirty=true;
+ if(t.closest('#layer form')&&!t.matches('[name=proofTerm],#proofDay,#proofAmount,#issueTerm,#issueActionable'))S.dirty=true;
  if(t.dataset.picker!==undefined)pickerInput(t)
 });
 document.addEventListener('change',e=>{
