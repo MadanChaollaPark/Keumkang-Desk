@@ -89,3 +89,10 @@
  #paper .cashReport th:nth-child(2),#paper .cashReport th:last-child{width:8%}
  #paper .cashReport tr{break-inside:avoid}
 }
+
+.overlapPair{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+.overlapPair summary{cursor:pointer;line-height:1.7}
+.overlapPair summary .badge{margin-right:10px}
+.overlapPair summary>span:last-child{display:block;font-size:.93em;margin:4px 0 0 16px;color:var(--muted)}
+.overlapPair h3{font-size:16px;margin:18px 0 4px}
+#overlapSummary{margin:14px 0}

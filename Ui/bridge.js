@@ -30,7 +30,7 @@ function bridgeState(){
  ${b.mode==='file'?`<p>SQL 백업 시각　<strong>${esc(b.dumpedAt||'날짜 표시 없음')}</strong>${b.fileId?'　·　파일 지문 '+esc(b.fileId):''}</p>`:''}
  <p>마지막 읽기　<strong>${esc(b.at)}</strong>　·　${esc(scopeLabel(b.scope))}${o.next?'　·　다음 확인 '+esc(o.next):''}</p>
  <p>추가 ${fmt(b.added)}건　갱신 ${fmt(b.updated)}건${b.linked?' (신도 연결 '+fmt(b.linked)+'명 포함)':''}　유지 ${fmt(b.same)}건　보류 ${fmt(b.held+b.skipped)}건　원본에서 찾지 못함 ${fmt(b.absent)}건</p></div>
- ${S.status.admin?`<div class="actions">${o.saved?btn('지금 갱신','bridgeRefresh','refresh','primary'):''}${o.minutes?btn('자동 갱신 중지','bridgePause'):''}${o.saved?btn('연결 정보 지우기','bridgeForget','','subtle'):''}</div>`:''}
+ ${S.status.admin?`<div class="actions">${o.saved?btn('지금 갱신','bridgeRefresh','refresh','primary'):''}${overlapButton()}${o.minutes?btn('자동 갱신 중지','bridgePause'):''}${o.saved?btn('연결 정보 지우기','bridgeForget','','subtle'):''}</div>`:''}
  </section>${paused?`<p class="note warn"><b>이전 행사 ${fmt(paused)}건 수납 보류</b>　주 PC에서 최신 행사 명단과 금액을 대조해 주세요. 보류된 접수는 확인 전까지 입금할 수 없습니다.</p>`:''}${S.status.admin?sourceInventory(b.coverage):''}`:'')+(o.issue?`<p class="note warn">${esc(o.issue)} 마지막으로 불러온 자료는 계속 사용할 수 있습니다.</p>`:'')+(different?'<p class="note warn">이 PC의 금강 코드와 해주에서 불러온 장부의 코드가 다릅니다. 담당자와 확인해 주세요.</p>':'')
 }
 function bridgeView(){

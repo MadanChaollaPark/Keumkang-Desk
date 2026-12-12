@@ -83,7 +83,7 @@ function financeView(){
  `<div class="panel financeFilter">${source}${period}<span class="grow"></span>${dates}</div>`+
  (prior?`<div class="note warn">금강 원본의 이전 자료만 집계합니다. 해주에서 받은 돈은 포함하지 않습니다. 금강 삭제 내역 ${fmt(removed)}건, 대조 필요 ${fmt(review.length)}건을 제외했습니다. ${btn('원본 대조','previousCheck','book','mini')}</div>`:financeLink())+
  (start&&end&&start>end?'<p class="note warn">종료일을 시작일 이후로 변경하세요.</p>':'')+
- financeStats(t)+`<section class="panel registry reportCard"><div class="panelHead"><div><h2>${esc(title)}</h2><small>${esc(caption)}</small></div><div class="actions">${btn('인쇄','printBook','print') }${S.status.admin?btn('CSV','csvBook','download'):''}</div></div>
+ financeStats(t)+`<section class="panel registry reportCard"><div class="panelHead"><div><h2>${esc(title)}</h2><small>${esc(caption)}</small></div><div class="actions">${overlapButton()}${btn('인쇄','printBook','print') }${S.status.admin?btn('CSV','csvBook','download'):''}</div></div>
  <div class="tabs">${reportGroups.filter(([k])=>!prior||k!=='operator').map(([k,label])=>`<button type="button" class="${book.group===k?'selected':''}" data-fn="bookGroup" data-arg="${k}">${label}</button>`).join('')}</div>
  <div class="scroll"><table><thead><tr>${headers.map((x,i)=>`<th class="${i>=(book.group==='journal'?6:2)?'num':''}">${x}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>
  ${list.length?'':empty('선택한 기간의 거래가 없습니다.','book','다른 기준일이나 장부를 선택하세요.')}
