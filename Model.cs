@@ -113,7 +113,7 @@ internal sealed partial record Row
         if(Kind!="ledger")RequestId=null;
         if(Kind!="history")LegacyDue=null;
         if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
-        AnnualDates();MemberDetails();
+        AnnualDates();MemberDetails();EventFields();
         if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }

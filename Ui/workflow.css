@@ -32,3 +32,34 @@
 #batchRange{margin-top:15px}
 .viewOnly :is([data-fn=new],[data-fn=edit],[data-fn=pay],[data-fn=void],[data-fn=complete],[data-fn=donate],[data-fn=family],[data-fn=spiritFor],[data-fn=requestFor],[data-fn=eventRequest],[data-fn=memorial],[data-fn=carry],[data-fn=importAgenda],[data-fn=priorPrayer]){display:none}
 .viewOnly .shortcuts,.viewOnly .quick:has(.shortcuts){display:none}
+
+.modal.largeModal{width:min(100%,852px)}
+.viewOnly [data-fn=enroll]{display:none}
+.slotFilters,.slotStatus,.slotPager,.choiceSummary,#enrollChips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.slotFilters{margin:16px 0}
+.slotFilters input{flex:1;min-width:170px}
+.slotFilters select{width:auto;max-width:100%}
+.slotGrid{display:grid;gap:9px;grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+.slotGrid .hint{grid-column:1/-1}
+.slot{display:flex;flex-direction:column;gap:1px;padding:7px 4px;font-size:13px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--hint)}
+.slot b{font-size:17px}
+.slot span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.slot.free{color:var(--muted);border-style:dashed;background:white}
+.slot.taken{color:var(--active);background:var(--light)}
+.slot.debt{color:#924618;background:#fff4e4;border-color:#f8dfb7}
+.slot:hover{border:1px solid var(--primary)}
+.slotPager{justify-content:center;margin-top:16px}
+.slotPager span,#enrollCount{font-size:13px;color:var(--muted)}
+.slotPager .btn:disabled,.choicePanel .btn:disabled{cursor:default}
+.choicePanel{border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.choicePanel .slotStatus{padding:8px 12px;background:var(--hint);border-bottom:1px solid var(--line)}
+#enrollList{max-height:190px;overflow:auto}
+#enrollList .singleCheck{padding:9px 12px;border-bottom:1px solid var(--line)}
+#enrollList .singleCheck:hover{background:var(--hint)}
+#enrollList .singleCheck:has(input:checked){background:var(--light)}
+#enrollList .singleCheck span{margin-left:auto;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#enrollList p{margin:13px}
+.choiceSummary,#representative,#enrollTotal{margin:15px 0}
+#enrollChips{flex:1;gap:5px;max-height:90px;overflow:auto}
+#enrollChips button{padding:4px 9px;background:var(--light);color:var(--primary);border-radius:15px;max-width:100%;white-space:normal;font-size:13px}
+#enrollChips small{color:var(--muted)}

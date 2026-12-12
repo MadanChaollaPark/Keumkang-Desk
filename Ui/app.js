@@ -57,7 +57,7 @@ function indexRows(){
 function includes(row,needle,direct=false){
  if(!needle)return true;
  const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
- const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.intention,l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
+ const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
  return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
 }
 function matchPeople(kind,q,limit,ok=()=>true){
@@ -130,7 +130,7 @@ function go(p,opt={}){
  if(!sections.some(v=>v[0]===p))return;
  if(!closeLayer())return;
  document.body.classList.remove('menu-open');
- Object.assign(S,{page:p,pageIndex:0,group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
+ Object.assign(S,{page:p,pageIndex:0,event:'',group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
  draw();window.scrollTo(0,0);$('#page').focus({preventScroll:true})
 }
 function globalResults(input){

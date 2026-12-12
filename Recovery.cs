@@ -48,7 +48,8 @@ internal sealed partial class Store
         foreach(var r in active.Values){
             var copy=r with {};copy.Normalize();
             if(!Link(r.Link,"member")||r.Link==r.Id||!Link(r.EventId,"event")||!Link(r.SpiritId,"spirit")||
-                !Link(r.RequestId,"request")||!Link(r.OriginId,"history")||
+                !Link(r.RequestId,"request")||!Link(r.OriginId,"history")||!Link(r.RenewedFrom,"request")||
+                r.Participants?.Any(id=>!Link(id,"member"))==true||
                 r.Kind=="member"&&r.Link!=null&&active[r.Link].Link!=null||
                 r.OpeningPaid<0||r.OpeningPaid>r.Amount||r.OpeningPaid>0&&(r.OriginId==null||r.Kind!="request"))throw errors;
             if(r.RequestId!=null){

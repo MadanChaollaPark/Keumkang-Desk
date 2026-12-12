@@ -104,10 +104,9 @@ internal sealed partial class Store : IDisposable
         }
         if(r.EventId!=null && Find(r.EventId)?.Kind!="event")throw new DeskError("행사를 다시 선택해 주세요.");
         if(r.SpiritId!=null && Find(r.SpiritId)?.Kind!="spirit")throw new DeskError("영가를 다시 선택해 주세요.");
+        CheckEvent(r);
         if(r.Kind=="request"){
             if(Paid(r.Id)>r.Amount)throw new DeskError("이미 받은 금액보다 작습니다. 먼저 입금 내역을 정정해 주세요.");
-            if(r.Place!=null && r.EventId!=null && rows.Values.Any(x=>!x.Deleted&&x.Id!=r.Id&&x.EventId==r.EventId&&x.Place==r.Place))
-                throw new DeskError("같은 행사의 등번호 또는 위패 번호가 이미 사용 중입니다.");
         }
         if(r.Kind=="ledger" && r.RequestId!=null){
             var req=Find(r.RequestId);
@@ -135,7 +134,7 @@ internal sealed partial class Store : IDisposable
             if(input.Op=="void"){
                 if(old==null || old.Kind=="office")throw new DeskError("취소할 수 없습니다.");
                 if(old.Kind=="ledger" && !admin)throw new DeskError("회계 내역 취소는 주 PC에서만 가능합니다.",403);
-                if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id || x.OriginId==r.Id)))
+                if(rows.Values.Any(x=>!x.Deleted && (x.Link==r.Id || x.RequestId==r.Id || x.EventId==r.Id || x.SpiritId==r.Id || x.OriginId==r.Id || x.Participants?.Contains(r.Id)==true || x.RenewedFrom==r.Id)))
                     throw new DeskError("연결된 가족, 영가, 접수 또는 입금 내역이 있습니다. 연결 내역부터 확인해 주세요.");
                 var reason=Util.Clean(input.Reason,300)??throw new DeskError("취소 사유를 적어 주세요.");
                 list.Add(old with {Deleted=true,VoidReason=reason});
@@ -145,7 +144,7 @@ internal sealed partial class Store : IDisposable
                 if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
                 r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;
                 r.OpeningPaid=old?.OpeningPaid??0;r.OriginId=old?.OriginId;r.OriginHash=old?.OriginHash;r.ReviewNote=old?.ReviewNote;
-                r.Series=old?.Series;r.Sequence=old?.Sequence;
+                r.Series=old?.Series;r.Sequence=old?.Sequence;r.Participants=old?.Participants;r.RenewedFrom=old?.RenewedFrom;
                 if(r.Kind=="plan")r.SpiritId=old?.SpiritId;
                 if(old is {Kind:"request",OriginId:not null}&&(old.Amount!=r.Amount||old.Link!=r.Link))
                     throw new DeskError("이어받은 접수의 금액과 신청자는 미납 대조에서 확인하세요.");
@@ -161,10 +160,7 @@ internal sealed partial class Store : IDisposable
                 if(input.Paid!=0){
                     if(old!=null || r.Kind!="request" || input.Paid<0 || input.Paid>r.Amount || !Util.Date(input.Day))
                         throw new DeskError("입금액과 입금일을 확인해 주세요.");
-                    var payment=new Row{Kind="ledger",Id=Util.Id(),RequestId=r.Id,Link=r.Link,Guest=r.Guest,Name=r.Name,Amount=input.Paid,
-                        Day=input.Day,Category=r.Category??"동참금",Flow="in",Method=input.Method??"현금"};
-                    payment.Normalize();
-                    list.Add(payment);
+                    list.Add(Payment(r,input.Paid,input.Day,input.Method));
                 }
             }else throw new DeskError("처리 종류가 올바르지 않습니다.");
             Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce);

@@ -39,6 +39,7 @@ internal sealed partial class Store
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var (list,action)=cmd.Op switch{
+                "enroll"=>Enroll(cmd),
                 "household"=>Household(cmd,admin),
                 "memorial"=>ScheduleMemorial(cmd),
                 "carry"=>Carry(cmd),

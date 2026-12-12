@@ -154,7 +154,7 @@ actions.print=id=>{
  if(r.kind==='spirit')return paper('위패',`<div class="tabletborder"><div>${esc([r.category,r.name,'영가'].filter(Boolean).join(' '))}</div><small>복위 ${esc(person(r))}</small></div>`,'tablet');
  if(r.kind==='request'){
    const applicant=find(r.link),spirit=find(r.spiritId);
-   const family=applicant?rows('member').filter(p=>p.id===(applicant.link||applicant.id)||p.link===(applicant.link||applicant.id)).sort((a,b)=>Number(!!a.link)-Number(!!b.link)):[];
+   const family=r.participants?r.participants.map(find).filter(Boolean):applicant?rows('member').filter(p=>p.id===(applicant.link||applicant.id)||p.link===(applicant.link||applicant.id)).sort((a,b)=>Number(!!a.link)-Number(!!b.link)):[];
    return paper('축원문',`<div class="prayer"><p>${esc(r.day)} ${esc(r.end?' ~ '+r.end:'')}</p><h2>${esc(r.name)}</h2><p>${esc(applicant?.address)}</p><h3>신청자　${esc(person(r))}</h3>
    ${spirit?'<p>영가　'+esc(spirit.name)+'</p>':''}${family.map(p=>`<p>${esc([p.relation,p.name,p.dharma,p.calendar,p.day].filter(Boolean).join('　'))}</p>`).join('')}<div>${esc(r.intention)}</div></div>`)
  }
@@ -163,7 +163,7 @@ actions.print=id=>{
   const family=rows('member').filter(p=>p.id===(r.link||r.id)||p.link===(r.link||r.id)).sort((a,b)=>Number(!!a.link)-Number(!!b.link));
   return paper('신도 가족 명부',gridPrint(['관계','이름','불명','생년월일','연락처'],family.map(p=>[p.relation,p.name,p.dharma,p.day,p.phone||p.land])))
  }
- if(r.kind==='event')return paper(r.name+' · 접수 명단',gridPrint(['신청자','접수일','등번호','동참금','미납금'],rows('request').filter(x=>x.eventId===id).map(x=>[person(x),x.day,x.place,won(x.amount),won(balance(x))])))
+ if(r.kind==='event')return paper(r.name+' · 접수 명단',gridPrint(['신청자','접수일','등번호','동참금','미납금'],sortByPlace(rows('request').filter(x=>x.eventId===id)).map(x=>[person(x),x.day,x.place,won(x.amount),won(balance(x))])))
 };
 
 function inviteRole(){

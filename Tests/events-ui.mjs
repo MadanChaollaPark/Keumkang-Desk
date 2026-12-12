@@ -1,0 +1,26 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const nav=k=>click('#nav [data-go='+k+']'),action=k=>click('#layer [data-fn='+k+']'),field=(k,v)=>page.locator('#field-'+k).fill(v);
+ const title=k=>page.locator('#window-title').filter({hasText:k}).waitFor();
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ await nav('member');await click('#page [data-fn=new]');await field('name','연습 대주');await submit();await title('신도 상세');
+ await action('family');await field('name','연습 자녀');await field('relation','자녀');await submit();await title('신도 상세');await action('close');
+ await nav('event');await click('#page [data-fn=new]');await field('name','연등 접수 연습');await field('numberFrom','3');await field('numberTo','36');
+ await page.selectOption('#field-category','연등');await field('amount','50000');await submit();await title('행사 상세');
+ await action('slots');await title('번호표');assert.equal(await page.locator('.slot.free').count(),34);
+ await click('[data-place="5"]');await title('기도 · 행사 접수');assert.equal(await page.locator('#field-place').inputValue(),'5');
+ await field('guest','방문 시주');await field('paid','50000');await submit();await title('접수 상세');
+ await click('#layer .relTitle:has-text("등록 행사") + .relList button');await title('행사 상세');
+ await action('enroll');await title('일괄 접수');await page.selectOption('#field-mode','family');await page.check('#enrollAll');
+ await field('paid','10000');assert.match(await page.locator('#enrollTotal').innerText(),/접수 1건/);
+ await page.screenshot({path:'artifacts/enroll.png'});await page.check('[name=checked]');await submit();await title('행사 상세');
+ await action('slots');await title('번호표');assert.equal(await page.locator('.slot.free').count(),32);
+ await page.screenshot({path:'artifacts/numbers.png'});
+ await page.selectOption('#slotState','due');assert.equal(await page.locator('.slot.debt').count(),1);
+ await click('[data-place="3"]');assert.match(await page.locator('#layer').innerText(),/함께 접수한 가족 · 2/);
+ const data=await state();assert.equal(data.rows.filter(r=>r.kind==='ledger').reduce((a,r)=>a+r.amount,0),60000);
+ assert.deepEqual(data.rows.filter(r=>r.kind==='request').map(r=>r.place).sort(),['3','5']);
+ console.log('PASS numbered event setup, slot choice, family enrollment, two receipts, due filter and linked people');
+},{demo:false,width:1366,height:860});

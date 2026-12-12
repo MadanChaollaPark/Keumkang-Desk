@@ -59,7 +59,7 @@ actions.choose=(id,b)=>{
  S.dirty=true
 };
 function selectEvent(id){
- const e=find(id);if(!e)return;
+ const e=find(id);updateSlotHint(e);if(!e)return;
  const form=$('#record');for(const key of ['name','category','end','amount'])if(form.elements[key])form.elements[key].value=e[key]||'';
  if(e.day>S.today)form.elements.day.value=e.day;
  if(e.end && e.end<S.today)form.elements.day.value=e.day;
@@ -109,6 +109,7 @@ function edit(kind,v={}){
    field(req?'접수일':'시작일','day',r.day||S.today,'date',{required:true})+field('종료일','end',r.end,'date')+
    field(req?'동참금':'기준 금액','amount',r.amount??0,'money',{required:true,readonly:!!r.originId})+
    field(req?'등번호 / 위패 번호':'장소','place',r.place);
+  if(!req)html+=numberRangeFields(r);
   if(req && isNew)html+=field('지금 받은 금액','paid',0,'money',{required:true,hint:'나머지는 미납으로 관리됩니다.'})+select('입금 수단','method','현금',paymentWays);
   if(req)html+=picker('관련 영가 (선택)','spiritId','spirit',r.spiritId)+field('축원 내용','intention',r.intention,'area',{wide:true,limit:1200,placeholder:'축원문에 넣을 내용을 적어 주세요.'});
   html+=noteField(r);submit=req&&isNew?'접수 저장':'저장'
@@ -128,6 +129,7 @@ function edit(kind,v={}){
   '<p class="wide hint">사찰 정보는 인쇄물에 사용됩니다.</p>';
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
  const form=$('#record');let requestNonce=nonce();
+ if(req)updateSlotHint(find(r.eventId));
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   const submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
@@ -141,6 +143,7 @@ function edit(kind,v={}){
     }
     const paid=Number(fields.paid||0);delete fields.paid;
     if('amount' in fields)fields.amount=Number(fields.amount);
+    if(kind==='event')for(const key of ['numberFrom','numberTo'])fields[key]=fields[key]?Number(fields[key]):null;
     if(fields.day&&/^\d{8}$/.test(fields.day))fields.day=fields.day.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
     if(fields.link&&fields.guest)throw Error('신도 선택과 이름 직접 입력 중 한 가지를 사용하세요.');
     if(kind==='member' && !fields.link)fields.relation='대주';
@@ -193,7 +196,7 @@ function details(id){
     commands.push(btn('영가 추가','spiritFor','lotus','',id),btn('시주','donate','wallet','',id));
     relate('가족',rows('member').filter(x=>x.link===(r.link||id)&&x.id!==id));
     relate('영가',rows('spirit').filter(x=>x.link===id));
-    relate('기도 · 행사',rows('request').filter(x=>x.link===id));relate('시주 · 회계',rows('ledger').filter(x=>x.link===id));relate('이전 자료',rows('history').filter(x=>x.link===id));
+    relate('기도 · 행사',rows('request').filter(x=>x.link===id||x.participants?.includes(id)));relate('시주 · 회계',rows('ledger').filter(x=>x.link===id));relate('이전 자료',rows('history').filter(x=>x.link===id));
    }else{
     named('복위자',person(r));named('복위자와의 관계',r.relation);named('본관',r.category);named('기일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);named('위패 위치',r.place);
     relate('관련 접수',rows('request').filter(x=>x.spiritId===id))
@@ -206,6 +209,9 @@ function details(id){
    named('날짜',r.day);named(r.kind==='memo'?'다음 연락':'종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
    if(r.kind==='request'){
     named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named('미납액',won(balance(r)));named('축원 내용',r.intention);
+    if(r.participants)relate('함께 접수한 가족',r.participants.map(find).filter(Boolean));
+    if(r.renewedFrom)relate('갱신 전 접수',[find(r.renewedFrom)].filter(Boolean));
+    if(r.eventId)relate('등록 행사',[find(r.eventId)].filter(Boolean));
     if(r.originId){
      named('금강 수납분',won(r.openingPaid));named('해주 수납분',won(localPaid(r)));named('미납 대조',r.reviewNote);
      if(needsReview(r))extra+='<p class="note warn">이전 접수가 변경되어 입금을 잠시 멈췄습니다. 주 PC에서 미납 대조를 진행하세요.</p>';
@@ -230,7 +236,13 @@ function details(id){
    }
    if(r.kind==='event'){
     named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,balance)));
-    relate('접수 내역',entries);right.push(btn('행사 접수','eventRequest','plus','primary',id))
+    if(r.numberFrom){
+     named('번호 범위',r.numberFrom+' ~ '+r.numberTo);
+     named('빈 번호',fmt(r.numberTo-r.numberFrom+1-entries.length)+'개');
+     commands.push(btn('번호표','slots','grid','soft',id))
+    }
+    commands.push(btn('일괄 접수','enroll','people','',id),btn('접수 목록','eventList','checklist','',id));
+    relate('접수 내역',sortByPlace(entries));right.push(btn('행사 접수','eventRequest','plus','primary',id))
    }
    if(r.state)commands.push(btn(r.state==='done'?'진행으로 변경':'완료 처리','complete','check','',id));
  }
@@ -250,5 +262,5 @@ Object.assign(actions,{
  spiritFor:id=>edit('spirit',{link:id}),
  donate:id=>edit('ledger',{flow:'in',link:id,category:'시주',name:'시주'}),
  requestFor:id=>{const x=find(id);edit('request',x.kind==='spirit'?{link:x.link,guest:x.guest,spiritId:id,category:'영가'}:{link:id})},
- eventRequest:id=>{let v=find(id);edit('request',{eventId:id,category:v.category,name:v.name,amount:v.amount,day:S.today,end:v.end>=S.today?v.end:''})}
+ eventRequest:id=>eventRequest(find(id))
 })
