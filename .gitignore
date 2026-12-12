@@ -21,6 +21,8 @@
 *.bak
 *.kgg
 *.dpapi
+*.hsafe
+*.tmp
 *.p12
 *.cnf
 *.kdesk

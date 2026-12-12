@@ -1,0 +1,154 @@
+using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using MySqlConnector;
+using Dict=System.Collections.Generic.Dictionary<string,string>;
+
+namespace KeumkangDesk;
+
+// Serialized only to a Windows-protected local setting if the operator explicitly opts in.
+// Never return this object, a connector exception, or a connection string to a browser.
+internal sealed class SourceInput
+{
+    public bool Installed {get;set;}
+    public string Server {get;set;}="";
+    public uint Port {get;set;}=3306;
+    public string Database {get;set;}="";
+    public string User {get;set;}="";
+    public string Password {get;set;}="";
+    public string? Pin {get;set;}
+    public string Scope {get;set;}="all";
+    public bool LocalPlain {get;set;}
+    public string? ExpectedSite {get;set;}
+    public SourceInput Resolve(SourceLocator local)
+    {
+        var resolved=Installed?local.Connection():(SourceInput)MemberwiseClone();
+        resolved.Pin=(Pin??"").Replace(":","").Replace(" ","").ToUpperInvariant();
+        resolved.Scope=Scope;resolved.LocalPlain=LocalPlain;
+        resolved.Server=Util.Clean(resolved.Server,253)??"";
+        resolved.Database=Util.Clean(resolved.Database,64)??"";
+        resolved.User=Util.Clean(resolved.User,100)??"";
+        if(resolved.Port is 0 or >65535 || resolved.Server.Any(c=>c is ',' or ';' or '/' or '\\' or '%' or '[' or ']' ||char.IsWhiteSpace(c)) ||
+            Uri.CheckHostName(resolved.Server) is UriHostNameType.Unknown or UriHostNameType.Basic ||
+            resolved.Database.Length==0||resolved.User.Length==0||string.IsNullOrEmpty(resolved.Password)||resolved.Password.Length>1024 ||
+            Scope is not ("all" or "people"))
+            throw new DeskError("금강 서버, 포트, 장부 이름과 읽기 전용 계정 정보를 확인해 주세요.");
+        if(resolved.Pin!=""&&(resolved.Pin.Length!=64||!resolved.Pin.All(Uri.IsHexDigit)))
+            throw new DeskError("서버 인증서의 SHA-256 지문은 64자리 16진수입니다.");
+        if(LocalPlain&&(resolved.Server is not ("127.0.0.1" or "::1")||resolved.Pin!=""))
+            throw new DeskError("암호화 예외는 이 PC의 127.0.0.1 또는 ::1 서버에만 적용됩니다. 외부 서버에는 인증서가 필요합니다.");
+        if(ExpectedSite!=null&&ExpectedSite!=resolved.Site())
+            throw new DeskError("저장한 장부와 금강 연결 대상이 다릅니다. 전환을 중지하고 장부 코드를 확인해 주세요.",409);
+        return resolved;
+    }
+    public string Site()=>SourceLocator.SourceId(Server,Port,Database);
+}
+internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,string At,bool Live,bool Consistent);
+
+internal static class MySqlSource
+{
+    const int RowLimit=200000;
+    const long TextLimit=80L*1024*1024;
+    static readonly Dictionary<string,string[]> Necessary=new(){
+        ["sindo1"]=["mcode","daeju"],["sindo2"]=["mcode","irum"],["youngga"]=["mcode","yirum"],
+        ["hmaster"]=["hnum","h_title"],["haengsa"]=["mcode","hnum"],["suib"]=["nalja","keum"],
+        ["keumcld"]=["nalja","memo"],["chuck_memo"]=["mcode","memo"],
+        ["sunab"]=["hnum","mcode"],["jeonggi_hs"]=["mcode","hnum"]
+    };
+    internal static async Task<LegacySnapshot> Read(SourceInput input,CancellationToken cancel)
+    {
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        deadline.CancelAfter(TimeSpan.FromSeconds(165));
+        try{
+            return await Run(input,deadline.Token);
+        }catch(DeskError){throw;}
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
+        catch(MySqlException ex) when(ex.Number is 1044 or 1045 or 1142 or 1143 or 1227 or 1698){
+            throw new DeskError("금강 장부에 읽기 권한이 없습니다. 계정과 접근 권한을 확인하거나 SQL 백업을 사용하세요.",403);
+        }catch(MySqlException ex) when(ex.Number==1049){
+            throw new DeskError("지정한 장부를 찾지 못했습니다. 장부 이름을 확인해 주세요.");
+        }catch(MySqlException ex) when(ex.Number==1064){
+            throw new DeskError("이 서버는 읽기 전용 전환 방식을 지원하지 않습니다. 금강에서 만든 SQL 백업을 사용하세요.");
+        }catch(OperationCanceledException){
+            throw new DeskError("읽기 시간이 초과되었습니다. 신도·영가만 불러오거나 백업 파일을 사용하세요.",504);
+        }catch(Exception){
+            throw new DeskError("금강 서버와 연결하지 못했습니다. 서버 상태와 인증서를 확인하세요. SQL 백업을 열어도 됩니다. 해주 장부는 유지됩니다.",503);
+        }
+    }
+    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct)
+    {
+        bool pinned=!string.IsNullOrEmpty(input.Pin);
+        var config=new MySqlConnectionStringBuilder{
+            Server=input.Server,Port=input.Port,Database=input.Database,UserID=input.User,Password=input.Password,
+            Pooling=false,AllowPublicKeyRetrieval=false,AllowLoadLocalInfile=false,AllowUserVariables=false,
+            ServerRedirectionMode=MySqlServerRedirectionMode.Disabled,
+            ConnectionTimeout=10,DefaultCommandTimeout=55,CancellationTimeout=-1,ConnectionProtocol=MySqlConnectionProtocol.Sockets,
+            PersistSecurityInfo=false, SslMode=input.LocalPlain?MySqlSslMode.Disabled:pinned?MySqlSslMode.Required:MySqlSslMode.VerifyFull
+        };
+        await using var db=new MySqlConnection(config.ConnectionString);
+        if(pinned)db.RemoteCertificateValidationCallback=(_,cert,_,_)=>cert!=null&&Util.Eq(cert.GetCertHashString(HashAlgorithmName.SHA256),input.Pin!);
+        await db.OpenAsync(ct);
+        // Read-only is enforced server-side as well as by the fixed SELECT statements below.
+        await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
+        var tables=Import.NewTables();
+        var wanted=Import.Fields.Keys.Where(t=>input.Scope!="people" || t is "sindo1" or "sindo2" or "youngga").ToArray();
+        var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
+        bool consistent=true;
+        var notes=new List<string>();
+        var date=Util.Stamp();
+        await using(var meta=db.CreateCommand()){
+            meta.Transaction=tx;
+            // Table names in this query come exclusively from the fixed application allowlist.
+            meta.CommandText="SELECT c.TABLE_NAME,c.COLUMN_NAME,t.ENGINE FROM information_schema.COLUMNS c "+
+                "INNER JOIN information_schema.TABLES t ON t.TABLE_SCHEMA=c.TABLE_SCHEMA AND t.TABLE_NAME=c.TABLE_NAME "+
+                "WHERE c.TABLE_SCHEMA=DATABASE() AND t.TABLE_TYPE='BASE TABLE' AND LOWER(c.TABLE_NAME) IN ("+
+                string.Join(",",wanted.Select((_,i)=>"@t"+i))+")";
+            for(int i=0;i<wanted.Length;i++)meta.Parameters.AddWithValue("@t"+i,wanted[i]);
+            await using var read=await meta.ExecuteReaderAsync(ct);
+            while(await read.ReadAsync(ct)){
+                var table=read.GetString(0);var name=table.ToLowerInvariant();
+                if(!wanted.Contains(name)||!table.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_'))continue;
+                if(!schema.TryGetValue(name,out var entry)){
+                    entry=(table,new HashSet<string>(StringComparer.Ordinal));schema[name]=entry;
+                    if(read.IsDBNull(2)||!read.GetString(2).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
+                }
+                if(entry.Name!=table)throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
+                entry.Fields.Add(read.GetString(1).ToLowerInvariant());
+            }
+        }
+        if(!schema.ContainsKey("sindo1")&&!schema.ContainsKey("sindo2"))
+            throw new DeskError("금강 신도 장부를 찾지 못했습니다. 장부와 읽기 권한을 확인하세요.");
+        if(!consistent)notes.Add("일부 표는 읽는 도중 바뀔 수 있습니다. 금강 입력을 멈춘 뒤 건수를 대조하세요. 자동 반영은 중지됩니다.");
+        int total=0;long length=0;
+        foreach(var t in wanted){
+            if(!schema.TryGetValue(t,out var table)){
+                notes.Add($"{t} 표가 없거나 열람 권한이 없어 제외했습니다.");continue;
+            }
+            if(!Necessary[t].All(table.Fields.Contains))
+                throw new DeskError($"{t} 표의 필수 열이 다릅니다. SQL 백업의 버전을 확인하세요.");
+            // Project only known business columns. No views, SQL file contents or input identifiers.
+            var columns=Import.Fields[t].Where(table.Fields.Contains).Order(StringComparer.Ordinal).ToArray();
+            string select=string.Join(",",columns.Select(x=>"CAST(\u0060"+x+"\u0060 AS CHAR CHARACTER SET utf8mb4)"));
+            await using var cmd=db.CreateCommand();cmd.Transaction=tx;
+            cmd.CommandText="SELECT "+select+" FROM \u0060"+table.Name+"\u0060 LIMIT "+(RowLimit-total+1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await using var read=await cmd.ExecuteReaderAsync(CommandBehavior.SequentialAccess,ct);
+            while(await read.ReadAsync(ct)){
+                if(++total>RowLimit)throw new DeskError("선택한 자료가 20만 행을 넘습니다. 신도·영가 범위로 다시 확인하세요.");
+                var d=new Dict();
+                for(int i=0;i<columns.Length;i++){
+                    if(read.IsDBNull(i))continue;
+                    var value=read.GetString(i);
+                    if(value.Length>65535||(length+=value.Length)>TextLimit)throw new DeskError("선택한 자료가 너무 큽니다. 신도·영가만 읽거나 SQL 백업을 사용하세요.");
+                    if(value.Contains('\ufffd'))throw new DeskError($"{t} 표의 한글 문자 변환을 확인해 주세요. 반영하지 않았습니다.");
+                    d[columns[i]]=value;
+                }
+                tables[t].Add(d);
+            }
+        }
+        await tx.RollbackAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        var site=input.Site();
+        var plan=Import.MapLegacy(tables,"금강 DB · 읽기 전용",Util.Dig(site+"|"+date+"|"+Util.Id()),notes);
+        return new LegacySnapshot(plan,site,input.Scope,date,true,consistent);
+    }
+}

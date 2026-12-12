@@ -55,6 +55,7 @@ internal sealed record Row
     public string? Author {get;set;}
     public string? Code {get;set;}
     public string? External {get;set;}
+    public string? SourceHash {get;set;}
     public string? Name {get;set;}
     public string? Dharma {get;set;}
     public string? Phone {get;set;}
@@ -113,5 +114,5 @@ internal sealed record Row
 }
 internal sealed record Entry(string Op,Row Row,long Paid=0,string? Method=null,string? Reason=null,string? Nonce=null,string? Day=null);
 internal sealed record Change(long Rev,string When,string Who,string Action,string Kind,string Id,string Code,string? Reason,string? Before);
-internal sealed record Bundle(int Format,string At,string Instance,long Version,Row[] Rows,Change[] Audit);
+internal sealed record Bundle(int Format,string At,string Instance,long Version,Row[] Rows,Change[] Audit,BridgeInfo? Bridge=null,string[]? Imports=null);
 internal sealed record ImportPlan(string Format,string Fingerprint,Row[] Rows,Dictionary<string,int> Counts,List<string> Warnings);

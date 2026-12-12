@@ -141,6 +141,7 @@ internal sealed class DeskServer
     public WebApplication Local(string token,CancellationTokenSource cancel,bool quiet)
     {
         var source=new SourceLocator(quiet?store.Folder:null);
+        var transfer=new BridgeManager(store,source);
         var app=Create(o=>o.Listen(IPAddress.Loopback,0));
         app.Run(ctx=>Response(ctx,async ()=>{
             var r=ctx.Request;string p=r.Path.Value??"";
@@ -173,6 +174,19 @@ internal sealed class DeskServer
                 finally{manage.Release();}
             }
             if(net.IsClient)return await net.Forward(ctx);
+            if(p.StartsWith("/api/bridge/",StringComparison.Ordinal)){
+                if(demo)throw new DeskError("연습 장부에서는 실제 DB에 연결하지 않습니다.",403);
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    if(net.IsClient)throw new DeskError("주 PC에서만 전환할 수 있습니다.",403);
+                    return Json(await transfer.Handle(p,ctx));
+                }finally{manage.Release();}
+            }
+            if(p=="/api/copies" && HttpMethods.IsGet(r.Method))return Json(store.CopiesList());
+            if(p=="/api/copies" && HttpMethods.IsPost(r.Method)){
+                var copy=await Body<ExportCopy>(ctx,2048);
+                return Results.Bytes(store.ExportCheckpoint(copy.Name,copy.Password),"application/octet-stream","Haeju-recovery.kdb");
+            }
             if(p=="/api/history" && HttpMethods.IsGet(r.Method))return Json(store.History());
             if(p=="/api/backup" && HttpMethods.IsPost(r.Method)){
                 var pass=(await Body<Dictionary<string,string>>(ctx,1024)).GetValueOrDefault("password")??"";

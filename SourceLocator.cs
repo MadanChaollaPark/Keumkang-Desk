@@ -30,6 +30,14 @@ internal sealed class SourceLocator(string? fixtureFolder)
             throw new DeskError("금강 연결 정보가 비어 있거나 읽을 수 없습니다. 금강에서 만든 SQL 백업을 선택해 주세요.");
         return (server,port,database);
     }
+    // Only called after the local operator chooses the installed source.
+    internal SourceInput Connection()
+    {
+        var d=Read("SERVER","PORT","DB","UID","PWD");
+        if(!uint.TryParse(d.GetValueOrDefault("PORT","3306"),out var port))throw new DeskError("금강 포트 번호를 확인해 주세요.");
+        return new SourceInput{Server=d.GetValueOrDefault("SERVER",""),Port=port,Database=d.GetValueOrDefault("DB",""),
+            User=d.GetValueOrDefault("UID",""),Password=d.GetValueOrDefault("PWD","")};
+    }
     private Dictionary<string,string> Read(params string[] keys)
     {
         try{

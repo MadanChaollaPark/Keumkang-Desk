@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 
-internal sealed class Store : IDisposable
+internal sealed partial class Store : IDisposable
 {
     readonly object gate=new();
     readonly SqliteConnection db;
@@ -36,6 +36,7 @@ internal sealed class Store : IDisposable
             CREATE TABLE IF NOT EXISTS audit(rev INTEGER PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS imports(digest TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS bridge(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL);
             INSERT OR IGNORE INTO meta VALUES (1,lower(hex(randomblob(16))),1);
             """;
         init.ExecuteNonQuery();
@@ -44,6 +45,8 @@ internal sealed class Store : IDisposable
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
         check.CommandText="SELECT instance FROM meta WHERE format=1";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
+        check.CommandText="SELECT body FROM bridge WHERE id=1";
+        if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
         check.CommandText="SELECT body FROM item";
         using var read=check.ExecuteReader();
         while(read.Read())AddToCache(JsonSerializer.Deserialize<Row>(read.GetString(0),Util.Json)!);
@@ -61,7 +64,7 @@ internal sealed class Store : IDisposable
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
             var data=reset ? rows.Values.Where(x=>!x.Deleted) : rows.Values.Where(x=>x.Rev>since);
-            return new {instance,version,reset,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
+            return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
     public Change[] History(int take=250)
@@ -128,7 +131,7 @@ internal sealed class Store : IDisposable
             else if(input.Op=="save"){
                 if(r.Id=="" && r.Rev!=0)throw new DeskError("신규 항목을 확인해 주세요.");
                 if(old?.Kind=="ledger")throw new DeskError("회계 내역은 취소 후 다시 입력해 주세요.");
-                r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;
+                r.Id=old?.Id??Util.Id();r.Code=old?.Code;r.Created=old?.Created;r.External=old?.External;r.SourceHash=old?.SourceHash;
                 r.Deleted=false;r.VoidReason=null;
                 r.Normalize();
                 if(r.Kind=="ledger" && r.RequestId!=null && Find(r.RequestId)?.State=="done" && Paid(r.RequestId)>=Find(r.RequestId)!.Amount)
@@ -148,7 +151,7 @@ internal sealed class Store : IDisposable
             return new {id=list[0].Id,code=list[0].Code,version};
         }
     }
-    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null)
+    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null)
     {
         var next=new Dictionary<string,int>(counters);
         var v=version;
@@ -181,12 +184,16 @@ internal sealed class Store : IDisposable
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO imports VALUES($d)";
             c.Parameters.AddWithValue("$d",digest);c.ExecuteNonQuery();
         }
+        if(transfer!=null)WriteBridge(tx,transfer);
         tx.Commit();
+        if(transfer!=null)bridge=transfer;
         foreach(var r in list)AddToCache(r);
     }
     public object Import(ImportPlan plan,string actor,bool confirm,long expected)
     {
         lock(gate){
+            if(bridge!=null&&plan.Format.StartsWith("SQL",StringComparison.Ordinal))
+                throw new DeskError("금강 자료가 연결되어 있습니다. 전환 모드에서 SQL 백업을 갱신하세요.",409);
             using var q=db.CreateCommand();q.CommandText="SELECT 1 FROM imports WHERE digest=$key";q.Parameters.AddWithValue("$key",plan.Fingerprint);
             if(q.ExecuteScalar()!=null)throw new DeskError("이미 가져온 파일입니다. 중복 반영하지 않았습니다.");
             var oldExt=rows.Values.Where(x=>x.External!=null).ToDictionary(x=>x.External!,x=>x.Id);
@@ -222,7 +229,7 @@ internal sealed class Store : IDisposable
     public byte[] Backup(string password)
     {
         Bundle bundle;
-        lock(gate)bundle=new Bundle(1,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1));
+        lock(gate)bundle=Snapshot();
         return Vault.Pack(bundle,password);
     }
     public object Restore(byte[] data,string password,bool confirm)
@@ -245,7 +252,13 @@ internal sealed class Store : IDisposable
             c.Parameters.Clear();c.CommandText="INSERT INTO audit VALUES($rev,$body)";
             c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
             foreach(var a in b.Audit){c.Parameters["$rev"].Value=a.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(a,Util.Json);c.ExecuteNonQuery();}
+            if(b.Bridge!=null)WriteBridge(tx,b.Bridge);
+            if(b.Imports!=null){
+                c.Parameters.Clear();c.CommandText="INSERT OR IGNORE INTO imports VALUES($digest)";c.Parameters.Add("$digest",SqliteType.Text);
+                foreach(var d in b.Imports){c.Parameters["$digest"].Value=d;c.ExecuteNonQuery();}
+            }
             tx.Commit();
+            bridge=b.Bridge;
             foreach(var r in b.Rows)AddToCache(r);
             return new {total=b.Rows.Length,version};
         }

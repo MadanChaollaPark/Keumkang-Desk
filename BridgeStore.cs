@@ -1,0 +1,134 @@
+using Microsoft.Data.Sqlite;
+using System.Text.Json;
+
+namespace KeumkangDesk;
+
+internal sealed record BridgeInfo(string Site,string Mode,string Scope,string At,string Applied,Dictionary<string,int> Counts,
+    int Added,int Updated,int Same,int Held,int Absent,int Skipped,long Version)
+{
+    public string Code=>SourceLocator.ShortCode(Site);
+}
+internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code);
+internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> Add,List<Row> Update,
+    List<Difference> Problems,int Same,int Absent,int Skipped,Dictionary<string,int> MissingByKind)
+{
+    public object Present(string ticket)=>new {
+        ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
+        consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
+        added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
+        issues=Problems.Take(75).ToArray(),
+        example=Add.Select(x=>new {op="추가",x.Name,x.Kind,x.Day}).Concat(Update.Select(x=>new {op="갱신",x.Name,x.Kind,x.Day})).Take(10).ToArray()
+    };
+}
+
+internal sealed partial class Store
+{
+    BridgeInfo? bridge;
+    public BridgeInfo? SourceInfo{get{lock(gate)return bridge;}}
+    static string HashContent(Row r)=>Util.Dig(JsonSerializer.Serialize(r with {
+        Id="",Rev=0,Created=null,Updated=null,Author=null,Code=null,SourceHash=null
+    },Util.Json));
+    static string SummaryOf(Row r)
+    {
+        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Phone,r.Address,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        return content.Length<=240?content:content[..238]+"…";
+    }
+    void WriteBridge(SqliteTransaction tx,BridgeInfo value)
+    {
+        using var save=db.CreateCommand();save.Transaction=tx;
+        save.CommandText="INSERT OR REPLACE INTO bridge VALUES (1,$b)";
+        save.Parameters.AddWithValue("$b",JsonSerializer.Serialize(value,Util.Json));save.ExecuteNonQuery();
+    }
+    // Preview never mutates cached rows. Every link is mapped before comparison so stable
+    // identities survive changes in source order and local IDs stay valid on subsequent reads.
+    public BridgeBatch Prepare(LegacySnapshot source,HashSet<string>? takeSource=null)
+    {
+        lock(gate){
+            if(bridge!=null&&bridge.Site!=source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
+                throw new DeskError("연결한 금강 장부와 코드가 다릅니다. 다른 원본은 별도 장부에서 확인하세요.",409);
+            var current=rows.Values.Where(r=>r.External!=null).ToDictionary(r=>r.External!,StringComparer.Ordinal);
+            var incoming=new HashSet<string>(StringComparer.Ordinal);
+            var ids=new Dictionary<string,string>();
+            var add=new List<Row>();var update=new List<Row>();var problems=new List<Difference>();
+            var excluded=new HashSet<string>();int same=0,skipped=0;
+            static string MemberKey(Row r)=>r.Name+"|"+new string((r.Phone??"").Where(char.IsDigit).ToArray());
+            var manual=rows.Values.Where(r=>r.Kind=="member"&&!r.Deleted&&r.Phone!=null&&(r.External==null||r.External.StartsWith("csv:")))
+                .ToLookup(MemberKey,StringComparer.Ordinal);
+            int common=0,identicalNames=0;
+            foreach(var r in source.Plan.Rows){
+                if(r.External==null||!incoming.Add(r.External))
+                    throw new DeskError("원본에서 같은 번호를 두 번 찾았습니다. 자료가 섞이지 않았는지 확인하세요.");
+                var before=current.GetValueOrDefault(r.External);
+                ids.Add(r.Id,before?.Id??r.Id);
+                if(before?.Kind=="member"&&!before.Deleted){common++;if(before.Name==r.Name)identicalNames++;}
+            }
+            int previousMembers=current.Values.Count(r=>r.External!.StartsWith("sindo:")&&!r.Deleted);
+            if(previousMembers>0 && (common==0 || (common>=3 && identicalNames==0)))
+                throw new DeskError("이전 신도 번호와 대조할 수 없습니다. 다른 장부 또는 일부 파일일 수 있어 반영을 멈췄습니다.",409);
+            foreach(var input in source.Plan.Rows){
+                var key=input.External!;
+                var old=current.GetValueOrDefault(key);
+                var r=input with {Id=ids[input.Id],Link=input.Link==null?null:ids[input.Link],Code=old?.Code,Created=old?.Created};
+                if(r.Link!=null&&excluded.Contains(r.Link)){
+                    excluded.Add(r.Id);skipped++;continue;
+                }
+                try{r.Normalize();}catch(DeskError){
+                    throw new DeskError($"금강 {key.Split(':')[0]} 자료의 글자 수나 형식이 맞지 않습니다. 원본을 점검 후 다시 확인하세요.");
+                }
+                r.SourceHash=HashContent(r);
+                if(old==null){
+                    var duplicate=r.Kind=="member"&&r.Phone!=null?manual[MemberKey(r)].FirstOrDefault():null;
+                    if(duplicate!=null&&takeSource?.Contains(key)!=true){
+                        excluded.Add(r.Id);
+                        problems.Add(new(key,r.Kind,"같은 이름과 휴대전화가 이미 있습니다. 선택하면 별도 신도로 등록합니다.",SummaryOf(duplicate),SummaryOf(r),true,duplicate.Code));
+                    }else add.Add(r);
+                    continue;
+                }
+                if(old.Deleted){
+                    excluded.Add(r.Id);problems.Add(new(key,r.Kind,"해주에서 취소한 항목입니다. 다시 추가하지 않습니다.",old.Name,r.Name,false,old.Code));
+                    continue;
+                }
+                if(old.Kind!=r.Kind)throw new DeskError("금강 원본 번호가 기존 자료와 충돌합니다.",409);
+                // A locally edited record is deliberately left alone until the source also changes.
+                if(old.SourceHash==r.SourceHash){same++;continue;}
+                var local=HashContent(old);
+                if(local!=r.SourceHash&&old.SourceHash!=local&&takeSource?.Contains(key)!=true){
+                    problems.Add(new(key,r.Kind,old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다.",
+                        SummaryOf(old),SummaryOf(r),true,old.Code));
+                }else update.Add(r);
+            }
+            var absent=current.Values.Where(r=>!r.Deleted&&r.SourceHash!=null&&!incoming.Contains(r.External!)&&
+                    (source.Scope=="all"||r.Kind is "member" or "spirit")).ToArray();
+            var changes=add.Concat(update).ToDictionary(x=>x.Id);
+            Row? Final(string id)=>changes.GetValueOrDefault(id)??Find(id);
+            foreach(var r in rows.Values.Where(x=>!x.Deleted&&!changes.ContainsKey(x.Id)).Concat(changes.Values)){
+                if(r.Link==null)continue;
+                var linked=Final(r.Link);
+                if(linked?.Kind!="member"||r.Id==r.Link||r.Kind=="member"&&linked.Link!=null)
+                    throw new DeskError("가족 관계가 충돌합니다. 대주와 가족의 연결을 확인하세요. 변경한 자료는 없습니다.",409);
+            }
+            return new BridgeBatch(source,version,add,update,problems,same,absent.Length,skipped,
+                absent.GroupBy(r=>r.Kind).ToDictionary(g=>g.Key,g=>g.Count()));
+        }
+    }
+    public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false)
+    {
+        lock(gate){
+            if(version!=preview.Version||bridge!=null&&bridge.Site!=preview.Source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
+                throw new DeskError("미리 보기 후 장부가 바뀌었습니다. 최신 자료를 다시 확인하세요.",409);
+            if(takeSource.Count>75||takeSource.Any(x=>!preview.Problems.Take(75).Any(p=>p.Key==x&&p.Selectable)))
+                throw new DeskError("대조할 항목을 다시 선택하세요.");
+            var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource);
+            var source=batch.Source;
+            if(automatic&&(!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
+                throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
+            var list=batch.Add.Concat(batch.Update).Select(x=>x with {}).ToList();
+            string? checkpoint=null;
+            if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint(automatic?"auto":"bridge",automatic);
+            var info=new BridgeInfo(source.Site,source.Live?"db":"file",source.Scope,source.At,Util.Stamp(),source.Plan.Counts,
+                batch.Add.Count,batch.Update.Count,batch.Same,batch.Problems.Count,batch.Absent,batch.Skipped,version+list.Count);
+            Commit(list,"주 PC",automatic?"금강 자동 갱신":"금강 전환",transfer:info);
+            return new {version,total=list.Count,info,checkpoint};
+        }
+    }
+}
