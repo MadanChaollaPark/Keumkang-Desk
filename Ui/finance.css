@@ -30,3 +30,27 @@
  #paper .receiptDoc .docIssuer{text-align:center;font-size:15pt}
  #paper .receiptDoc .hint{color:#111}
 }
+
+.statementName,.statementCards button{display:flex;justify-content:space-between;gap:8px}
+.statementName{align-items:baseline;flex-wrap:wrap}
+.statementName span{color:var(--muted);font-size:14px}
+.statementFilters{margin-block:15px}
+.statementFilters :is(input,select){width:auto;max-width:100%;flex:1 1 auto}
+.statementCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.statementCards button{background:var(--hint);color:var(--ink);border:1px solid var(--line);border-radius:12px;align-items:flex-start;flex-direction:column;white-space:normal;overflow-wrap:anywhere;padding:15px 18px}
+.statementCards span{font-size:14px;color:var(--muted)}
+.statementCards strong{font-size:21px}
+.statementCards button:is(:hover,[aria-pressed=true]){background:var(--light);border-color:var(--primary);color:var(--active)}
+.statementCards [data-bucket=due] strong,.statementCards [data-bucket=carry] strong{color:#8b5318}
+#statementResults .slotStatus{margin-block:13px;flex-wrap:wrap}
+#statementResults table{font-size:14px}
+#statementResults td{padding:10px;max-width:230px}
+#statementResults .scroll{max-height:340px;overflow:auto}
+#statementResults .hint{margin-block:11px}
+@media(max-width:650px){
+ .statementCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .statementCards button{padding:11px}
+ .statementCards strong{font-size:17px}
+ .statementFilters input{min-width:110px;flex:1}
+ .statementFilters select{width:100%}
+}

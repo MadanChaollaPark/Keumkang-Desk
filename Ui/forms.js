@@ -192,6 +192,7 @@ function details(id){
  if(r.kind==='member'||r.kind==='spirit'){
    named('불명',r.dharma);
    if(r.kind==='member'){
+    commands.push(btn('납부 내역','statement','wallet','soft',id));
     named('휴대전화',r.phone);named('집 전화',r.land);named('성별',r.category);named('주소',[r.zip,r.address].filter(Boolean).join(' '));
     named('신도 구분',r.affiliation);if(r.addressUnknown)named('주소 상태','주소불명 · 우편 제외');
     named('금강 모듬',r.kumgangGroups?.join(' / '));named('모임',r.groups);named('등록일',r.since);named('이메일',r.email);named('태어난 시',r.birthTime);
