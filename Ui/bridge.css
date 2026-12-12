@@ -77,7 +77,7 @@
 #surveyReview:empty{display:none}
 #surveyReview{margin-top:22px}
 #surveyPrint:disabled{cursor:default}
-@media print{#paper .surveyPaper :is(td,th){font-size:9pt;padding:2.1mm 1mm;white-space:nowrap}}
+
 .sourceCoverage{border:1px solid #d4e3df;border-radius:10px;margin:12px 0;padding:12px 14px;min-width:0;background:#fff}
 .sourceCoverage summary{font-weight:700;cursor:pointer;font-size:.94em}
 .sourceCoverage p{line-height:1.5}
@@ -111,3 +111,12 @@
 .refPerson>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .refPerson .actions{margin:0;flex-wrap:wrap;justify-content:flex-start}
 .refPerson .btn{white-space:normal;overflow-wrap:anywhere}
+
+@media print{
+ #paper .surveyPaper :is(td,th){font-size:8.5pt;padding:1.9mm 1mm;white-space:normal;overflow-wrap:anywhere}
+ #paper .surveyPaper th:first-child,#paper .surveyPaper th:last-child{width:7%}
+ #paper .surveyPaper th:nth-child(2){width:11%}
+ #paper .surveyPaper th:nth-child(3){width:22%}
+ #paper .surveyPaper th:nth-child(4),#paper .surveyPaper th:nth-child(5){width:21%}
+ #paper .surveyPaper th:nth-child(6){width:11%}
+}

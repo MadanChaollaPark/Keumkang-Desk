@@ -1,11 +1,12 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace KeumkangDesk;
 
 // Offline only. No database login, browser, persistent book, LAN connection,
 // host name, backup contents, file names or installation paths in the result.
-internal sealed record SurveyInfo(string Source,string? Code,string Seen,int Copies,string? Latest);
+internal sealed record SurveyInfo(string Source,string? Code,string Seen,int Copies,string? Latest,string Windows,string App,string Release);
 internal sealed record DeskReport(int Version,int Desk,SurveyInfo Data);
 internal static class OfficeSurvey
 {
@@ -24,13 +25,14 @@ internal static class OfficeSurvey
             }catch(DeskError){source="uncertain";}
         }
         var copies=picker.List();
-        return new SurveyInfo(source,code,Util.Stamp(),copies.Length,copies.FirstOrDefault()?.At);
+        return new SurveyInfo(source,code,Util.Stamp(),copies.Length,copies.FirstOrDefault()?.At,
+            RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(),ReleaseInfo.Arch,ReleaseInfo.Version);
     }
     static void Save(SurveyInfo info,int desk,string target)
     {
         if(desk is <1 or >20||!Path.GetExtension(target).Equals(".hcheck",StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException();
-        byte[] bytes=JsonSerializer.SerializeToUtf8Bytes(new DeskReport(1,desk,info),Util.Json);
+        byte[] bytes=JsonSerializer.SerializeToUtf8Bytes(new DeskReport(2,desk,info),Util.Json);
         using var stream=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         stream.Write(bytes);
     }
@@ -78,7 +80,7 @@ internal static class OfficeSurvey
             _=>"이 PC에서 금강 표준 설정을 찾지 못했습니다."
         };
         Line("해주   /   연결 전 점검",22,40,title,green);
-        Line("금강 서버에 접속하지 않습니다. 이 PC에 있는 설정과\n백업 파일의 날짜만 살펴봅니다.",76,58);
+        Line($"Windows {info.Windows}   ·   해주 {info.Release} {info.App}\n금강 서버에 접속하지 않고 설정과 백업 날짜를 확인합니다.",76,58);
         Line(state,146,34,strong);
         Line(info.Latest==null?"지정 폴더에서 백업 후보를 찾지 못했습니다.":
             "최근 백업 후보    "+info.Latest+"    ·    내용 미확인",179,34);
