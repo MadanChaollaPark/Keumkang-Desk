@@ -1,5 +1,5 @@
 'use strict';
-const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|kg):/.test(r.external||'');
+const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|kg):/.test(r.external||'');
 let sourceCode='';
 actions.compareSource=async()=>{
  const response=await api('source-id',{});
@@ -15,7 +15,7 @@ function sourcePanel(){
   ${S.status.installed?btn(sourceCode?'다시 확인':'장부 코드 확인','compareSource','refresh'):''}</div>`
 }
 function legacyCounts(){
- const stats=[['member','금강 신도','명','people'],['spirit','금강 영가','위','lotus'],['history','이전 행사 · 회계','건','book']];
+ const stats=[['member','금강 신도','명','people'],['spirit','금강 영가','위','lotus'],['history','이전 내역','건','book']];
  return `<div class="panel legacyCounts">${stats.map(([kind,label,unit,icon])=>{
   const n=rows(kind).filter(fromKumgang).length;
   return `<button type="button" data-fn="legacyList" data-arg="${kind}">${ico(icon,22)}<span>${label}<b>${fmt(n)}<small>${unit}</small></b></span>${ico('right',16)}</button>`

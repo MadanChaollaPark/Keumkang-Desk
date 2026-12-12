@@ -1,0 +1,149 @@
+using System.Globalization;
+using Dict=System.Collections.Generic.Dictionary<string,string>;
+
+namespace KeumkangDesk;
+
+// A projection of selected business columns. Both file and live reads use the same mapper.
+internal static partial class Import
+{
+    static string CalendarKind(string value)=>value switch{
+        "양력" or "양"=>"양력","음력" or "음"=>"음력","윤" or "윤달" or "윤월"=>"윤달",_=>"미확인"
+    };
+    static string? LegacyDay(string value,string calendar)
+    {
+        if(Date(value) is { } valid)return valid;
+        var s=value.Replace(".","").Replace("-","").Replace("/","");
+        if(calendar is "음력" or "윤달" && s.Length==8 && int.TryParse(s[..4],out var y)&&y>0 &&
+            int.TryParse(s[4..6],out var m)&&m is >=1 and <=12 &&int.TryParse(s[6..],out var d)&&d is >=1 and <=30)
+            return $"{y:D4}-{m:D2}-{d:D2}";
+        return null;
+    }
+    static long? LegacyMoney(string s)
+    {
+        return decimal.TryParse(s.Replace(",",""),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture,out var n)&&decimal.Truncate(n)==n&&n>=0&&n<1000000000000?(long)n:null;
+    }
+    static string Part(string s)=>s.Replace("%","%25").Replace("/","%2F");
+    static string Id(Dict d,params string[] fields)=>string.Join("/",fields.Select(k=>Part(V(d,k))));
+    static string Fingerprint(Dict d)=>Util.Dig(string.Join("\u001f",d.OrderBy(x=>x.Key,StringComparer.Ordinal)
+        .Select(x=>x.Key+"="+x.Value.Trim())))[..24];
+    internal static ImportPlan MapLegacy(Dictionary<string,List<Dict>> tables,string format,string digest,List<string>? warnings=null)
+    {
+        warnings??=new();
+        var records=new List<Row>();
+        var counts=tables.Where(x=>x.Value.Count>0).ToDictionary(x=>x.Key,x=>x.Value.Count);
+        var heads=new Dictionary<string,string>();var people=new Dictionary<string,string>();
+        var named=new Dictionary<(string,string),string?>();
+        int skipped=0,unknown=0,partial=0,missing=0,uncertain=0;
+        var families=tables["sindo2"].ToLookup(x=>V(x,"mcode"));
+        var addressGroups=tables["sindo1"].Where(x=>V(x,"mcode")!="").GroupBy(x=>V(x,"mcode")).ToList();
+        if(addressGroups.Any(g=>g.Count()>1))throw new DeskError("금강 대주 번호가 중복됩니다. 다른 사찰 자료가 함께 들어 있는지 확인하세요.");
+        var addresses=addressGroups.ToDictionary(g=>g.Key,g=>g.First());
+        foreach(string id in addresses.Keys.Concat(families.Select(g=>g.Key)).Distinct().Order(StringComparer.Ordinal)){
+            var address=addresses.GetValueOrDefault(id)??new Dict();
+            var list=families[id].Where(x=>V(x,"irum")!="").OrderBy(x=>V(x,"rcode"),StringComparer.Ordinal).ToList();
+            skipped+=families[id].Count()-list.Count;
+            if(id==""){skipped+=list.Count;continue;}
+            var head=list.FirstOrDefault(x=>V(x,"irum")==V(address,"daeju"))??list.FirstOrDefault(x=>V(x,"famiry") is "본인" or "대주");
+            if(head==null && V(address,"daeju")!=""){
+                head=new Dict{{"irum",V(address,"daeju")},{"rcode","head"}};
+                list.Insert(0,head);
+            }
+            if(head==null && list.Count>0){head=list[0];unknown++;}
+            if(head==null){skipped++;continue;}
+            string headId=Util.Id();heads[id]=headId;
+            foreach(var person in list.OrderBy(x=>x==head?0:1)){
+                bool main=person==head;
+                var rid=V(person,"rcode");
+                if(rid==""){rid="missing-"+Util.Dig(Id(person,"irum","yy","mm","dd"))[..14];missing++;}
+                var uid=main?headId:Util.Id();var key=Part(id)+"/"+Part(rid);
+                if(!people.TryAdd(key,uid))throw new DeskError("금강 가족 번호가 중복됩니다. 번호를 확인한 후 한 장부씩 불러오세요.");
+                var name=V(person,"irum");
+                if(!named.TryAdd((id,name),uid))named[(id,name)]=null;
+                string memo=Join(V(person,"bigo"),main?V(address,"bigo"):"");
+                string pm=V(person,"pm"),calendar=CalendarKind(pm);
+                string? birthday=Birth(person);
+                if(birthday==null && V(person,"yy")!=""){
+                    birthday=LegacyDay(V(person,"yy")+V(person,"mm").PadLeft(2,'0')+V(person,"dd").PadLeft(2,'0'),calendar);
+                    if(birthday==null)partial++;
+                }
+                if(V(person,"yy")!="")memo=Join(memo,"[이전 생일 "+V(person,"yy")+"."+V(person,"mm")+"."+V(person,"dd")+" "+pm+"]");
+                if(V(person,"stime")!="")memo=Join(memo,"[태어난 시 "+V(person,"stime")+"]");
+                records.Add(new Row{Id=uid,Kind="member",Name=name,External="sindo:"+key,
+                    Link=main?null:headId,Relation=main?"대주":V(person,"famiry"),Dharma=V(person,"birum"),Day=birthday,
+                    Calendar=calendar,Phone=V(person,"handphone") is {Length:>0} p?p:main?V(address,"handphone"):null,
+                    Land=V(person,"phone1") is {Length:>0} l?l:main?Join(V(address,"ddd"),V(address,"phone1")):null,
+                    Zip=V(address,"zcode"),Address=Join(V(address,"juso","dong"),V(address,"bunji")),Note=memo});
+            }
+        }
+        string? Match(Dict d,string? expected=null){
+            var id=V(d,"mcode");
+            if(!string.IsNullOrWhiteSpace(expected)){
+                if(named.TryGetValue((id,expected),out var exact)&&exact!=null)return exact;
+                uncertain++;return null;
+            }
+            if(people.TryGetValue(Id(d,"mcode","rcode"),out var known))return known;
+            return heads.GetValueOrDefault(id);
+        }
+        var occurrence=new Dictionary<string,int>();
+        string Unique(string table,string primary,Dict d){
+            string v=table+":"+primary;
+            if(primary.Trim('/')==""){v="kg:"+table+"/row/"+Fingerprint(d);missing++;}
+            int n=occurrence.GetValueOrDefault(v)+1;occurrence[v]=n;
+            if(n==1)return v;
+            // A non-unique natural key must not overwrite a different entry.
+            if(table is "suib" or "youngga" && primary.Trim('/')!="")throw new DeskError($"{table}의 고유 번호가 중복됩니다. 장부 범위를 확인해 주세요.");
+            missing++;return v+"/copy/"+n;
+        }
+        foreach(var d in tables["youngga"]){
+            if(V(d,"yirum")==""){skipped++;continue;}
+            var link=Match(d,V(d,"birum"));
+            var n=V(d,"num")!=""?Id(d,"mcode","num"):"";
+            var calendar=CalendarKind(V(d,"pm"));
+            records.Add(new Row{Kind="spirit",Id=Util.Id(),Name=V(d,"yirum"),Category=V(d,"bon"),Relation=V(d,"bgwoan","ygwoan"),
+                Day=LegacyDay(V(d,"ibil"),calendar),Calendar=calendar,Link=link,Guest=link==null?(V(d,"birum")==""?"복위자 미확인":V(d,"birum")):null,
+                External=Unique("youngga",n,d),Note=Join(V(d,"mang"),V(d,"sex"),V(d,"mangend"),
+                    V(d,"ygwoan")==""?"":"[영가와의 관계 "+V(d,"ygwoan")+"]",
+                    V(d,"ibil")==""?"":"[이전 사망일 "+V(d,"ibil")+"]",
+                    V(d,"mm")==""?"":"[기일 "+V(d,"mm")+"월 "+V(d,"dd")+"일 "+V(d,"pm")+"]")});
+        }
+        var events=tables["hmaster"].GroupBy(d=>V(d,"hnum")).ToDictionary(g=>g.Key,g=>V(g.First(),"h_title"));
+        foreach(var table in new[]{"haengsa","suib","keumcld","chuck_memo","jeonggi_hs","sunab"}){
+            foreach(var d in tables[table].OrderBy(Fingerprint,StringComparer.Ordinal)){
+                var title=table switch{
+                    "suib"=>V(d,"ghm","snm"),"keumcld"=>V(d,"head"),"chuck_memo"=>"축원 메모",
+                    _=>events.GetValueOrDefault(V(d,"hnum"))??V(d,"sname")
+                };
+                string category=table switch{
+                    "suib"=>"이전 회계","keumcld"=>"이전 일정","chuck_memo"=>"이전 축원",
+                    "jeonggi_hs"=>"이전 정기납부","sunab"=>"이전 수납",_=>"이전 행사"
+                };
+                string primary=table switch{
+                    "suib"=>Part(V(d,"num")),
+                    "haengsa" when V(d,"hsjsno","hcode")!=""=>Id(d,"mcode","rcode","hnum","hsjsno","hcode"),
+                    "sunab" or "jeonggi_hs" when V(d,"hsjsno")!=""=>Id(d,"mcode","rcode","hnum","hsjsno","sny"),
+                    _=>""
+                };
+                string amount=V(d,"keum"),misu=V(d,"misu"),day=V(d,"nalja","s_date");
+                var price=LegacyMoney(amount);var due=LegacyMoney(misu);
+                var dayValue=Date(day);var endValue=Date(V(d,"e_date"));
+                string? method=table!="suib"?null:V(d,"si_gb") switch{"2"=>"현금","3"=>"카드","4"=>"통장1","5"=>"통장2",_=>null};
+                var months=table!="jeonggi_hs"?"":string.Join(" ",Enumerable.Range(1,12).Where(i=>V(d,"m"+i)!="").Select(i=>i+"월 "+V(d,"m"+i)));
+                var link=Match(d,V(d,"irum"));
+                records.Add(new Row{Kind="history",Id=Util.Id(),Link=link,Category=category,
+                    External=Unique(table,primary,d),Guest=V(d,"irum"),Name=string.IsNullOrWhiteSpace(title)?category:title,
+                    Day=dayValue,End=string.CompareOrdinal(endValue,dayValue)>=0?endValue:null,Amount=price??0,LegacyDue=due,Place=V(d,"hcode"),Method=method,
+                    Note=Join(V(d,"bigo","memo"),V(d,"gido"),amount==""?"":"이전 금액 "+amount,misu==""?"":"미납 "+misu,
+                        V(d,"ibkeum")==""?"":"입금 "+V(d,"ibkeum"),method,day,months,V(d,"del_gb")==""?"":"[원본 구분 "+V(d,"del_gb")+"]")});
+            }
+        }
+        if(records.Count==0)throw new DeskError("가져올 수 있는 자료가 없습니다. 금강 장부와 표 형식을 확인해 주세요.");
+        if(skipped>0)warnings.Add($"이름이나 번호가 없는 항목 {skipped}건을 제외했습니다.");
+        if(unknown>0)warnings.Add($"대주가 불분명한 {unknown}가구는 첫 등록자를 대주로 표시합니다.");
+        if(missing>0)warnings.Add($"고유 번호가 불충분한 {missing}건은 변경 후 중복될 수 있습니다. 반영 전 대조하세요.");
+        if(uncertain>0)warnings.Add($"이름이 일치하지 않거나 동명이인인 {uncertain}건은 자동으로 연결하지 않았습니다.");
+        if(partial>0)warnings.Add($"생일을 확인해야 하는 신도 {partial}명은 원본 표기를 메모에 보관합니다.");
+        warnings.Add("신도·가족·영가의 주요 항목을 변환합니다. 생일 구분과 복위 관계를 확인하세요. 이전 내역은 조회용이며 새 결산에 합산하지 않습니다.");
+        return new ImportPlan(format,digest,records.ToArray(),counts,warnings);
+    }
+}

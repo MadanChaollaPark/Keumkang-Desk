@@ -80,6 +80,7 @@ internal sealed record Row
     public string? State {get;set;}
     public string? VoidReason {get;set;}
     public long Amount {get;set;}
+    public long? LegacyDue {get;set;}
     public void Normalize()
     {
         Name=Util.Clean(Name); Dharma=Util.Clean(Dharma,80); Phone=Util.Clean(Phone,40);
@@ -105,6 +106,7 @@ internal sealed record Row
         if(Kind=="spirit" && Link==null && Guest==null)throw new DeskError("복위자를 선택하거나 직접 입력해 주세요.");
         if(Kind is "plan" or "request")State=State=="done"?"done":"open";
         if(Kind!="ledger")RequestId=null;
+        if(Kind!="history")LegacyDue=null;
         if(Kind!="request"){SpiritId=null; EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }
