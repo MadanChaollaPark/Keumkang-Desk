@@ -32,9 +32,11 @@ function sourceReport(p){
 function bindProof(p){
  if(!p.proof)return;
  const term=$('[name=proofTerm]'),button=$('#findProof'),result=$('#proofFound');
- $('#printProof').onclick=()=>paper('금강 자료 대조표',`<p>${esc(p.code)}　${esc(p.format)}　${esc(p.at)}　${p.fileId?'파일 지문 '+esc(p.fileId):''}</p>`+
+ $('#printProof').onclick=()=>paper('금강 자료 대조표',`<p>${esc(p.code)}　${esc(p.format)}　읽은 시각 ${esc(p.at)}　${p.fileId?'파일 지문 '+esc(p.fileId):''}</p>`+
+  (!p.live?`<p>SQL 백업 완료 시각　${esc(p.dumpedAt||'표시 없음')}${p.priorDate?'　·　최근 원본 기준 '+esc(p.priorDate):''}
+   ${p.earlier?'<br><b>더 오래된 사본입니다. 최신 백업인지 대조하세요.</b>':''}${p.incomplete?'<br><b>백업 완료 표시가 없습니다. 파일의 완전성을 확인하세요.</b>':''}</p>`:'')+
   gridPrint(['반영 전','원본에서 확인한 값'],proofRows(p))+
-  `<p>${proofCaption}</p><p>예정 내역　추가 ${fmt(p.added)}건　갱신 ${fmt(p.updated)}건　보류 ${fmt(p.held+p.skipped)}건　원본에 없음 ${fmt(p.absent)}건</p><p>대조자 __________________　　 확인일 __________________</p>`);
+  `<p>${proofCaption}</p><p>예정 내역　추가 ${fmt(p.added)}건　갱신 ${fmt(p.updated)}건　보류 ${fmt(p.held+p.skipped)}건　원본에 없음 ${fmt(p.absent)}건</p><p>□ 같은 장부　　□ 가구 두 곳　　□ 최근 입금 날짜와 금액　　□ 기존 미납 내역</p><p>대조자 __________________　　 확인일 __________________</p>`,'listprint');
  term.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();button.click()}};
  button.onclick=async()=>{
   button.disabled=true;result.textContent='가구를 찾고 있습니다…';

@@ -55,6 +55,16 @@ await launch(async page=>{
  assert.match(await page.locator('#layer').innerText(),/더 오래된 사본/);
  assert(await page.locator('[name=checkedDate]').evaluate(el=>el.required&&!el.checked));
  await page.screenshot({path:'artifacts/older.png'});
+ await page.evaluate(()=>{window.print=()=>window.didPrint=true});
+ await click('#printProof');
+ const report=await page.locator('#paper').textContent();
+ assert(report.includes(first)&&report.includes(old));assert.match(report,/더 오래된 사본/);assert(!/연습해주|오래된 주소/.test(report));
+ if(process.env.PRINT_CHECK){
+  await page.emulateMedia({media:'print'});
+  await page.pdf({path:'artifacts/print-proof.pdf',format:'A4',printBackground:true,preferCSSPageSize:true});
+  await page.emulateMedia({media:'screen'})
+ }
+ await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
  await page.locator('[name=verified]').check();await click('#layer [type=submit]');
  assert(await page.locator('[name=checkedDate]').isVisible());
  console.log('PASS Korea date on transition page and older-copy review before applying');
