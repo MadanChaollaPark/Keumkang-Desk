@@ -55,7 +55,7 @@ internal sealed partial class Store
     }
     static string SummaryOf(Row r)
     {
-        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Affiliation,r.Phone,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        string content=string.Join(" · ",new[]{r.Name,r.Place,r.Guest,r.Dharma,r.Affiliation,r.Phone,r.Zip,r.Address,r.AddressUnknown==true?"주소불명":null,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         return content.Length<=240?content:content[..238]+"…";
     }
     void WriteBridge(SqliteTransaction tx,BridgeInfo value)
@@ -79,6 +79,9 @@ internal sealed partial class Store
             static string MemberKey(Row r)=>r.Name+"|"+new string((r.Phone??"").Where(char.IsDigit).ToArray());
             var manual=rows.Values.Where(r=>r.Kind=="member"&&!r.Deleted&&r.Phone!=null&&(r.External==null||r.External.StartsWith("csv:")))
                 .ToLookup(MemberKey,StringComparer.Ordinal);
+            var slots=rows.Values.Where(x=>x.Kind=="request"&&!x.Deleted&&x.EventId!=null&&x.Place!=null)
+                .Select(x=>(Number:EventNo(Find(x.EventId)),Slot:PlaceKey(x.Place!),Record:x))
+                .Where(x=>x.Number!=null).ToLookup(x=>(x.Number,x.Slot),x=>x.Record);
             int common=0,identicalNames=0;
             foreach(var r in source.Plan.Rows){
                 if(r.External==null||!incoming.Add(r.External))
@@ -101,6 +104,13 @@ internal sealed partial class Store
                     throw new DeskError($"금강 {key.Split(':')[0]} 자료의 글자 수나 형식이 맞지 않습니다. 원본을 점검 후 다시 확인하세요.");
                 }
                 r.SourceHash=HashContent(r);
+                if(r is {Kind:"history",Category:"이전 행사",LegacyEventNo:not null,Place:not null}&&
+                    (old==null||old.SourceHash!=r.SourceHash)&&takeSource?.Contains(key)!=true&&
+                    slots[(r.LegacyEventNo,PlaceKey(r.Place))].FirstOrDefault(x=>x.OriginId!=r.Id) is { } active){
+                    problems.Add(new(key,r.Kind,"해주에서 이미 배정한 번호입니다. 금강 쪽을 선택하면 이전 자료에만 반영됩니다.",
+                        SummaryOf(active),SummaryOf(r),true,active.Code));
+                    continue;
+                }
                 if(old==null){
                     var duplicate=r.Kind=="member"&&r.Phone!=null?manual[MemberKey(r)].FirstOrDefault():null;
                     if(duplicate!=null&&takeSource?.Contains(key)!=true){

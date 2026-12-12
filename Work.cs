@@ -45,6 +45,8 @@ internal sealed partial class Store
                 "createAccount"=>CreateAccount(cmd,admin),
                 "setAccount"=>SetAccount(cmd,admin),
                 "prayers"=>PrayerUpdate(cmd,admin),
+                "openPreviousEvent"=>OpenPreviousEvent(cmd,admin),
+                "continueRoster"=>ContinueRoster(cmd,admin),
                 "enroll"=>Enroll(cmd),
                 "subscribe"=>Subscribe(cmd),
                 "collectMonths"=>CollectMonths(cmd),
@@ -81,7 +83,7 @@ internal sealed partial class Store
         if(cmd.Amount!=source.Amount||cmd.Due!=source.LegacyDue)throw new DeskError("금강의 동참금과 미납금을 확인하세요.",409);
         var r=new Row{Id=Util.Id(),Kind="request",OriginId=source.Id,OriginHash=source.SourceHash,
             Name=source.Name,Link=source.Link??cmd.Link,Guest=source.Link==null&&cmd.Link==null?cmd.Guest??source.Guest:null,
-            Category="행사",State="open",Day=source.Day??cmd.Day,End=source.End,EventId=cmd.EventId,Place=source.Place,
+            Category=Find(cmd.EventId)?.Category??"행사",Intention=source.Intention,State="open",Day=source.Day??cmd.Day,End=source.End,EventId=cmd.EventId,Place=source.Place,
             Amount=source.Amount,OpeningPaid=source.Amount-source.LegacyDue.Value,
             ReviewNote="금강 "+source.Code+" · 미납 확인 "+Util.Today};
         if(r.Day==null)throw new DeskError("이전 접수일을 입력하세요.");

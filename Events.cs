@@ -37,11 +37,6 @@ internal sealed partial class Store
 {
     static string PlaceKey(string v)=>int.TryParse(v,NumberStyles.None,CultureInfo.InvariantCulture,out var n)?
         n.ToString(CultureInfo.InvariantCulture):v.ToUpperInvariant();
-    HashSet<string> UsedSlots(string eventId,string? except=null)
-    {
-        return rows.Values.Where(x=>!x.Deleted&&x.Kind=="request"&&x.EventId==eventId&&x.Id!=except&&x.Place!=null)
-            .Select(x=>PlaceKey(x.Place!)).ToHashSet();
-    }
     static void Slot(Row r,Row e,HashSet<string> occupied,ref int next)
     {
         if(e.NumberFrom is int start&&e.NumberTo is int end){
@@ -62,7 +57,7 @@ internal sealed partial class Store
     {
         if(r.Kind=="event"&&r.NumberFrom is int start&&r.NumberTo is int end){
             var before=rows.Values.Where(x=>!x.Deleted&&x.Kind=="request"&&x.EventId==r.Id).ToArray();
-            var used=UsedSlots(r.Id);
+            var used=UsedSlots(r.Id,includeSource:false);
             if(before.Length!=used.Count||used.Any(v=>!int.TryParse(v,out var n)||n<start||n>end))
                 throw new DeskError("이미 접수된 번호와 맞지 않습니다. 번호가 비어 있거나 새 범위 밖인 접수를 먼저 확인하세요.",409);
         }
@@ -70,7 +65,10 @@ internal sealed partial class Store
             if(r.Participants?.Any(id=>Find(id)?.Kind!="member")==true)throw new DeskError("함께 접수한 가족을 확인하세요.");
             if(r.EventId!=null){
                 int next=0;
-                Slot(r,Find(r.EventId)!,UsedSlots(r.EventId,r.Id),ref next);
+                var ev=Find(r.EventId)!;
+                if(r.OriginId!=null&&EventNo(ev) is { } no&&Find(r.OriginId)?.LegacyEventNo!=no)
+                    throw new DeskError("다른 금강 행사에서 받은 접수입니다. 행사번호를 확인하세요.",409);
+                Slot(r,ev,UsedSlots(r.EventId,r.Id,r.OriginId),ref next);
             }
         }
     }
