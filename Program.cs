@@ -221,7 +221,7 @@ internal sealed class DeskServer
         var r=ctx.Request;
         if(r.Path=="/api/state" && HttpMethods.IsGet(r.Method)){
             var since=long.TryParse(r.Query["since"],out var s)?s:-1;
-            return Json(store.State(since,r.Query["instance"]));
+            return Json(store.State(since,r.Query["instance"],admin));
         }
         if(r.Path=="/api/work" && HttpMethods.IsPost(r.Method)){
             if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);

@@ -1,0 +1,20 @@
+import {launch} from './run.mjs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const nav=k=>click('#nav [data-go='+k+']'),action=k=>click('#layer [data-fn='+k+']'),field=(k,v)=>page.locator('#field-'+k).fill(v);
+ const title=k=>page.locator('#window-title').filter({hasText:k}).waitFor();
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ await nav('member');await click('#page [data-fn=new]');await field('name','연습 대주');await field('phone','010-0000-4455');
+ await click('.memberExtras summary');await field('groups','모임1, 모임2');await field('email','practice@example.invalid');
+ await page.locator('[name=allowText]').check();await submit();await title('신도 상세');
+ const first=(await state()).rows[0];assert.equal(first.allowText,true);
+ await action('newMemo');await field('name','테스트 방문');await field('note','첫 상담');await submit();await title('상담 기록 상세');
+ await action('close');await click('#page [data-fn=memoList]');await title('상담 기록');assert.match(await page.locator('#memoResults').innerText(),/테스트 방문/);await action('close');
+ await page.locator('.tagSelector').selectOption('모임1');await click('#results .cellname');await action('family');await field('name','연습 차기');await field('relation','배우자');
+ await submit();await title('신도 상세');await action('household');await title('가족 정리');await action('newHead');
+ await title('대주 변경');await field('relation-'+first.id,'배우자');await field('reason','새 대표자 확인');await page.locator('.agree input').check();
+ await page.screenshot({path:'artifacts/household.png',fullPage:true});await submit();await title('신도 상세');
+ assert((await state()).rows.find(r=>r.id===first.id).link);
+ console.log('PASS browser member groups, consent, private memo, family relationship editing and transfer');
+},{demo:false,width:1366,height:860});

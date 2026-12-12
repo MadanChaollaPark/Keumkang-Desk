@@ -77,6 +77,7 @@ internal static partial class Import
                 if(V(person,"yy")!="")memo=Join(memo,"[이전 생일 "+V(person,"yy")+"."+V(person,"mm")+"."+V(person,"dd")+" "+pm+"]");
                 if(V(person,"stime")!="")memo=Join(memo,"[태어난 시 "+V(person,"stime")+"]");
                 records.Add(new Row{Id=uid,Kind="member",Name=name,External="sindo:"+key,
+                    Since=main?Date(V(address,"nalja")):null,BirthTime=V(person,"stime"),
                     Link=main?null:headId,Relation=main?"대주":V(person,"famiry"),Dharma=V(person,"birum"),Day=birthday,
                     Annual=birthday==null?Annual(person,calendar):null,AnnualCalendar=birthday==null?calendar:null,
                     Calendar=calendar,Phone=V(person,"handphone") is {Length:>0} p?p:main?V(address,"handphone"):null,

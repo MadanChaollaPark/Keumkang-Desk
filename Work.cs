@@ -39,6 +39,7 @@ internal sealed partial class Store
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var (list,action)=cmd.Op switch{
+                "household"=>Household(cmd,admin),
                 "memorial"=>ScheduleMemorial(cmd),
                 "carry"=>Carry(cmd),
                 "reconcile"=>Reconcile(cmd,admin),
@@ -47,7 +48,7 @@ internal sealed partial class Store
             };
             if(list.Count==0||list.Select(x=>x.Id).Distinct().Count()!=list.Count)throw new DeskError("중복된 항목이 있거나 선택한 내역이 없습니다.");
             foreach(var item in list)item.Normalize();
-            Commit(list,actor,action,cmd.Nonce);
+            Commit(list,actor,action,cmd.Nonce,reason:cmd.Op is "household" or "reconcile"?Util.Clean(cmd.Reason,300):null);
             return new {id=list[0].Id,code=list[0].Code,version,total=list.Count};
         }
     }

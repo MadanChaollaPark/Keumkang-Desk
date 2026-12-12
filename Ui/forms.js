@@ -1,6 +1,6 @@
 'use strict';
 let returnFocus,editor=null;
-const formTypes={member:'신도',spirit:'영가',request:'기도 · 행사 접수',event:'행사',ledger:'거래',plan:'일정',office:'사찰 정보'};
+const formTypes={member:'신도',spirit:'영가',request:'기도 · 행사 접수',event:'행사',ledger:'거래',plan:'일정',office:'사찰 정보',memo:'상담 기록'};
 const kinds=['기도','축원','연등','인등','영가','천도재','불사','행사','회비','기타'];
 const incomes=['시주','불전','동참금','기도','축원','연등','인등','영가','불사','회비','기타 수입'];
 const expenses=['공양비','소모품비','행사비','시설 관리','인건비','공과금','기타 지출'];
@@ -91,7 +91,15 @@ function edit(kind,v={}){
     field('대주와의 관계','relation',r.relation,'text',{wide:true,placeholder:'대주를 선택한 경우 배우자, 자녀 등 입력'});
   html+=field(spirit?'매년 제사일 (별도)':'매년 생일 (별도)','annual',r.annual,'text',{limit:5,placeholder:'MM-DD',hint:'다른 날에 챙기거나 연도를 모를 때 입력'})+
     select('별도 날짜 구분','annualCalendar',r.annualCalendar||r.calendar||'양력',['양력','음력','윤달','미확인']);
+  if(!spirit)html+=memberExtras(r);
   html+=noteField(r)
+ }
+ if(kind==='memo'){
+  const subject=find(r.link);
+  html=`<p class="note wide">${esc(subject?.name)} · ${esc(subject?.code)}　주 PC에서만 볼 수 있습니다.</p>`+
+   field('기록 제목','name',r.name,'text',{required:true,wide:true})+select('구분','category',r.category||'상담',['상담','방문','전화','심방','기타'])+
+   field('기록일','day',r.day||S.today,'date',{required:true})+field('다음 연락일 (선택)','end',r.end,'date',{wide:true})+
+   field('상담 내용','note',r.note,'area',{required:true,limit:4000,wide:true,lines:5});
  }
  if(req||kind==='event'){
   if(req)html+=personLink()+
@@ -136,9 +144,15 @@ function edit(kind,v={}){
     if(fields.day&&/^\d{8}$/.test(fields.day))fields.day=fields.day.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
     if(fields.link&&fields.guest)throw Error('신도 선택과 이름 직접 입력 중 한 가지를 사용하세요.');
     if(kind==='member' && !fields.link)fields.relation='대주';
+    if(kind==='member')for(const key of ['allowText','allowPost','allowMail'])fields[key]=form.elements[key].checked||null;
     const row={...r,...fields};
+    let allowDuplicate=false;
+    if(kind==='member'&&potentialDuplicate(row)){
+      allowDuplicate=confirm('같은 이름과 휴대전화로 등록된 신도가 있습니다. 다른 분임을 확인하셨나요? 확인을 누르면 별도로 등록합니다.');
+      if(!allowDuplicate)return;
+    }
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
-    const result=await api('save',{op:'save',row,nonce:requestNonce,paid,method:fields.method,day:S.today});
+    const result=await api('save',{op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today});
     closeLayer(true);await sync(true);draw();toast('저장했습니다. '+result.code);
     if(kind!=='office')details(result.id)
   }catch(e){problem(e)}finally{submit.disabled=false}
@@ -166,6 +180,13 @@ function details(id){
    named('불명',r.dharma);
    if(r.kind==='member'){
     named('휴대전화',r.phone);named('집 전화',r.land);named('성별',r.category);named('주소',[r.zip,r.address].filter(Boolean).join(' '));
+    named('모임',r.groups);named('등록일',r.since);named('이메일',r.email);named('태어난 시',r.birthTime);
+    named('수신 동의',[r.allowPost?'우편':'',r.allowText?'문자':'',r.allowMail?'이메일':''].filter(Boolean).join(' · ')||'선택 없음');
+    if(S.status.admin){
+      if(household(r).length>1)commands.push(btn('가족 정리','household','people','',id));
+      commands.push(btn('상담 추가','newMemo','book','',id));
+      relate('상담 기록',rows('memo').filter(x=>x.link===id));
+    }
     named('생년월일',r.day?[r.day,r.calendar].filter(Boolean).join(' '):null);
     named('가족 관계',r.link?person(r)+' · '+(r.relation||'가족'):'대주');
     if(!r.link)commands.push(btn('가족 추가','family','addUser','',r.id));else relate('대주',[find(r.link)].filter(Boolean));
@@ -182,7 +203,7 @@ function details(id){
    if(r.kind==='spirit'){commands.push(btn('49재 일정','memorial','calendar','',r.id));relate('재일 일정',rows('plan').filter(x=>x.spiritId===id).sort((a,b)=>a.day.localeCompare(b.day)))}
    right.push(btn('기도 접수','requestFor','plus','primary',id))
  }else{
-   named('날짜',r.day);named('종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
+   named('날짜',r.day);named(r.kind==='memo'?'다음 연락':'종료일',r.end);named('시간',r.time);named('구분',r.category);named(r.kind==='request'?'번호':'장소',r.place);
    if(r.kind==='request'){
     named('신청자',person(r));named('관련 영가',find(r.spiritId)?.name);named('동참금',won(r.amount));named('입금액',won(paid(r)));named('미납액',won(balance(r)));named('축원 내용',r.intention);
     if(r.originId){

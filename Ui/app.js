@@ -6,7 +6,7 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const localDate=d=>new Date(d+'T12:00:00'),offset=(d,n)=>{let x=localDate(d);x.setDate(x.getDate()+n);return iso(x)};
 const koreanDate=day=>localDate(day).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
 const smDate=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'—';
-const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료'};
+const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료',memo:'상담 기록'};
 const sections=[
  ['home','home','오늘의 종무'],['member','people','신도 · 가족'],['spirit','lotus','영가 관리'],
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
@@ -57,7 +57,7 @@ function indexRows(){
 function includes(row,needle,direct=false){
  if(!needle)return true;
  const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
- const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.category,row.place,row.note,row.intention,l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
+ const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.intention,l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
  return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
 }
 function matchPeople(kind,q,limit,ok=()=>true){
@@ -129,7 +129,7 @@ function go(p,opt={}){
  if(!sections.some(v=>v[0]===p))return;
  if(!closeLayer())return;
  document.body.classList.remove('menu-open');
- Object.assign(S,{page:p,pageIndex:0,filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
+ Object.assign(S,{page:p,pageIndex:0,group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);
  draw();window.scrollTo(0,0);$('#page').focus({preventScroll:true})
 }
 function globalResults(input){

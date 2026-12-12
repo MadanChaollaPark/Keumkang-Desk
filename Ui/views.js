@@ -57,6 +57,7 @@ function listRow(r){
 }
 function filtered(ignoreTabs=false){
  return rows(S.page).filter(r=>{
+  if(S.page==='member'&&S.group&&!memberTags(r).includes(S.group))return false;
   if(!includes(r,S.search) || S.when && r.day!==S.when || S.start && r.day<S.start || S.end && r.day>S.end)return false;
   if(ignoreTabs)return true;
   switch(S.filter){
@@ -73,9 +74,10 @@ function pageHeading(title,subtitle,buttons=''){return `<div class="heading"><di
 function listView(){
  const [title,action,kind,cols,tabs]=listDefs[S.page];
  let right=btn('목록 인쇄','printList','print')+(S.status.admin?btn('CSV','csv','download'):'');
+ if(S.page==='member'&&S.status.admin)right+=btn('상담 기록','memoList','book');
  if(S.page==='ledger')right+=btn('지출 입력','new','down','','expense');
  if(action)right+=btn(action,'new','plus','primary',kind);
- let date='';
+ let date=S.page==='member'?groupFilter():'';
  if(S.page==='request')date=`<input type="date" aria-label="접수일" data-range="when" value="${esc(S.when)}">${btn('오늘','todayRequests','','mini')}`;
  if(S.page==='ledger')date=`<input type="date" aria-label="시작일" data-range="start" value="${esc(S.start)}"><span>–</span><input type="date" aria-label="종료일" data-range="end" value="${esc(S.end)}">${btn('오늘','todayLedger','','mini')}${btn('이번 달','monthLedger','','mini')}`;
  const hints={history:'이전 장부에서 가져온 조회 전용 기록입니다. 새 결산에 합산되지 않습니다.',ledger:'수입과 지출을 확인하고 기간별로 결산합니다.',member:'신도와 가족을 한 가구로 연결해 관리합니다.',request:'접수부터 입금, 미납 확인과 축원문 인쇄까지 처리합니다.',spirit:'복위자와 영가 정보를 연결하고 위패를 인쇄합니다.',event:'행사를 먼저 만들면 접수할 때 기준 금액과 기간을 불러옵니다.'};

@@ -97,9 +97,9 @@ internal sealed partial record Row
         Flow=Util.Clean(Flow,15);Method=Util.Clean(Method,25);State=Util.Clean(State,15);
         Day=Util.Clean(Day,10);End=Util.Clean(End,10);
         if(Amount<0 || Amount>999999999999)throw new DeskError("금액은 0원 이상 1조 원 미만의 정수로 입력해 주세요.");
-        if(Kind is not ("member" or "spirit" or "event" or "request" or "ledger" or "plan" or "office" or "history"))throw new DeskError("지원하지 않는 항목입니다.");
+        if(Kind is not ("member" or "spirit" or "event" or "request" or "ledger" or "plan" or "office" or "history" or "memo"))throw new DeskError("지원하지 않는 항목입니다.");
         if(Kind!="history" && Name==null)throw new DeskError("이름 또는 제목을 입력해 주세요.");
-        if(Kind is "event" or "request" or "plan" or "ledger" && !Util.Date(Day))throw new DeskError("날짜를 입력해 주세요.");
+        if(Kind is "event" or "request" or "plan" or "ledger" or "memo" && !Util.Date(Day))throw new DeskError("날짜를 입력해 주세요.");
         if(Kind is "member" or "spirit" && Day!=null && !Util.Date(Day)){
             if(Calendar is not ("음력" or "윤달") || !System.Text.RegularExpressions.Regex.IsMatch(Day,@"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|30)$"))
                 throw new DeskError("유효한 날짜를 입력해 주세요.");
@@ -112,12 +112,13 @@ internal sealed partial record Row
         if(Kind is "plan" or "request")State=State=="done"?"done":"open";
         if(Kind!="ledger")RequestId=null;
         if(Kind!="history")LegacyDue=null;
-        AnnualDates();
+        if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
+        AnnualDates();MemberDetails();
         if(Kind!="request"){if(Kind!="plan"||Series?.StartsWith("49:")!=true)SpiritId=null;EventId=null;}
         if(Kind is "event" or "office" or "plan")Link=null;
     }
 }
-internal sealed record Entry(string Op,Row Row,long Paid=0,string? Method=null,string? Reason=null,string? Nonce=null,string? Day=null);
+internal sealed record Entry(string Op,Row Row,long Paid=0,string? Method=null,string? Reason=null,string? Nonce=null,string? Day=null,bool AllowDuplicate=false);
 internal sealed record Change(long Rev,string When,string Who,string Action,string Kind,string Id,string Code,string? Reason,string? Before);
 internal sealed record Bundle(int Format,string At,string Instance,long Version,Row[] Rows,Change[] Audit,BridgeInfo? Bridge=null,string[]? Imports=null);
 internal sealed record ImportPlan(string Format,string Fingerprint,Row[] Rows,Dictionary<string,int> Counts,List<string> Warnings);

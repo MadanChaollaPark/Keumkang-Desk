@@ -13,3 +13,18 @@
 @media(max-width:1150px){.moon{font-size:10px;margin-left:0}.datebox{padding:4px}.datebox b{width:22px}}
 @media(max-width:700px){.moon{display:block;line-height:1.3}.datebox small.member,.datebox small.spirit{font-size:10px}.datebox{height:98px;overflow:hidden}.calendar{grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:7px}}
 @media(max-width:510px){.memorialDays label{grid-template-columns:20px 42px 1fr;gap:4px 7px}.memorialDays small{grid-column:3}}
+
+.memberExtras{margin:0}
+.memberExtras .formgrid{margin-top:14px}
+.checks,.singleCheck,.checks label,.relationRow>label:first-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.checks{gap:20px;margin-top:10px}
+.checks input,.singleCheck input,.relationRow input[type=checkbox]{width:17px;height:17px;accent-color:var(--primary);flex-shrink:0}
+.checks label,.singleCheck,.relationRow label{font-size:14px}
+.singleCheck{cursor:pointer}
+.relations{margin-bottom:14px}
+.relationRow{display:grid;grid-template-columns:minmax(90px,1fr) minmax(135px,1fr);gap:14px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}
+.relationRow input:disabled{opacity:.6}
+#utility .formgrid+.field{margin-top:15px}
+.tagSelector{width:auto;max-width:200px}
+#memoTerm{width:min(300px,100%)}
+#memoResults{margin-top:14px}

@@ -16,7 +16,7 @@ internal sealed partial class Store : IDisposable
     string instance;
     public string Folder {get;}
     internal static readonly Dictionary<string,string> Prefixes = new(){
-        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V"
+        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M"
     };
     public Store(string folder)
     {
@@ -59,11 +59,12 @@ internal sealed partial class Store : IDisposable
     }
     public bool Empty {get{lock(gate)return rows.Count==0;}}
     public string Instance=>instance;
-    public object State(long since, string? from)
+    public object State(long since, string? from,bool admin=true)
     {
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
             var data=reset ? rows.Values.Where(x=>!x.Deleted) : rows.Values.Where(x=>x.Rev>since);
+            if(!admin)data=data.Where(x=>x.Kind!="memo");
             return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
     }
@@ -118,7 +119,7 @@ internal sealed partial class Store : IDisposable
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
-            if(r.Kind is "history" || (!admin && r.Kind=="office"))throw new DeskError("변경할 수 없는 항목입니다.",403);
+            if(r.Kind is "history" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
             var old=Find(r.Id);
             if(r.Id!="" && (old==null || r.Rev!=old.Rev || old.Kind!=r.Kind))throw new DeskError("다른 PC에서 변경한 내역입니다. 창을 닫고 새로 고침 후 다시 확인해 주세요.",409);
             var list=new List<Row>();
@@ -141,6 +142,9 @@ internal sealed partial class Store : IDisposable
                     throw new DeskError("이어받은 접수의 금액과 신청자는 미납 대조에서 확인하세요.");
                 r.Deleted=false;r.VoidReason=null;
                 r.Normalize();
+                if(!input.AllowDuplicate&&DuplicateKey(r) is string proposed&&(old==null||DuplicateKey(old)!=proposed)&&
+                    rows.Values.Any(x=>!x.Deleted&&x.Id!=r.Id&&DuplicateKey(x)==proposed))
+                    throw new DeskError("같은 이름과 휴대전화로 등록된 신도가 있습니다. 기존 신도를 확인하세요.",409);
                 if(r.Kind=="ledger" && r.RequestId!=null && Find(r.RequestId)?.State=="done" && Paid(r.RequestId)>=Find(r.RequestId)!.Amount)
                     throw new DeskError("이미 완납된 접수입니다.",409);
                 CheckReferences(r);
@@ -158,7 +162,7 @@ internal sealed partial class Store : IDisposable
             return new {id=list[0].Id,code=list[0].Code,version};
         }
     }
-    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null)
+    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null)
     {
         var next=new Dictionary<string,int>(counters);
         var v=version;
@@ -178,7 +182,7 @@ internal sealed partial class Store : IDisposable
             }
             r.Created??=stamp;r.Updated=stamp;r.Author=actor;r.Rev=++v;
             var old=Find(r.Id);
-            var c=new Change(v,stamp,actor,action,r.Kind,r.Id,r.Code,r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
+            var c=new Change(v,stamp,actor,action,r.Kind,r.Id,r.Code,reason??r.VoidReason,old==null?null:JsonSerializer.Serialize(old,Util.Json));
             set.Parameters["$id"].Value=r.Id;set.Parameters["$rev"].Value=v;set.Parameters["$body"].Value=JsonSerializer.Serialize(r,Util.Json);
             set.ExecuteNonQuery();
             log.Parameters["$rev"].Value=v; log.Parameters["$body"].Value=JsonSerializer.Serialize(c,Util.Json);log.ExecuteNonQuery();
