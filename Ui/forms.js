@@ -66,7 +66,7 @@ function selectEvent(id){
 }
 function ledgerCategories(flow){
  if(editor?.kind!=='ledger' || editor.requestId)return;
- $('#field-category').innerHTML=opts(flow==='out'?expenses:incomes,'')
+ $('#field-category').innerHTML=opts(accountOptions(flow),'')
 }
 function edit(kind,v={}){
  if(!v)return;
@@ -118,7 +118,7 @@ function edit(kind,v={}){
   const base=find(r.requestId);
   if(base){
    html=`<div class="note wide">${esc(person(base))} · ${esc(base.name)}<br>남은 금액 <b>${won(balance(base))}</b></div>`;submit='입금 저장'
-  }else html=select('입출금','flow',r.flow||'in',[['in','수입'],['out','지출']])+select('계정과목','category',r.category||'',r.flow==='out'?expenses:incomes)+
+  }else html=select('입출금','flow',r.flow||'in',[['in','수입'],['out','지출']])+select('계정과목','category',r.category||'',accountOptions(r.flow))+
      field('거래 내용','name',r.name,'text',{required:true,wide:true,placeholder:'예: 대웅전 시주'})+personLink('신도 / 거래처');
   html+=field('금액','amount',r.amount,'money',{required:true,min:1,max:base?balance(base):undefined})+field('거래일','day',S.today,'date',{required:true})+
    select('입금 수단','method',r.method||'현금',paymentWays,true)+noteField(r)
@@ -127,6 +127,7 @@ function edit(kind,v={}){
    field('시간','time',r.time,'time')+field('장소','place',r.place,'text',{wide:true})+noteField(r);
  if(kind==='office')html=field('사찰명','name',r.name,'text',{required:true,wide:true})+field('전화번호','phone',r.phone,'tel',{wide:true})+field('주소','address',r.address,'text',{wide:true,limit:400})+
   '<p class="wide hint">사찰 정보는 인쇄물에 사용됩니다.</p>';
+ if(kind==='ledger'&&latestClosing())html='<p class="note wide">'+esc(latestClosing().day)+'까지 마감했습니다. 이후 날짜만 입력할 수 있습니다.</p>'+html;
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
  const form=$('#record');let requestNonce=nonce();
  if(req)updateSlotHint(find(r.eventId));
@@ -142,6 +143,11 @@ function edit(kind,v={}){
       }
     }
     const paid=Number(fields.paid||0);delete fields.paid;
+    if(kind==='ledger'&&fields.category?.startsWith('#')){
+     const code=fields.category.slice(1),account=rows('account').find(x=>x.accountNumber===code);
+     if(!account)throw Error('계정과목을 확인하세요.');
+     fields.accountNumber=code;fields.category=account.name
+    }
     if('amount' in fields)fields.amount=Number(fields.amount);
     if(kind==='event')for(const key of ['numberFrom','numberTo'])fields[key]=fields[key]?Number(fields[key]):null;
     if(fields.day&&/^\d{8}$/.test(fields.day))fields.day=fields.day.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
@@ -225,7 +231,7 @@ function details(id){
    }
    if(r.kind==='plan'&&r.spiritId)relate('연결 영가',[find(r.spiritId)].filter(Boolean));
    if(r.kind==='ledger'){
-    named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
+    named('계정 코드',r.accountNumber);named('거래처 / 신도',person(r));named(r.flow==='out'?'지출액':'수입액',won(r.amount));named('결제 수단',r.method);
     if(r.requestId)relate('접수 내역',[find(r.requestId)].filter(Boolean))
    }
    if(r.kind==='history'){

@@ -19,7 +19,7 @@ internal sealed partial class Store : IDisposable
     string instance;
     public string Folder {get;}
     internal static readonly Dictionary<string,string> Prefixes = new(){
-        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M"
+        ["member"]="S",["spirit"]="Y",["plan"]="D",["request"]="R",["event"]="H",["ledger"]="A",["office"]="T",["history"]="V",["memo"]="M",["account"]="K",["closing"]="C"
     };
     public Store(string folder)
     {
@@ -127,7 +127,7 @@ internal sealed partial class Store : IDisposable
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
-            if(r.Kind is "history" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
+            if(r.Kind is "history" or "account" or "closing" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
             var old=Find(r.Id);
             if(r.Id!="" && (old==null || r.Rev!=old.Rev || old.Kind!=r.Kind))throw new DeskError("다른 PC에서 변경한 내역입니다. 창을 닫고 새로 고침 후 다시 확인해 주세요.",409);
             var list=new List<Row>();
@@ -173,6 +173,7 @@ internal sealed partial class Store : IDisposable
     }
     void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null)
     {
+        GuardPosting(list);
         if(preservePrior){Checkpoint("upgrade",true);preservePrior=false;}
         var next=new Dictionary<string,int>(counters);
         var v=version;

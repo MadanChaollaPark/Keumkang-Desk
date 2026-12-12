@@ -39,6 +39,10 @@ internal sealed partial class Store
                 if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
             }
             var (list,action)=cmd.Op switch{
+                "closeLedger"=>CloseLedger(cmd,admin),
+                "reopenLedger"=>ReopenLedger(cmd,admin),
+                "createAccount"=>CreateAccount(cmd,admin),
+                "setAccount"=>SetAccount(cmd,admin),
                 "enroll"=>Enroll(cmd),
                 "subscribe"=>Subscribe(cmd),
                 "collectMonths"=>CollectMonths(cmd),

@@ -6,12 +6,13 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const localDate=d=>new Date(d+'T12:00:00'),offset=(d,n)=>{let x=localDate(d);x.setDate(x.getDate()+n);return iso(x)};
 const koreanDate=day=>localDate(day).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
 const smDate=d=>d?Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일':'—';
-const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료',memo:'상담 기록'};
+const labels={member:'신도',spirit:'영가',request:'접수',event:'행사',plan:'일정',ledger:'회계',office:'사찰 정보',history:'이전 자료',memo:'상담 기록',account:'계정과목',closing:'회계 마감'};
 const sections=[
  ['home','home','오늘의 종무'],['member','people','신도 · 가족'],['spirit','lotus','영가 관리'],
  ['request','checklist','기도 · 행사 접수'],['event','flame','행사 관리'],['ledger','wallet','시주 · 회계'],['plan','calendar','일정 관리'],
  ['bridge','bridge','전환 모드'],['history','book','이전 자료'],['data','db','자료 관리'],['network','screen','PC 연결']
 ];
+const subPages={finance:['회계 결산','ledger']};
 const actions={},db=new Map(),groups={},received=new Map(),carried=new Map();
 const S={version:-1,instance:'',today:iso(new Date()),lunar:'',page:'home',filter:'all',search:'',pageIndex:0,when:'',month:'',picked:'',start:'',end:'',detail:null,layout:'modern',status:{network:{}},connected:false,dirty:false,loading:false};
 const rows=kind=>groups[kind]||[],find=id=>db.get(id),office=()=>rows('office')[0]||{},person=r=>find(r.link)?.name||r.guest||'—',localPaid=r=>received.get(r.id)||0,paid=r=>localPaid(r)+(r.openingPaid||0),balance=r=>Math.max(0,r.amount-paid(r));
@@ -57,7 +58,7 @@ function indexRows(){
 function includes(row,needle,direct=false){
  if(!needle)return true;
  const l=direct?null:find(row.link),m=direct?null:find(row.spiritId);
- const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
+ const text=[row.code,row.external,row.name,row.dharma,row.phone,row.land,row.guest,row.address,row.groups,row.email,row.category,row.place,row.note,row.accountNumber,row.legacyAccount,row.intention,row.participants?.map(id=>find(id)?.name).join(' '),l?.name,l?.dharma,l?.phone,l?.code,m?.name].filter(Boolean).join(' ').toLowerCase().replace(/[\s-]/g,'');
  return text.includes(needle.toLowerCase().replace(/[\s-]/g,''))
 }
 function matchPeople(kind,q,limit,ok=()=>true){
@@ -104,7 +105,7 @@ function frame(){
  document.documentElement.dataset.layout=S.layout;
  const net=S.status.network;
  document.documentElement.classList.toggle('viewOnly',!!net.viewOnly);
- const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${S.page===k?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
+ const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${(S.page===k||subPages[S.page]?.[1]===k)?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
  $('#nav').innerHTML=`<div class="navset">${sections.slice(0,7).map(menu).join('')}</div><div class="navset minor">${sections.slice(7).map(menu).join('')}</div>`;
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
  $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" placeholder="신도명, 불명, 연락처로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
@@ -114,12 +115,13 @@ function frame(){
 }
 function draw(){
  frame();paintPage();
- document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||'')+' · 해주 종무실';
+ document.title=(S.status.demo?'[연습] ':'')+(sections.find(x=>x[0]===S.page)?.[2]||subPages[S.page]?.[0]||'')+' · 해주 종무실';
 }
 function paintPage(){
  const body=$('#page');
  if(S.page==='home')body.innerHTML=homeView();
  else if(S.page==='plan')body.innerHTML=calendarView();
+ else if(S.page==='finance')body.innerHTML=financeView();
  else if(S.page==='data')body.innerHTML=dataView();
  else if(S.page==='bridge')body.innerHTML=bridgeView();
  else if(S.page==='network')body.innerHTML=networkView();
@@ -127,7 +129,7 @@ function paintPage(){
  if(S.detail && !find(S.detail))S.detail=null;
 }
 function go(p,opt={}){
- if(!sections.some(v=>v[0]===p))return;
+ if(!sections.some(v=>v[0]===p)&&!Object.hasOwn(subPages,p))return;
  if(!closeLayer())return;
  document.body.classList.remove('menu-open');
  Object.assign(S,{page:p,pageIndex:0,event:'',group:'',filter:'all',when:'',search:'',detail:null,start:'',end:'',picked:S.today,month:S.today.slice(0,7)},opt);

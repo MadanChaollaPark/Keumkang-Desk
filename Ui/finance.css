@@ -1,0 +1,15 @@
+.financeFilter,.noticeLine{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 20px}
+.noticeLine{background:var(--light);color:var(--active);border-radius:10px;font-size:14px}
+.financeFilter input,.financeFilter select{width:auto;max-width:100%}
+.financeFilter .tabs{gap:3px}
+.moneyStats .stat{min-width:0}
+.moneyStats .stat strong{font-size:clamp(18px,1.5vw,26px);white-space:normal;overflow-wrap:anywhere}
+.reportCard .panelHead{flex-wrap:wrap;gap:12px}
+.reportCard .panelHead small,.reportCard .pagebar small{color:var(--muted);font-size:13px}
+.reportCard>.tabs{padding:0 20px 15px;gap:6px}
+.reportCard .pagebar{flex-wrap:wrap}
+.closeItem{border:1px solid var(--line);border-radius:12px;padding:17px}
+.closeItem+.closeItem{margin-top:15px}
+#closeTotals h3{font-size:16px;margin:18px 0 8px}
+@media(max-width:1240px){.stats.moneyStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){.financeFilter{padding:11px 13px}.financeFilter .grow,.moneyStats .chip{display:none}.moneyStats .stat{padding:14px}}

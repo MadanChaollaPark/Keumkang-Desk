@@ -59,6 +59,7 @@ internal sealed partial class Store
                 totals[r.RequestId]=totals.GetValueOrDefault(r.RequestId)+r.Amount;
             }
         }
+        if(!ConsistentLedger(active.Values))throw errors;
         foreach(var p in totals)if(p.Value+active[p.Key].OpeningPaid>active[p.Key].Amount)throw errors;
     }
 }
