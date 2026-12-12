@@ -26,6 +26,13 @@ internal sealed partial class Store
             var source=bridge==null?null:new{
                 bridge.Mode,bridge.Scope,bridge.At,bridge.Applied,bridge.DumpedAt,
                 bridge.Held,bridge.Absent,bridge.Skipped,sourceIssues=bridge.Coverage?.Issues,
+                unseen=bridge.Coverage?.Tables.Count(t=>t.State=="unseen"),
+                excluded=bridge.Coverage?.Tables.Count(t=>t.State=="excluded"),
+                incomplete=bridge.Coverage==null||bridge.Scope!="all"||
+                    KeumkangDesk.Import.Fields.Keys.Any(key=>!bridge.Coverage.Tables.Any(t=>t.Table==key&&
+                        t.State is ("read" or "empty")&&t.Missing.Length==0&&!t.Mixed)),
+                earlier=bridge.LastDatedSource!=null&&
+                    string.CompareOrdinal(bridge.Mode=="db"?bridge.At:bridge.DumpedAt,bridge.LastDatedSource)<0,
                 heldBalances=active.Count(x=>x.Kind=="history"&&x.SourceHeld==true),
                 reviewed=active.Count(x=>x.Kind=="request"&&NeedsReview(x)),
                 undated=bridge.Mode!="db"&&bridge.DumpedAt==null

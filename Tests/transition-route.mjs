@@ -50,6 +50,8 @@ await withMaria(async({seed,query,dump})=>{
   coverage(p);assert(!p.live);
   await api('bridge/apply',{ticket:p.ticket,checkedDate:true});
   rows=(await state()).rows;
+  const checkFile=(await api('office-check',{})).source;
+  assert(!checkFile.incomplete);assert.equal(checkFile.excluded+checkFile.unseen,0);
   const head=rows.find(x=>x.external==='sindo:001/01');
   assert.equal(head.name,'연습구름');assert.match(head.kumgangGroups[0],/연습모임/);
   assert.equal(rows.find(x=>x.name==='연습하늘').link,head.id);
@@ -75,6 +77,7 @@ await withMaria(async({client,pin,query,dump})=>{
   assert.equal((await state()).bridge.mode,'file');
   await api('bridge/apply',{ticket:first.ticket,remember:true});
   assert.equal((await state()).bridge.mode,'db');
+  assert.equal((await api('office-check',{})).source.incomplete,false);
   assert.equal((await api('status')).bridgeOptions.minutes,0);
   console.log('PASS matching protected replica, EUC-KR and UTF-8, 15 tables unchanged. MyISAM blocks auto refresh');
  },{folder});
