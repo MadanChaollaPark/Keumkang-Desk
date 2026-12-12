@@ -1,18 +1,18 @@
 'use strict';
 const fromKumgang=r=>/^(sindo|youngga|haengsa|suib|keumcld|chuck_memo|jeonggi_hs|sunab|kg):/.test(r.external||'');
-let sourceCode='';
+let sourceCode='',sourceCaution=false;
 actions.compareSource=async()=>{
  const response=await api('source-id',{});
- sourceCode=response.code;if(S.page==='bridge')paintPage();
+ sourceCode=response.code;sourceCaution=response.local||response.alternative;if(S.page==='bridge')paintPage();
 };
 actions.legacyList=kind=>go(kind,{filter:kind==='history'?'all':'legacy'});
 function sourcePanel(){
  if(S.status.demo)return '<p class="note">연습 장부입니다. 실제 금강 자료를 불러오지 마세요.</p>';
  return `<div class="panel sourceLine">
   <span class="chip green">${ico('screen',22)}</span><div class="grow"><h2>이 PC의 금강 장부</h2>
-  <p>${S.status.installed?'각 창구의 코드를 비교하세요. 코드가 다르면 같은 장부인지 먼저 확인하세요.':'표준 설치 폴더에서 금강 설정을 찾지 못했습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.'}</p></div>
+  <p>${sourceCaution?'이 PC 안의 서버이거나 별도 설정이 있습니다. 코드가 같아도 장부는 따로 확인하세요.':S.status.installed?'각 창구의 코드를 비교하세요. 코드가 다르면 같은 장부인지 먼저 확인하세요.':'표준 설치 폴더에서 금강 설정을 찾지 못했습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.'}</p></div>
   ${sourceCode?`<output class="sourceCode">${esc(sourceCode)}</output>`:''}
-  ${S.status.installed?btn(sourceCode?'코드 다시 확인':'장부 코드 확인','compareSource','refresh'):''}${S.status.admin&&S.status.installed?btn('연결만 점검','checkInstalled','db','soft'):''}</div>`
+  ${btn('여러 PC 대조','survey','people')}${S.status.installed?btn(sourceCode?'코드 다시 확인':'장부 코드 확인','compareSource','refresh'):''}${S.status.admin&&S.status.installed?btn('연결만 점검','checkInstalled','db','soft'):''}</div>`
 }
 function legacyCounts(){
  const stats=[['member','금강 신도','명','people'],['spirit','금강 영가','위','lotus'],['history','이전 내역','건','book']];

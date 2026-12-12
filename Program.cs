@@ -18,6 +18,7 @@ internal static class Program
         string? Arg(string flag){var i=Array.IndexOf(args,flag);return i>=0 && i+1<args.Length ? args[i+1]:null;}
         string? endpoint=Arg("--endpoint");
         bool demo=args.Contains("--demo");
+        if(args.Contains("--survey"))return demo?2:OfficeSurvey.Run(Arg("--data"),quiet,Arg("--report"),Arg("--desk"));
         if(args.Contains("--check-source")){
             if(demo||quiet&&Arg("--data")==null)return 2;
             return Readiness.Report(new SourceLocator(quiet?Arg("--data"):null),Arg("--report")).GetAwaiter().GetResult();
@@ -208,6 +209,7 @@ internal sealed class DeskServer
                 return Json(session.Handle(header,await Body<ScreenCommand>(ctx,512)));
             string pref=Path.Combine(store.Folder,"layout.txt");
             string reading=Path.Combine(store.Folder,"large.txt");
+            if(p=="/api/survey"&&HttpMethods.IsPost(r.Method)&&!demo)return Json(OfficeSurvey.Inspect(source,picker));
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
             if(p=="/api/counter-watch"&&HttpMethods.IsPost(r.Method)){
                 var request=await Body<WatchRequest>(ctx,768);

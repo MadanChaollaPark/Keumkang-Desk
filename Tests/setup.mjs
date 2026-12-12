@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-const fake=(f,name)=>fs.writeFileSync(path.join(f,'fixture.ini'),`[local]\nSERVER=127.0.0.1\nPORT=3306\nDB=${name}\n`);
+const fake=(f,name)=>fs.writeFileSync(path.join(f,'fixture.ini'),`[local]\nSERVER=shared.example.invalid\nPORT=3306\nDB=${name}\n`);
 const office=temp('setup-');fake(office,'practice_one');
 await launch(async page=>{
  assert.match(await page.locator('#page').innerText(),/주 PC/);

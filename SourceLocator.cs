@@ -9,7 +9,20 @@ internal sealed class SourceLocator(string? fixtureFolder)
     readonly string path=fixtureFolder is null?
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"금강장사3.0","db.ini"):
         Path.Combine(fixtureFolder,"fixture.ini");
+    readonly string redirected=fixtureFolder is null?
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VirtualStore","Program Files (x86)","금강장사3.0","db.ini"):
+        Path.Combine(fixtureFolder,"fixture-alt.ini");
     public bool Installed=>File.Exists(path);
+    public bool Alternative=>File.Exists(redirected);
+    internal static bool LocalOnly(string server)
+    {
+        string host=server.Trim().TrimEnd('.').Trim('[',']');
+        if(host.Equals("localhost",StringComparison.OrdinalIgnoreCase)||host.EndsWith(".localhost",StringComparison.OrdinalIgnoreCase)||
+            host.Equals(Environment.MachineName,StringComparison.OrdinalIgnoreCase))return true;
+        if(!System.Net.IPAddress.TryParse(host,out var ip))return false;
+        if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
+        return System.Net.IPAddress.IsLoopback(ip)||ip.Equals(System.Net.IPAddress.Any)||ip.Equals(System.Net.IPAddress.IPv6Any);
+    }
     internal static string SourceId(string server,uint port,string database)
     {
         return Util.Dig("haeju-source-v1\n"+server.Trim().TrimEnd('.').ToLowerInvariant()+"\n"+
@@ -18,16 +31,16 @@ internal sealed class SourceLocator(string? fixtureFolder)
     public static string ShortCode(string id)=>id[..4]+"-"+id[4..8]+"-"+id[8..12];
     internal string? LocalCode()
     {
-        if(!Installed)return null;
+        if(!Installed||Alternative)return null;
         try{
             var address=ReadAddress();
-            return ShortCode(SourceId(address.Server,address.Port,address.Database));
+            return LocalOnly(address.Server)?null:ShortCode(SourceId(address.Server,address.Port,address.Database));
         }catch(DeskError){return null;}
     }
     public object Compare()
     {
         var address=ReadAddress();
-        return new {code=ShortCode(SourceId(address.Server,address.Port,address.Database))};
+        return new {code=ShortCode(SourceId(address.Server,address.Port,address.Database)),local=LocalOnly(address.Server),alternative=Alternative};
     }
     public (string Server,uint Port,string Database) ReadAddress()
     {

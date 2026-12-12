@@ -24,6 +24,12 @@
 
 연결을 복구하는 동안 **간편 창구 → 종이 접수**에서 번호가 인쇄된 양식을 사용합니다. 연결 복구 후 저장 여부부터 대조한 뒤 한 사람이 같은 날짜, 창구와 줄 번호로 옮깁니다. 주 PC가 꺼지면 각 창구에서 새 입력을 공유할 수 없습니다. 연꽃 아이콘을 우클릭해 종료할 때까지 주 PC를 켜 두세요.
 
+### 20대의 금강 장부가 같은지 모를 때
+
+각 컴퓨터에 01~20번을 붙이고 전환 모드의 **여러 PC 대조**에서 해당 번호로 점검표를 저장합니다. 금강 서버에 접속하지 않습니다. USB에 푼 해주 배포 폴더에서 **Check-PC.cmd**를 열어도 같은 점검표를 만들 수 있습니다. 실행 중인 해주 장부를 전환할 필요가 없습니다.
+
+주 PC의 **전환 모드 → 여러 PC 대조**에서 `.hcheck` 파일을 함께 고르면 설정이 같은 PC가 한 묶음으로 표시됩니다. 설정이 없거나 이 PC 안의 서버를 쓰거나 다른 사용자별 설정이 감지되면 별도 대조로 표시합니다. 서로 다른 서버 주소가 같은 장부로 연결되는 경우도 있습니다. 신도 가구, 최근 거래 날짜와 금액까지 일치하는지 확인하기 전에는 장부를 합치지 마세요. 백업 후보는 파일명과 날짜를 기준으로 찾습니다. 내용은 SQL 미리 보기에서 따로 확인하세요.
+
 ## 지원 업무
 
 | 메뉴 | 주요 기능 |
@@ -46,6 +52,7 @@ Extract the Windows x64 release and run `Haeju.exe`. Use x64 for the primary and
 | --- | --- |
 | `--demo` | Separate practice book populated with invented data. Never enter real records there. |
 | `--setup` | Primary and counter checklists, paper fallback and desktop shortcut creation. |
+| `--survey` | Save a numbered offline `.hcheck` from the known local settings and backup folder metadata. The app opens a separate dialog without opening, joining or creating a book. |
 | `--transition` | The transition screen for comparing source codes and previewing an import. |
 | `--connect` | Registration on a separate workstation using its one-time invitation. |
 | `--counter` | Simplified search, registration and payment workflow. |
@@ -53,6 +60,8 @@ Extract the Windows x64 release and run `Haeju.exe`. Use x64 for the primary and
 | `--restore` | Backup inspection and recovery on the primary PC. |
 
 Use **클래식**, **모던** or **큰 글씨** during entry without losing the form. Each desk remembers its own display preferences.
+
+Before pairing, use **전환 모드 → 여러 PC 대조** if you are unsure which PCs belong together. The same screen saves a check and compares up to twenty selected checks within the browser. Each `.hcheck` contains only a desk number, source type, optional short code, check time, candidate count (up to 30) and the most recent candidate's modified time. These unsigned reports are hints for a manual comparison. A matching code only indicates matching connection settings. Local servers can be different on different PCs even when their addresses match. No report grants any access. Keep all checks in the office and verify records independently before inviting a desk.
 
 ### Moving records safely
 

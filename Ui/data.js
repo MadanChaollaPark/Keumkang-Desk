@@ -128,7 +128,8 @@ actions.connect=()=>formLayer('주 PC에 연결',filePick('초대 파일 (.kdesk
   if(!confirm('이 PC에 기존 접수 '+fmt(rows('request').length)+'건, 거래 '+fmt(rows('ledger').length)+'건이 있습니다. 연결하면 해당 내역은 별도 보관되고 자동으로 합쳐지지 않습니다. 이 PC에서 주 PC 장부로 전환할까요?'))return
  }
  if(S.status.installed&&ticket?.sourceCode&&/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(ticket.sourceCode)){
-  const code=await api('source-id',{}).then(x=>x.code).catch(()=>'확인 불가');
+  const source=await api('source-id',{}).catch(()=>null);
+  const code=source?.local||source?.alternative?'개별 대조 필요':source?.code||'확인 불가';
   if(code!==ticket.sourceCode&&!confirm('금강 장부 코드가 다릅니다. 이 PC는 '+code+', 주 PC는 '+ticket.sourceCode+'입니다. 두 곳이 서로 다른 사찰이면 취소하세요. 같은 장부를 사용하실 건가요?'))return;
  }
  await changeNetwork({op:'connect',data:text})

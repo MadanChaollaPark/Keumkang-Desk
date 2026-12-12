@@ -26,6 +26,8 @@
 *.p12
 *.cnf
 *.kdesk
+*.hcheck
+/dist-x86/
 *.kdb
 .env
 node_modules/

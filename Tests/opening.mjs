@@ -77,12 +77,13 @@ try{
    const desk=await start(i);
    const invite=await main.api('network',{op:'invite',name:'실습 '+i});
    const role=await desk.api('network',{op:'connect',data:invite.ticket});
-   assert.equal(role.bookCheck,'match');
+   // A loopback server at each desk could be a different local copy.
+   assert.equal(role.bookCheck,'unknown');
    assert.equal((await desk.state()).rows.length,26)
   }
   await main.save({kind:'memo',link:(await main.state()).rows.find(r=>r.external===ext(1)).id,name:'공유 금지',day:(await main.state()).today});
   started=(await main.state()).bridge;
-  assert((await main.api('status')).network.peers.every(x=>x.bookCheck==='match'));
+  assert((await main.api('status')).network.peers.every(x=>x.bookCheck==='unknown'));
   await openRound();log('TLS preview applied once; 20 desks, codes, concurrent numbers and replays verified');
   query("UPDATE sindo2 SET birum='자동 갱신 연습' WHERE mcode='T001';");
   const expect=query('SELECT COUNT(*) FROM sindo2;');
