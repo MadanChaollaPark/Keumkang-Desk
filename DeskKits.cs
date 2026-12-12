@@ -82,7 +82,22 @@ internal sealed class DeskKits(Store store,Sharing net,bool quiet)
 {
     int busy;
     string Incoming=>quiet?Path.Combine(store.Folder,"kit-input"):Path.GetDirectoryName(Environment.ProcessPath!)!;
-    bool Available()=>net.AcceptsSeat&&store.Restorable;
+    // Only an unused default book can start as a prepared counter. Closing a
+    // dialog, removing the drive or a failed invite must not switch staff to
+    // local entry. A deliberate local choice is confined to this process.
+    volatile bool waiting;
+    volatile bool separate;
+    bool Available()=>!separate&&net.AcceptsSeat&&store.Restorable;
+    internal bool Waiting(){
+        if(separate||!net.AcceptsSeat)return false;
+        if(!waiting&&store.Empty&&File.Exists(Path.Combine(Incoming,Sharing.SeatFile))&&store.Restorable)waiting=true;
+        return waiting;
+    }
+    internal static DeskError Awaiting()=>new("창구 연결 대기 중입니다. 주 PC와 연결한 뒤 접수하세요. 이 PC에 별도 저장하지 않았습니다.",409);
+    internal object ChooseLocal(bool confirmed,string instance){
+        if(!confirmed||instance!=store.Instance||!Waiting())throw Awaiting();
+        separate=true;return new {separate=true};
+    }
     (string Data,string Id,Ticket Seat)? Adjacent()
     {
         var file=Path.Combine(Incoming,Sharing.SeatFile);
@@ -99,7 +114,8 @@ internal sealed class DeskKits(Store store,Sharing net,bool quiet)
     public object? Preview()
     {
         try{
-            if(Adjacent() is not {} item)return null;
+            if(!Waiting())return null;
+            if(Adjacent() is not {} item)return new {invalid=true};
             var t=item.Seat;
             return new{item.Id,t.Name,t.Address,t.SourceCode,t.ViewOnly,t.CounterOnly,t.MaskContacts,t.Until};
         }catch{return new {invalid=true};}

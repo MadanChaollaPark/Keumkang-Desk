@@ -208,6 +208,8 @@ internal sealed class DeskServer
         var portable=new PortableCopy(store,quiet);
         var kits=new DeskKits(store,net,quiet);
         bool ClientSetup()=>!demo&&books.Current.Id=="main"&&books.RecoverySource==null;
+        bool PreparedCounter()=>ClientSetup()&&kits.Waiting();
+        _=PreparedCounter();
         // An unconfirmed SQL code must never be inferred from another
         // database installation that happens to be on this Windows machine.
         string? ShareCode(){
@@ -244,6 +246,7 @@ internal sealed class DeskServer
             if(p=="/api/counter-watch"&&HttpMethods.IsPost(r.Method)){
                 var request=await Body<WatchRequest>(ctx,768);
                 string book=r.Headers["X-Desk-Instance"].ToString();
+                if(request.Op=="begin"&&PreparedCounter())throw DeskKits.Awaiting();
                 if(!net.IsClient&&book!=store.Instance)throw new DeskError("장부가 바뀌었습니다. 새로 고침해 주세요.",409);
                 return Json(store.CounterWatch(book,request));
             }
@@ -258,6 +261,7 @@ internal sealed class DeskServer
             if(p=="/api/status")return Json(new {demo,repeat=!demo&&!net.IsClient?portable.Status():null,seat=ClientSetup()?kits.Preview():null,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
+                if(PreparedCounter())throw DeskKits.Awaiting();
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
                 return Json(books.Shortcut(await Body<ShortcutCommand>(ctx,256)));
             }
@@ -286,6 +290,8 @@ internal sealed class DeskServer
                 var cmd=await Body<NetAction>(ctx,8192);
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
+                    if(cmd.Op=="use-local"&&ClientSetup())return Json(kits.ChooseLocal(cmd.Confirm,r.Headers["X-Desk-Instance"].ToString()));
+                    if(cmd.Op=="start"&&PreparedCounter())throw DeskKits.Awaiting();
                     if(cmd.Op is "seat" or "test-seat"){
                         if(!ClientSetup())throw new DeskError("기본 장부에서 창구 폴더를 확인하세요.",403);
                         var seat=kits.Resolve(cmd);
@@ -305,6 +311,7 @@ internal sealed class DeskServer
             if(p=="/api/calendar" && HttpMethods.IsGet(r.Method))return Json(DateTools.Month(r.Query["month"].ToString()));
             if(p=="/api/calendar" && HttpMethods.IsPost(r.Method))return Json(DateTools.ConvertDay(await Body<CalendarInput>(ctx,1000)));
             if(net.IsClient)return await net.Forward(ctx,store.LastCounter()?.Pending==true);
+            if(HttpMethods.IsPost(r.Method)&&PreparedCounter())throw DeskKits.Awaiting();
             if(p.StartsWith("/api/bridge/",StringComparison.Ordinal)){
                 if(demo)throw new DeskError("연습 장부에서는 실제 DB에 연결하지 않습니다.",403);
                 // A Windows picker can stay open while staff continue working. Never

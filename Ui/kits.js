@@ -1,11 +1,32 @@
 'use strict';
 // Desk folders are prepared by the primary on a drive it controls. Only
 // non-secret preview fields are available to the browser at the counter.
+function waitingDesk(){
+ const t=S.status.seat;
+ return `<div class="waitingCard">
+ <section class="hero"><div class="scene"></div><div class="heroText"><div class="dateline">해주 종무실<i></i>창구 준비</div>
+ <h1>주 PC에 먼저 연결하세요</h1><p>연결하기 전에는 접수와 입금을 받지 않습니다.</p></div></section>
+ ${preparedBanner()}
+ <section class="panel pad setupClient"><h2>연결이 안 될 때</h2>
+ <p>담당자에게 주 PC의 공유 상태와 이 창구의 이름을 확인하세요. 초대 시간이 지났으면 새 초대 파일을 열어 주세요.</p>
+ <div class="actions">${t.invalid?'':btn('새 초대 파일 열기','connect','upload','soft')}${btn('다시 확인','refresh','refresh')}</div>
+ <details class="advanced"><summary>담당자 설정</summary><p>이 PC를 별도 주 PC로 준비할 때만 사용하세요. 다른 장부와 자동으로 합쳐지지 않습니다.</p>
+ ${btn('이 PC의 별도 장부 사용','chooseLocalDesk','book')}</details></section></div>`
+}
+actions.chooseLocalDesk=()=>{
+ formLayer('별도 장부 사용',`<p class="note warn">이 PC에서 받는 입금과 접수는 다른 PC의 장부에 나타나지 않습니다. 일반 창구라면 취소하고 주 PC에 연결하세요.</p>
+  <p class="hint">이전 화면으로 돌아가려면 입력 전에 해주를 종료한 뒤 받은 창구 폴더에서 다시 여세요.</p>
+  <label class="agree"><input type="checkbox" required name="standalone">같은 장부를 공유할 창구가 아닙니다. 이 PC에서 별도 장부를 사용합니다.</label>`,'별도 장부 열기',async d=>{
+   if(!d.has('standalone'))return;
+   await api('network',{op:'use-local',confirm:true});
+   closeLayer(true);screenChannel?.postMessage('role');location.reload()
+  })
+};
 function preparedBanner(){
  const t=S.status.seat;
  if(t.invalid)return `<p class="note warn">창구 폴더의 초대 파일을 확인할 수 없습니다. 담당자에게 새 파일을 요청하세요. ${btn('초대 파일 열기','connect','upload')}</p>`;
  return `<div class="launchLine panel"><span class="chip green">${ico('screen',23)}</span>
-  <div class="grow"><h2>${esc(t.name)} · 연결 대기</h2><p>주 PC와 연결한 뒤 접수하세요. 지금은 별도 장부입니다.</p></div>
+  <div class="grow"><h2>${esc(t.name)} · 연결 대기</h2><p>연결 전 점검에서 주 PC와 같은 해주 장부 번호인지 확인하세요.</p></div>
   ${btn('준비된 창구 연결','preparedDesk','screen','primary')}</div>`
 }
 actions.preparedDesk=()=>{

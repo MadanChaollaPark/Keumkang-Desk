@@ -52,7 +52,12 @@ await launch(async(page,errors,root)=>{
   assert.match(await preview.innerText(),/연락처 가림/);
   assert(!JSON.stringify(await client.evaluate(()=>S.status)).includes(ticket.secret));
   await submit();assert.equal((await status()).network.peers.length,0);
-  await client.click('#layer footer [data-fn=close]');await action('preparedDesk');
+  await client.click('#layer footer [data-fn=close]');
+  await client.locator('.waitingCard').waitFor();
+  assert.equal(await client.locator('.operator').innerText(),'연결 대기');
+  assert.equal(await client.locator('[data-go=counter],#counterFind,#lookup,#nav [data-go]').count(),0);
+  await client.screenshot({path:'artifacts/waiting-kit.png'});
+  await action('preparedDesk');
   await client.screenshot({path:'artifacts/desk-kit.png'});
   await client.check('#preparedDesk [name=approved]');await action('checkInvitation');
   await client.locator('#invitationProbe').filter({hasText:await page.evaluate(()=>bookNumber())}).waitFor();
@@ -82,6 +87,14 @@ await launch(async(page,errors,root)=>{
   assert.equal((await seat()).id,hash(data()).toUpperCase());
   await api('network',{op:'seat',id:token,confirm:true},409);
   const valid=(await seat()).id;
+  await save({kind:'member',name:'잘못된 창구'},{},409);
+  await api('counter-watch',{op:'begin',nonce:nonce()},409);
+  await api('work',{op:'counter',mode:'gift',guest:'대기중',nonce:nonce(),amount:1000,method:'현금',name:'연습',day:(await api('state')).today,category:'시주'},409);
+  await api('network',{op:'start',address:'127.0.0.1'},409);
+  await api('shortcut',{mode:'home',confirm:true},409);
+  await api('network',{op:'use-local'},409);
+  assert.equal((await api('state')).version,0);assert.equal((await seat()).id,valid);
+  await api('network',{op:'use-local',confirm:true});
   await save({kind:'member',name:'기존 장부'});
   assert(!(await seat()));
   await api('network',{op:'seat',id:valid,confirm:true},409);
