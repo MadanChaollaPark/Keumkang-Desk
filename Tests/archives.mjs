@@ -59,6 +59,11 @@ await deskTest(async({api,state})=>{
   const people=await api('bridge/file',upload(buffer,name,{scope:'people'}));assert.equal(people.total,2);
  }
  await api('bridge/file',upload(zip([['a.sql',data],['b.sql',data]]),'mix.zip'),400);
+ const damaged=Buffer.from(single),amount=damaged.indexOf("3000");assert(amount>0);
+ // A valid SQL statement can survive a changed digit. The archive CRC must catch it.
+ damaged[amount]=0x39;
+ await api('bridge/file',upload(damaged,'bad-amount.zip'),400);
+ await api('bridge/file',upload(gzipSync(data).subarray(0,-8),'cut-short.sql.gz'),400);
  await api('bridge/file',upload('no data','bad.zip'),400);
  await api('bridge/file',upload('no data','bad.gz'),400);
  await api('bridge/file',upload(data+"\nUSE another; INSERT INTO sindo1 VALUES ('2','위험',NULL);",'mix.sql'),400);
@@ -71,5 +76,5 @@ await deskTest(async({api,state})=>{
  await api('bridge/apply',{ticket:full.ticket});
  const {rows}=await state();assert.equal(rows.length,3);
  assert.match(rows.find(r=>r.kind==='history').note,/NULL/);
- console.log('PASS backup finder, one SQL per archive, GZip, CP949, quotes, delimiters, metadata, preview and incomplete dump rejection');
+ console.log('PASS backup finder, damaged ZIP amount, truncated GZip, one SQL per archive, GZip, CP949, quotes, delimiters, metadata, preview and incomplete dump rejection');
 },{folder});

@@ -57,7 +57,8 @@ internal static partial class Import
                 if(extension is not (".sql" or ".gz" or ".zip"))throw new DeskError("금강 SQL, SQL.GZ 또는 ZIP 백업을 선택하세요.");
                 using var entry=sql?.Open();
                 Stream input=entry??(Stream?)gz??raw;
-                using var reader=new StreamReader(input,encoding,true,32768,true);
+                using var payload=entry!=null||gz!=null?new ArchivePayload(input,raw,sql):null;
+                using var reader=new StreamReader(payload??input,encoding,true,32768,true);
                 var columns=new Dictionary<string,string[]>();var tables=NewTables();var stats=new DumpStats(scope=="people");
                 foreach(var statement in Statements(reader,stats)){
                     if(statement.StartsWith("USE",StringComparison.OrdinalIgnoreCase)){
@@ -67,6 +68,7 @@ internal static partial class Import
                     }
                     ParseStatement(statement,tables,columns,stats);
                 }
+                payload?.Verify();
                 var notes=new List<string>();
                 if(stats.HasHeader&&!stats.Complete)notes.Add("백업 완료 표시가 없습니다. 일부만 저장된 파일인지 원본과 대조하세요.");
                 if(stats.When!=null)notes.Add($"SQL에 기록된 백업 완료 시각　{stats.When}");
