@@ -52,7 +52,7 @@ function listRow(r){
   case 'request': td=cell(r.day)+`<td>${rowButton(r,person(r))}</td>`+cell(r.name)+moneyCell(r.amount)+moneyCell(paid(r))+`<td class="num ${currentDue(r)?'unpaid':''}">${won(balance(r))}</td><td>${paymentStatus(r)}</td>`;op=monthly(r)?btn('수납표','monthSheet','','mini',r.id)+op:(balance(r)&&!needsReview(r)?btn('입금','pay','','mini',r.id):'')+op;break;
   case 'event': td=n+cell(r.category)+cell(r.day+(r.end?' ~ '+r.end:''))+cell(r.place)+moneyCell(r.amount)+cell(rows('request').filter(x=>x.eventId===r.id).length+'명');op=btn('접수','eventRequest','','mini',r.id)+op;break;
   case 'ledger': td=cell(r.day)+`<td>${r.flow==='out'?badge('지출','sand'):badge('수입','green')}</td>`+cell(r.category)+n+cell(person(r))+cell(r.method)+`<td class="num ${r.flow==='out'?'unpaid':'gain'}">${r.flow==='out'?'−':'+'}${won(r.amount)}</td>`;op=tool('확인증 인쇄','print','print',r.id)+op;break;
-  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');op=(r.reviewNote?badge('금액 대조','sand'):carried.has(r.id)?badge('이어받음','green'):canCarry(r)?btn('미납 '+won(r.legacyDue),'carry','','mini',r.id):'')+op;break
+  case 'history':td=cell(r.day)+cell(r.category)+cell(person(r))+n+cell(r.note,'limit');op=(r.reviewNote?badge('금액 대조','sand'):carried.has(r.id)?badge('이어받음','green'):r.category==='금강 행사 설정'&&S.status.admin?btn('행사 열기','startPrevious','calendar','mini',r.id):canCarry(r)?btn('미납 '+won(r.legacyDue),'carry','','mini',r.id):'')+op;break
  }
  return `<tr data-fn="detail" data-arg="${r.id}">${td}<td class="last">${op}</td></tr>`
 }
@@ -77,6 +77,7 @@ function pageHeading(title,subtitle,buttons=''){return `<div class="heading"><di
 function listView(){
  const [title,action,kind,cols,tabs]=listDefs[S.page];
  let right=btn('목록 인쇄','printList','print')+(S.status.admin?btn('CSV','csv','download'):'');
+ if(S.page==='event'&&eventMasters().length)right+=btn('금강 행사 보기','pastEvents','bridge','soft');
  if(S.page==='spirit')right+=btn('위패 모아 인쇄','spiritPapers','print','soft');
  if(S.page==='request')right+=btn('축원 · 등표','prayerPapers','print','soft')+btn('정기 접수','subscribe','calendar');
  if(S.page==='member'&&S.status.admin)right+=btn('모임 · 연락','contacts','people','soft')+btn('상담 기록','memoList','book');

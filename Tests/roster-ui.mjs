@@ -1,0 +1,28 @@
+import {launch} from './run.mjs';
+import {sample} from './roster-source.mjs';
+import assert from 'node:assert/strict';
+await launch(async(page,errors,root,url)=>{
+ const click=s=>page.locator(s).first().click(),submit=()=>click('#layer [type=submit]');
+ const field=(k,v)=>page.fill('#field-'+k,v);
+ const state=async()=>await (await fetch(url.origin+'/api/state',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})).json();
+ await click('#page [data-fn=bridgeFile]');await page.locator('input[type=file]').setInputFiles({name:'sample.sql',mimeType:'text/plain',buffer:Buffer.from(sample())});
+ await submit();await page.locator('#layer [name=verified]').check();await submit();await page.locator('#layer .modal').waitFor({state:'hidden'});
+ await click('#page [data-fn=pastEvents]');await page.locator('#results tr').filter({hasText:'새벽 연등'}).locator('[data-fn=startPrevious]').click();
+ assert.equal(await page.inputValue('#field-category'),'연등');
+ assert.equal(await page.inputValue('#field-day'),'2026-12-01');await field('numberFrom','1');await field('numberTo','6');
+ await page.check('#layer .agree input');await submit();await page.locator('#rosterRows').waitFor();
+ assert.equal(await page.locator('[data-roster]:disabled').count(),1);assert.equal(await page.locator('#rosterRows tr').count(),4);
+ await page.check('#rosterAll');assert.match(await page.locator('#rosterTotals').innerText(),/90,000원.*65,000원.*25,000원/);
+ await page.locator('#message').waitFor({state:'hidden',timeout:5500});await page.screenshot({path:'artifacts/roster.png'});
+ await page.selectOption('#rosterStatus','due');assert.equal(await page.locator('#rosterRows tr').count(),2);
+ await page.uncheck('#rosterAll');await page.selectOption('#rosterStatus','all');assert.equal(await page.locator('[data-roster]:checked').count(),1);
+ await page.locator('#rosterRows tr').filter({hasText:'가족하나'}).locator('input').check();
+ await page.check('#layer [name=rosterVerified]');await submit();await page.locator('#layer [data-fn=slots]').waitFor();
+ const current=await state();assert.equal(current.rows.filter(r=>r.kind==='request').length,2);
+ assert.equal(current.rows.filter(r=>r.kind==='ledger').length,0);
+ await click('#layer [data-fn=slots]');assert.equal(await page.locator('.eventSlot.reserved').count(),2);
+ assert.equal(await page.locator('.eventSlot.free').count(),2);
+ await page.locator('#message').waitFor({state:'hidden',timeout:5500});await page.screenshot({path:'artifacts/prior-slots.png'});
+ await click('[data-place="4"]');assert.match(await page.locator('#layer').innerText(),/합계 불일치/);
+ console.log('PASS transition event selection, retained filter selection, reviewed sums, excluded amounts and reserved place board');
+},{demo:false,entry:'--transition',width:1366,height:900});

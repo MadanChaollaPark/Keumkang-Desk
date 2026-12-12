@@ -19,11 +19,13 @@ async function workDone(payload,message,open=true){
 actions.carry=id=>{
  const r=find(id);if(!canCarry(r))return details(id);
  const key=nonce();
+ const master=r.legacyEventNo?eventMasters().find(x=>x.legacyEventNo===r.legacyEventNo):null;
+ const assigned=master&&carried.get(master.id);
  const detailsHtml=`<div class="note"><b>${esc(person(r))} · ${esc(r.name)}</b><br>동참금 ${won(r.amount)}　기존 수납 ${won(r.amount-r.legacyDue)}　미납금 <b>${won(r.legacyDue)}</b></div>`;
  const missing=!r.link?picker('신청자 찾기','link','member','')+field('신청자 직접 입력','guest',r.guest,'text',{wide:true}):'';
  formLayer('금강 미납 이어받기',detailsHtml+`<p>기존 수납액은 해주 수입에 더하지 않습니다. 이어받은 다음 실제로 받은 금액만 입금하세요.</p>
  <div class="formgrid">${missing}${!r.day?field('이전 접수일','day','','date',{required:true,wide:true}):''}
- ${select('해주 행사 연결 (선택)','eventId','',[['','별도 접수'],...rows('event').map(e=>[e.id,e.name+' · '+e.day])],true)}</div>
+ ${select('해주 행사 연결 (선택)','eventId',assigned?.id||'',[['','별도 접수'],...rows('event').map(e=>[e.id,e.name+' · '+e.day])],true)}</div>
  <label class="agree"><input required type="checkbox">원본과 금액이 맞습니다. 이후 입금은 해주에서만 처리합니다.</label>`,'이어받기',async d=>{
   if(!r.link&&!d.get('link')&&!d.get('guest')?.trim())throw Error('신청자를 지정해 주세요.');
   await workDone({op:'carry',id,rev:r.rev,nonce:key,day:d.get('day'),amount:r.amount,due:r.legacyDue,link:d.get('link')||null,guest:d.get('guest')||null,eventId:d.get('eventId')||null},'이전 미납을 이어받았습니다.')

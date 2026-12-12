@@ -247,15 +247,21 @@ function details(id){
     named('계정 코드',r.legacyAccount);named('이전 결산',r.legacyClose);named('금액 대조',r.reviewNote);named('금강 번호',r.external);
     if(r.category==='금강 계정과목'&&S.status.admin&&r.flow&&r.legacyAccount)commands.push(btn('해주 계정과목으로 등록','newAccount','book','',id));
     if(carried.has(id))relate('해주에서 이어받은 내역',[carried.get(id)]);
+    else if(r.category==='금강 행사 설정'&&S.status.admin)right.push(btn('행사 이어받기','startPrevious','calendar','primary',id));
     else if(canCarry(r))right.push(btn('미납 이어받기','carry','bridge','primary',id));
     else if(r.category==='이전 일정')right.push(btn('일정으로 추가','importAgenda','calendar','primary',id));
     else if(r.category==='이전 축원')commands.push(btn('축원 접수','priorPrayer','plus','',id))
    }
    if(r.kind==='event'){
     named('기준 금액',won(r.amount));const entries=rows('request').filter(x=>x.eventId===id);named('입금 합계',won(sum(entries,paid)));named('미납 합계',won(sum(entries,currentDue)));if(entries.some(scheduled))named('향후 납부 예정',won(sum(entries.filter(scheduled),balance)));
+    if(r.originId){
+     const m=find(r.originId);named('금강 행사번호',m?.legacyEventNo);
+     if(S.status.admin)commands.push(btn('금강 명단 이어받기','previousRoster','bridge','soft',id));
+     if(m)relate('금강 행사 설정',[m])
+    }
     if(r.numberFrom){
      named('번호 범위',r.numberFrom+' ~ '+r.numberTo);
-     named('빈 번호',fmt(r.numberTo-r.numberFrom+1-entries.length)+'개');
+     named('빈 번호',fmt(r.numberTo-r.numberFrom+1-occupiedNumbers(r).size)+'개');
      commands.push(btn('번호표','slots','grid','soft',id))
     }
     commands.push(btn('일괄 접수','enroll','people','',id),btn('접수 목록','eventList','checklist','',id),btn('축원 · 등표','eventPapers','print','',id));

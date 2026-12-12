@@ -23,7 +23,7 @@ function eventRequest(e,place=''){
 actions.slots=id=>{
  const e=find(id);if(!e?.numberFrom)return;
  const first=e.numberFrom,last=e.numberTo,count=last-first+1;
- const map=new Map(rows('request').filter(r=>r.eventId===id).map(r=>[Number(r.place),r]));
+ const map=occupiedNumbers(e);
  let page=0,size=80,list=[];
  showLayer('번호표 · '+e.name,`<div class="slotStatus"><b>${fmt(first)} ~ ${fmt(last)}번</b>${badge('배정 '+fmt(map.size),'green')}${badge('빈 번호 '+fmt(count-map.size),'sand')}<span class="grow"></span>${btn('다시 조회','refreshSlots','refresh','mini',id)}</div>
  <div class="slotFilters"><input id="slotSearch" type="search" aria-label="번호 또는 신청자 검색" placeholder="번호 또는 신청자 검색"><select id="slotState" aria-label="배정 상태">${opts([['all','모든 번호'],['open','빈 번호'],['taken','배정된 번호'],['due','미납 있음']],'all')}</select></div>
@@ -36,14 +36,14 @@ actions.slots=id=>{
   $('#slotPage').textContent=fmt(list.length)+'건　'+(page+1)+' / '+pages;
   $('#slotGrid').innerHTML=list.slice(page*size,page*size+size).map(n=>{
    const r=map.get(n);
-   return `<button type="button" class="eventSlot ${!r?'free':balance(r)?'debt':'taken'}" ${!r&&S.status.network.viewOnly?'disabled':''} data-place="${n}"><b>${n}</b><span>${r?esc(person(r)):'빈 번호'}</span><small>${r?balance(r)?'미납':'완납':'　'}</small></button>`
+   return `<button type="button" class="eventSlot ${!r?'free':r.kind==='history'?'reserved':balance(r)?'debt':'taken'}" ${!r&&S.status.network.viewOnly?'disabled':''} data-place="${n}"><b>${n}</b><span>${r?esc(person(r)):'빈 번호'}</span><small>${r?r.kind==='history'?'금강 번호':balance(r)?'미납':'완납':'　'}</small></button>`
   }).join('')||'<p class="hint">해당 번호가 없습니다.</p>'
  };
  function filter(){
   const q=$('#slotSearch').value.trim(),mode=$('#slotState').value;list=[];page=0;
   for(let n=first;n<=last;n++){
    const r=map.get(n);
-   if(mode==='open'&&r||mode==='taken'&&!r||mode==='due'&&(!r||!balance(r)))continue;
+   if(mode==='open'&&r||mode==='taken'&&!r||mode==='due'&&(!r||!rosterDebt(r)))continue;
    if(q&&!String(n).includes(q)&&(!r||!includes(r,q)))continue;
    list.push(n)
   }
@@ -57,7 +57,7 @@ actions.slots=id=>{
  };
  $('#printSlots').onclick=()=>{
   if(!list.length||list.length>1000)return problem(Error('검색 조건으로 1 ~ 1,000개 번호를 선택하세요.'));
-  paper(e.name+' · 번호표',gridPrint(['번호','신청자','접수일','금액','미납'],list.map(n=>{const r=map.get(n);return r?[n,person(r),r.day,won(r.amount),won(balance(r))]:[n,'빈 번호','','','']})),'listprint')
+  paper(e.name+' · 번호표',gridPrint(['번호','신청자','접수일','금액','미납'],list.map(n=>{const r=map.get(n);return r?[n,(r.kind==='history'?'[금강] ':'')+person(r),r.day,won(r.amount),r.reviewNote&&r.kind==='history'?'대조':won(rosterDebt(r))]:[n,'빈 번호','','','']})),'listprint')
  };
  filter()
 };

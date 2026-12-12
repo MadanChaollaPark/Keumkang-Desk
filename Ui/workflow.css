@@ -86,3 +86,9 @@
 .proofHit{margin-top:9px;border-left:3px solid var(--primary);background:var(--light);padding:9px 12px;font-size:14px}
 .proofHit p{margin:4px 0}
 @media(max-width:630px){.proofNumbers{grid-template-columns:1fr}}
+.eventSlot.reserved{background:#f1edfc;border:1px solid #cbc2e9;color:#51407e}
+.eventSlot.reserved small{color:#65548a}
+.rosterTable{margin-top:14px;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.rosterTable thead th{position:sticky;top:0;z-index:1;background:#edf3ef}
+.rosterTable .singleCheck{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.rosterTable td,.rosterTable th{padding:12px 10px}
