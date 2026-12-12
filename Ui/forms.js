@@ -167,8 +167,15 @@ function edit(kind,v={}){
       if(!allowDuplicate)return;
     }
     if(kind==='request' && paid>row.amount)throw Error('동참금보다 큰 금액을 받을 수 없습니다.');
-    const result=await api('save',{op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today,...observed});
-    closeLayer(true);await sync(true);draw();toast('저장했습니다. '+result.code);
+    const operation={op:'save',row,nonce:requestNonce,allowDuplicate,paid,method:fields.method,day:S.today,...observed};
+    const tracked=isNew&&(req||kind==='ledger');
+    const result=tracked?await verifiedEntry(form,operation):await api('save',operation);
+    if(!result)return;
+    if(!form.isConnected){toast('저장을 확인했습니다. '+result.code);return}
+    closeLayer(true);
+    try{await sync(true);draw()}catch{toast('저장 완료 · '+result.code+'　새로 고침 후 원장을 확인하세요.');return}
+    toast((result.repeated?'이미 처리했습니다. ':'저장했습니다. ')+result.code);
+    if(result.voided)return;
     if(kind==='member'&&isNew&&S.page==='counter')actions.counterChoose(result.id);
     else if(kind!=='office')details(result.id)
   }catch(e){problem(e)}finally{submit.disabled=false}
@@ -293,3 +300,31 @@ Object.assign(actions,{
  requestFor:id=>{const x=find(id);edit('request',x.kind==='spirit'?{link:x.link,guest:x.guest,spiritId:id,category:'영가'}:{link:id})},
  eventRequest:id=>eventRequest(find(id))
 })
+
+// An ambiguous network response must lead to a status check. Re-entering a
+// changed amount must never stand in for confirmation of the original save.
+async function verifiedEntry(form,operation){
+ const key=operation.nonce;
+ try{await updateCounterWatch('begin',key)}
+ catch(e){
+  try{S.status=await api('status');counterWatchBanner()}catch{}
+  throw Error(e.status===409?e.message:'이 PC에 저장 확인 번호를 남길 수 없어 전송하지 않았습니다. 주 PC 연결을 확인하세요.')
+ }
+ let result;
+ try{result=await api('save',operation)}
+ catch(e){
+  if([400,403,409,413,422].includes(e.status)){
+   try{await updateCounterWatch('dismiss',key,true)}catch{}
+   throw e
+  }
+  if(form.isConnected){
+   showLayer('저장 확인 필요',`<p class="note warn">주 PC의 응답을 확인하지 못했습니다. 같은 금액을 새로 입력하지 마세요.</p>
+   <p>연결이 돌아오면 마지막 저장 확인에서 원래 요청을 조회하세요. 조회만으로 새 거래가 발생하지 않습니다.</p>`,
+    btn('닫기','close')+btn('마지막 저장 확인','lastCounter','search','primary'),'narrow')
+  }else counterWatchBanner();
+  return null
+ }
+ try{await updateCounterWatch('confirmed',key)}catch{}
+ if(result.repeated&&form.isConnected){await actions.lastCounter();return null}
+ return result
+}

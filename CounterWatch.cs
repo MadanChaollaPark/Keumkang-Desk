@@ -30,7 +30,7 @@ internal sealed partial class Store
             using var q=db.CreateCommand();
             if(request.Op=="begin"){
                 if(last?.Pending==true&&!same)
-                    throw new DeskError("확인하지 않은 접수가 있습니다. 간편 창구의 마지막 저장 확인에서 먼저 대조하세요.",409);
+                    throw new DeskError("확인하지 않은 저장 요청이 있습니다. 마지막 저장 확인에서 먼저 대조하세요.",409);
                 if(same)return new{marker=last};
                 q.CommandText="INSERT OR REPLACE INTO local_counter VALUES(1,$book,$nonce,$stamp,1)";
                 q.Parameters.AddWithValue("$book",book);q.Parameters.AddWithValue("$nonce",request.Nonce);
@@ -81,7 +81,8 @@ internal sealed partial class Store
         Row? payment=null;
         if(!result.IsDBNull(1)&&(!rows.TryGetValue(result.GetString(1),out payment)||payment.Kind!="ledger"))
             throw new DeskError("수납 번호를 주 PC에서 다시 확인하세요.",409);
-        return new{found=true,item.Id,item.Code,item.Kind,at=result.GetString(2),received=result.GetInt64(3),
+        return new{found=true,item.Id,item.Code,item.Kind,at=result.GetString(2),
+            received=payment?.Flow=="out"?0L:result.GetInt64(3),spent=payment?.Flow=="out"?(long?)result.GetInt64(3):null,
             paymentId=payment?.Id,paymentCode=payment?.Code,cancelled=item.Deleted||payment?.Deleted==true};
     }
 }

@@ -31,7 +31,11 @@ await deskTest(async d=>{
 await deskTest(retry,{folder});
 await deskTest(async d=>{
  await d.api('restore',upload(archive,'test.kdb',{password,confirm:'yes'}));
- await retry(d)
+ await retry(d);
+ const proof=await d.command('lookupCounter',{nonce:command.nonce});
+ const money=(await d.state()).rows.find(r=>r.id===proof.paymentId);
+ await d.save(money,{op:'void',reason:'연습 취소'});
+ const replay=await d.api('work',command);assert(replay.voided&&replay.repeated);
 });
 await deskTest(async d=>{
  const jobs=Array.from({length:20},(_,index)=>({...form,row:{...form.row,amount:30000+index}}));

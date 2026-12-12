@@ -182,6 +182,7 @@ function reviewCounter(heading,member,cmd){
   }
   try{await updateCounterWatch('confirmed',cmd.nonce)}catch{}
   if(form.isConnected)closeLayer(true);
+  if(result.voided){await actions.lastCounter();return}
   lessonSaved(cmd,result);
   S.counter={instance:S.instance,paper:S.counter?.paper,done:{id:result.id,code:result.code,person:member.name,label:name,received}};
   try{await sync(true)}catch{}
@@ -223,15 +224,15 @@ actions.lastCounter=async()=>{
  }
  if(proof?.found){
   try{await sync(true)}catch{}
-  const saved=find(proof.id),wasPayment=proof.kind==='ledger';
+  const saved=find(proof.id),wasPayment=proof.kind==='ledger',expense=proof.spent!=null;
   const detail=`<p class="note ${proof.cancelled?'warn':''}">${proof.cancelled?'저장된 기록의 일부 또는 전부가 취소되었습니다. 주 PC에서 처리 내역을 확인하세요.':'주 PC에서 저장 번호를 확인했습니다. 같은 건을 다시 입력하지 마세요.'}</p>
    ${same?'':'<p class="note warn" id="restoredCounter">복원 장부에서 원래 저장 번호를 찾았습니다. 장부가 바뀌었으므로 원장과 실제 수납을 대조하고 확인하세요.</p>'}
    <div class="counterCheck" id="lastCounterProof">
     <span>저장 시각</span><b>${esc(proof.at)}</b>
-    <span>${wasPayment?'수납번호':'접수번호'}</span><b>${esc(proof.code)}</b>
+    <span>${expense?'지출번호':wasPayment?'수납번호':'접수번호'}</span><b>${esc(proof.code)}</b>
     ${!wasPayment&&proof.paymentCode?`<span>수납번호</span><b>${esc(proof.paymentCode)}</b>`:''}
     ${saved?`<span>내용</span><b>${esc(person(saved))} · ${esc(saved.name)}</b>`:''}
-    <span>받은 금액</span><b>${won(proof.received)}</b></div>
+    <span>${expense?'지출 금액':'받은 금액'}</span><b>${won(proof.spent??proof.received)}</b></div>
    <p class="hint">저장 당시의 결과입니다. 조회해도 새 거래가 생기지 않습니다.</p>`;
   showLayer('마지막 저장 확인',detail,(saved?btn('상세 보기','detail','book','',saved.id):'')+
    `<button class="btn primary" id="acknowledgeCounter" type="button">확인 완료</button>`,'narrow');

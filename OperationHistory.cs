@@ -19,14 +19,15 @@ internal sealed partial class Store
     object? Repeated(string nonce,string fingerprint)
     {
         using var q=db.CreateCommand();
-        q.CommandText="SELECT ref,fingerprint FROM processed WHERE nonce=$key";
+        q.CommandText="SELECT p.ref,p.fingerprint,c.payment FROM processed p LEFT JOIN counter_proof c ON p.nonce=c.nonce WHERE p.nonce=$key";
         q.Parameters.AddWithValue("$key",nonce);
         using var read=q.ExecuteReader();
         if(!read.Read())return null;
         if(read.IsDBNull(1))throw new DeskError("이전 버전에서 처리된 번호입니다. 내용을 대조할 수 없어 다시 저장하지 않았습니다. 주 PC에서 원래 내역을 확인하세요.",409);
         if(!Util.Eq(read.GetString(1),fingerprint))throw new DeskError("이미 처리된 저장 번호와 입력 내용이 다릅니다. 바뀐 내용은 저장하지 않았습니다. 창을 닫기 전에 원장과 실제 받은 금액을 확인하세요.",409);
         var row=rows[read.GetString(0)];
-        return new {id=row.Id,code=row.Code,version,repeated=true,voided=row.Deleted};
+        var voided=row.Deleted||!read.IsDBNull(2)&&rows[read.GetString(2)].Deleted;
+        return new {id=row.Id,code=row.Code,version,repeated=true,voided};
     }
 
     SavedOperation[] ReadOperations()
@@ -79,7 +80,8 @@ internal sealed partial class Store
                 continue;
             }
             if(!payments.Add(receipt.Payment)||!byId.TryGetValue(receipt.Payment,out var payment)||
-                payment.Kind!="ledger"||payment.Flow!="in"||payment.Created!=receipt.At||
+                payment.Kind!="ledger"||payment.Flow is not ("in" or "out")||payment.Created!=receipt.At||
+                payment.Flow=="out"&&(row.Kind!="ledger"||row.RequestId!=null)||
                 receipt.Received<=0||payment.Amount!=receipt.Received||
                 (row.Kind=="ledger"?payment.Id!=row.Id:payment.RequestId!=row.Id))throw error;
         }

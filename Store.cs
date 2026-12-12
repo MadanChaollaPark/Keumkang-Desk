@@ -202,7 +202,8 @@ internal sealed partial class Store : IDisposable
                     list.Add(Payment(r,input.Paid,input.Day,input.Method));
                 }
             }else throw new DeskError("처리 종류가 올바르지 않습니다.");
-            Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce,fingerprint:fingerprint);
+            Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce,fingerprint:fingerprint,
+                counter:input.Op=="save"&&old==null&&r.Kind is "request" or "ledger");
             return new {id=list[0].Id,code=list[0].Code,version};
         }
     }

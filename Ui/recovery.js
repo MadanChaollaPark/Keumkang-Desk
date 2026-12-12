@@ -6,7 +6,7 @@ function backupProof(p){
  const proof=[['사찰명',p.name||'미입력'],['변경 이력',fmt(p.version)+'건'],['최근 거래일',p.last||'없음'],['마감일',p.closing||'없음'],
  ['수입',exactWon(t.income)],['지출',exactWon(t.expense)],
  ['저장 확인 번호',p.protectedRequests==null?'이전 형식 · 제외':fmt(p.protectedRequests)+'건'],
- ['간편 창구 저장 근거',p.counterProofs==null?'원장과 대조':fmt(p.counterProofs)+'건'],['금강 자료 확인일',p.sourceAt||'없음'],['파일 지문',p.fingerprint.slice(0,16)]];
+ ['접수 · 거래 저장 근거',p.counterProofs==null?'원장과 대조':fmt(p.counterProofs)+'건'],['금강 자료 확인일',p.sourceAt||'없음'],['파일 지문',p.fingerprint.slice(0,16)]];
  return `<p class="note">백업 해독과 장부 검사를 통과했습니다. 이 파일이 가장 최근에 저장한 장부인지 확인하세요.</p>
  <dl class="proofNumbers">${proof.map(([k,v])=>line(k,v)).join('')}</dl>
  ${!p.empty?`<p class="hint">현재 장부　수입 ${exactWon(exactSum(local.filter(x=>x.flow==='in')))} · 지출 ${exactWon(exactSum(local.filter(x=>x.flow==='out')))} · 거래 ${fmt(local.length)}건</p>`:''}`
