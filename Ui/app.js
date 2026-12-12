@@ -98,10 +98,20 @@ function sync(force=false){
  };
  queue=queue.catch(()=>{}).then(next);return queue;
 }
+function sizeButton(){
+ return `<button type="button" class="sizeBtn" data-fn="reading" aria-pressed="${!!S.large}" aria-label="큰 글씨" title="큰 글씨 켜기 또는 끄기"><b aria-hidden="true">가</b><span>큰 글씨</span></button>`
+}
+let savingSize=Promise.resolve();
+actions.reading=()=>{
+ const large=S.large=!S.large;
+ document.documentElement.classList.toggle('readLarge',large);
+ $$('.sizeBtn').forEach(b=>b.setAttribute('aria-pressed',large));
+ savingSize=savingSize.then(()=>api('reading',{large})).catch(()=>toast('글씨 크기를 저장하지 못했습니다.',true));
+};
 function layoutButtons(){
  return `<div class="switcher" role="group" aria-label="화면 전환">
   <button type="button" data-fn="layout" data-arg="classic" aria-pressed="${S.layout==='classic'}">${ico('classic',15)}클래식</button>
-  <button type="button" data-fn="layout" data-arg="modern" aria-pressed="${S.layout==='modern'}">${ico('grid',15)}모던</button></div>`
+  <button type="button" data-fn="layout" data-arg="modern" aria-pressed="${S.layout==='modern'}">${ico('grid',15)}모던</button></div>${sizeButton()}`
 }
 actions.layout=next=>{
  S.layout=next;document.documentElement.dataset.layout=next;
@@ -112,6 +122,7 @@ actions.layout=next=>{
 };
 function frame(){
  document.documentElement.dataset.layout=S.layout;
+ document.documentElement.classList.toggle('readLarge',!!S.large);
  const net=S.status.network;
  document.documentElement.classList.toggle('viewOnly',!!net.viewOnly);
  const menu=([k,i,n])=>`<button type="button" data-go="${k}" class="navItem ${(S.page===k||subPages[S.page]?.[1]===k)?'active':''}">${ico(i,20)}<span>${n}</span></button>`;
@@ -211,7 +222,7 @@ window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.retu
 window.addEventListener('DOMContentLoaded',async()=>{
  if(!token){endScreen();return}
  try{
-  S.status=await api('status');S.layout=S.status.layout||'modern';await sync();
+  S.status=await api('status');S.large=!!S.status.large;S.layout=S.status.layout||'modern';await sync();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
   if(initialRoute==='counter')S.page='counter';
   draw();watchScreen();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();

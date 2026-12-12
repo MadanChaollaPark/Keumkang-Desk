@@ -207,9 +207,16 @@ internal sealed class DeskServer
             if(p=="/api/screen"&&HttpMethods.IsPost(r.Method))
                 return Json(session.Handle(header,await Body<ScreenCommand>(ctx,512)));
             string pref=Path.Combine(store.Folder,"layout.txt");
+            string reading=Path.Combine(store.Folder,"large.txt");
             if(p=="/api/source-id" && HttpMethods.IsPost(r.Method) && !demo)return Json(source.Compare());
             if(p=="/api/status")return Json(new {demo,idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
-                 layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
+                 large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
+            if(p=="/api/reading"&&HttpMethods.IsPost(r.Method)){
+                var body=await Body<Dictionary<string,bool>>(ctx,128);
+                if(!body.TryGetValue("large",out bool large))throw new DeskError("글씨 크기를 선택하세요.");
+                if(large)File.WriteAllText(reading,"large");else File.Delete(reading);
+                return Json(new{large});
+            }
             if(p=="/api/layout" && HttpMethods.IsPost(r.Method)){
                 var view=(await Body<Dictionary<string,string>>(ctx,160)).GetValueOrDefault("layout");
                 File.WriteAllText(pref,view=="classic"?"classic":"modern");

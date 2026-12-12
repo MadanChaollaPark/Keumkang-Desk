@@ -1,0 +1,73 @@
+/* Local screen preference. Paper templates retain their millimetre dimensions. */
+.sizeBtn{background:white;color:var(--muted);font-size:13px;min-height:36px;padding:6px 10px;gap:6px;border:1px solid var(--line);border-radius:10px}
+.sizeBtn b{font-size:16px;font-weight:720;line-height:1.1;letter-spacing:-.06em}
+.sizeBtn[aria-pressed=true]{color:var(--active);border-color:var(--primary);background:var(--light);font-weight:700}
+.sizeBtn[aria-pressed=true] b{font-size:19px}
+.sizeBtn:hover{background:var(--hint);color:var(--primary)}
+#layer .sizeBtn{padding:5px 8px;min-height:32px}
+@media(max-width:1270px){
+ .headend{gap:7px}
+ .sizeBtn span{display:none}
+ .sizeBtn:after{content:'+';font-weight:700}
+ .sizeBtn[aria-pressed=true]:after{content:'−'}
+ .sizeBtn{padding-inline:8px;gap:2px}
+}
+@media(max-width:920px){
+ .headend{gap:4px}
+}
+@media(max-width:700px){
+ .headend>.sizeBtn{padding:5px;min-height:31px}
+ #layer .sizeBtn{display:none}
+}
+@media(max-width:440px){
+ #bar .headend>.badge{font-size:11px;padding-inline:5px}
+ .headend .switcher button{padding-inline:6px}
+}
+@media screen{
+ .readLarge{--muted:#485b55;--line:#cddad7}
+ .readLarge #page,.readLarge .modalBody,.readLarge #message{font-size:18px}
+ .readLarge #page h1{font-size:32px}
+ .readLarge #page h2,.readLarge .modalBody h2{font-size:22px}
+ .readLarge #page h3,.readLarge .modalBody h3{font-size:19px}
+ .readLarge #page :is(p,small,.hint,.eyebrow,.note),.readLarge #layer :is(p,small,.hint,.note){font-size:16px;line-height:1.67}
+ .readLarge :is(#page,#layer) :is(.btn,label,.field>span,.agree,.tabs button){font-size:16px}
+ .readLarge :is(#page,#layer) .btn{min-height:44px}
+ .readLarge :is(#page,#layer) :is(input:not([type=checkbox]),select,textarea),.readLarge #lookup{font-size:18px;min-height:46px}
+ .readLarge :is(#page,#layer) input[type=checkbox]{width:20px;height:20px;flex:none}
+ .readLarge :is(#page,#layer) table{font-size:17px}
+ .readLarge :is(#page,#layer) th{font-size:15px}
+ .readLarge :is(#page,#layer) td,.readLarge #hits button,.readLarge #layer .matches button{font-size:17px}
+ .readLarge :is(#page,#layer) :is(.badge,.mini,.small){font-size:15px}
+ .readLarge #layer .modalHead h2{font-size:22px}
+ .readLarge #layer .modal:not(.narrow,.broad){width:min(100%,760px)}
+ .readLarge #bar .global{min-height:49px}
+ .readLarge #page .counterSearch input{font-size:28px}
+ .readLarge #page .counterBox h2{font-size:29px}
+ .readLarge #page .counterBox :is(button,input:not([type=checkbox]),select,textarea),
+ .readLarge #page .counterEntry :is(button,input:not([type=checkbox]),select,textarea){font-size:20px;min-height:52px}
+ .readLarge #page .counterBox .counterSearch input{font-size:28px}
+ .readLarge #page .counterPage :is(p,label,.counterHelp .hint,.counterSteps li),.readLarge #counterMatches span{font-size:18px}
+ .readLarge #page .counterJobs button{white-space:normal}
+ .readLarge #rail .navItem{font-size:17px;min-height:44px;gap:9px;padding-inline:10px}
+ .readLarge[data-layout=classic] #rail .navItem{font-size:16px;padding-inline:9px}
+ .readLarge #page .hero .actions .btn{height:auto}
+ .readLarge #page .actions{flex-wrap:wrap}
+ .readLarge #page .stat strong{font-size:23px}
+ .readLarge :is(#page,#layer) :is(.scroll,.hscroll){max-width:100%}
+}
+@media screen and (max-width:1180px){
+ .readLarge #page .chip{display:none}
+ .readLarge #page .dash,.readLarge #page .planning{grid-template-columns:minmax(0,1fr)}
+ .readLarge #rail .navItem{font-size:16px;gap:8px;padding-inline:7px}
+ .readLarge #page .stat strong{font-size:20px}
+}
+@media screen and (max-width:760px){
+ .readLarge #page h1{font-size:25px}
+ .readLarge #page .counterBox .counterSearch input{font-size:21px}
+ .readLarge #page .counterSteps li{font-size:15px}
+ .readLarge #page .counterPage .btn,.readLarge #page .btn{font-size:16px;white-space:normal}
+ .readLarge #page .counterPage :is(.counterJobs,.counterIdentity){gap:9px}
+ .readLarge #page .counterJobs{grid-template-columns:1fr}
+ .readLarge #page .stat strong{font-size:18px}
+ .readLarge #lookup{font-size:15px}
+}
