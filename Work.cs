@@ -49,6 +49,7 @@ internal sealed partial class Store
                 "subscribe"=>Subscribe(cmd),
                 "collectMonths"=>CollectMonths(cmd),
                 "cancelMonths"=>CancelMonths(cmd,admin),
+                "group"=>ChangeGroup(cmd,admin),
                 "household"=>Household(cmd,admin),
                 "memorial"=>ScheduleMemorial(cmd),
                 "carry"=>Carry(cmd),

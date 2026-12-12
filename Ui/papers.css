@@ -34,3 +34,17 @@
  #paper .tabletBlock p,.customSheets .tabletBlock small:not(.practiceStamp){position:absolute;bottom:11mm;max-width:62mm;font-size:13pt;overflow-wrap:anywhere}
  .customSheets .tabletBlock small:not(.practiceStamp){font:10pt "Malgun Gothic",sans-serif;bottom:5mm}
 }
+
+#contactActions,#contactFilterStats{margin:14px 0}
+#deliveryList{max-height:29vh;overflow:auto}
+#deliveryList label{display:grid;grid-template-columns:20px minmax(65px,1fr) minmax(57px,1fr) minmax(130px,4fr);padding:10px 15px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#deliveryList label:has(:checked){background:var(--light)}
+#deliveryList small{color:var(--muted)}
+#postalPanel .field{margin:14px 0}
+@media print{
+ .customSheets .postalGrid{grid-template-columns:repeat(2,85mm);column-gap:3mm;grid-auto-rows:42mm;justify-content:center}
+ .customSheets .postalAddress{border:.25mm dashed #aaa;padding:3mm 4mm;display:flex;flex-direction:column;justify-content:center;font:10pt "Malgun Gothic",sans-serif;letter-spacing:-.025em;line-height:1.45;position:relative;overflow-wrap:anywhere}
+ .postalAddress strong,.postalAddress b{font-size:11pt;display:block;margin-top:1mm;align-self:flex-end}
+ .postalAddress b{letter-spacing:.25em}
+ .postalAddress .practiceStamp{position:absolute;bottom:2mm;left:4mm}
+}
