@@ -8,6 +8,8 @@ param(
     [switch] $Printing,
     [switch] $Scale,
     [switch] $Endurance,
+    [ValidateRange(0,20)] [int] $OfficeSeats = 0,
+    [string] $AlternateDeskExecutable,
     [switch] $List
 )
 Set-StrictMode -Version Latest
@@ -18,7 +20,8 @@ $beforePrint = $env:PRINT_CHECK
 $initial = Get-Location
 try {
     Set-Location -LiteralPath $root
-    if ($Printing) { $Browser = $true }
+    if ($OfficeSeats -eq 1) { throw "Use zero or between 2 and 20 desks" }
+    if ($Printing -or $OfficeSeats) { $Browser = $true }
     $suite = [Collections.Generic.List[object]]::new()
     function Register-DeskTest([string] $Name, [string[]] $Values = @()) {
         $suite.Add(@{ Name = $Name; Arguments = $Values })
@@ -62,6 +65,12 @@ try {
         Register-DeskTest scale @('17000')
         Register-DeskTest sync-pages @('20000','19')
         if ($Browser) { Register-DeskTest search-load @('50000') }
+    }
+    if ($OfficeSeats) {
+        if ($AlternateDeskExecutable) {
+            if (!$List) { $AlternateDeskExecutable = (Resolve-Path -LiteralPath $AlternateDeskExecutable).Path }
+            Register-DeskTest browser-office @("$OfficeSeats",$AlternateDeskExecutable)
+        } else { Register-DeskTest browser-office @("$OfficeSeats") }
     }
     if ($Endurance) {
         Register-DeskTest idle

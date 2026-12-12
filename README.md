@@ -2,6 +2,8 @@
 
 해주보살, 해주새요! 해주는 64비트 Windows에서 사찰의 신도, 접수, 수납, 일정과 회계를 관리합니다. USB 인증키나 금강 서버 없이 독립적으로 실행됩니다. 금강장사 설치 폴더와 기존 장부는 변경하지 않습니다.
 
+**주 PC와 금강 자료 불러오기에는 x64를 권장합니다.** 32비트 Windows 창구에는 x86 파일을 따로 제공합니다. x86은 64비트 Windows에서 32비트 프로그램으로 시험했습니다. 구형 Windows의 실행 여부는 각 PC에서 연습 장부로 먼저 확인하세요.
+
 [Windows 다운로드](../../releases) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office) · [주 PC용 안내](Guide/english.html) · [창구 안내문](Guide/card.html) · [일정 화면](Guide/calendar.png)
 
 ![연습 자료를 표시한 해주의 모던 화면](Guide/modern.png)
@@ -36,7 +38,7 @@
 
 ## Running the office
 
-Extract the Windows x64 release and run `Haeju.exe`. The app opens a local page in the default browser. Closing the page leaves the tray application running. Use the lotus icon to reopen or quit. The package is unsigned and self-contained. The Windows account should have access to its own protected local profile.
+Extract the Windows x64 release and run `Haeju.exe`. Use x64 for the primary and large imports. The smaller address space of the optional x86 build makes it most useful on counter PCs that require a 32-bit program. Mixed editions have been exercised on a 64-bit Windows host. Try the practice book on the actual older system before relying on it. The app opens a local page in the default browser. Closing the page leaves the tray application running. Use the lotus icon to reopen or quit. The package is unsigned and self-contained. The Windows account should have access to its own protected local profile.
 
 | Launch option | Opens |
 | --- | --- |
@@ -93,7 +95,7 @@ When upgrading, save a portable backup, close the old tray process on every affe
 Use the .NET 10 SDK on Windows x64. The functional suite needs Node 24. The browser tests use an installed Chrome browser and `playwright-core@1.65.1`. The optional database suite uses the Windows MariaDB 11.4.8 tools, PowerShell 7 and a new loopback-only database with synthetic records. The print checks require `pdfinfo`. No production server address or account is accepted by the fixtures.
 
 ```powershell
-dotnet restore -r win-x64 --locked-mode
+dotnet restore --locked-mode
 dotnet publish -c Release -r win-x64 --self-contained true --no-restore -o dist
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe
 ```
@@ -102,6 +104,9 @@ dotnet publish -c Release -r win-x64 --self-contained true --no-restore -o dist
 npm install --no-save --package-lock=false --ignore-scripts playwright-core@1.65.1
 $env:MARIADB_BIN = 'D:\test-tools\mariadb-11.4.8-winx64\bin'
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -Database -Printing
+# Optional mixed 64/32-bit office test. Allow memory for 20 local apps and browser sessions.
+dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-x86
+./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
 
 Use `-List` to inspect the selected suite, `-Scale` for large fixtures, `-Endurance` for timed runs, or `-PriorExecutable` to check an upgrade from the previous standalone app. Test results in one machine's loopback environment do not establish the actual LAN, vendor schema or printer compatibility. Verify at a pilot counter before connecting the others.
