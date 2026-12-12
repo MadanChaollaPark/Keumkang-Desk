@@ -55,7 +55,7 @@ await launch(async(page,errors,root,url)=>{
  await nav('data');await click('[data-fn=audit]');await title('변경 이력');await close();
  await click('[data-fn=backup]');await fill('password','test-password');await fill('again','test-password');
  const bk=page.waitForEvent('download');await submit();await (await bk).saveAs(root+'/copy.kdb');
- assert.equal(fs.readFileSync(root+'/copy.kdb').subarray(0,8).toString(),'KGDESK01');
+ assert.equal(fs.readFileSync(root+'/copy.kdb').subarray(0,8).toString(),'HAEJUK02');
  await click('[data-fn=import]');await page.locator('input[type=file]').setInputFiles({name:'test.csv',mimeType:'text/csv',buffer:Buffer.from('이름,불명,휴대전화\n연습,진심,010-0000-2002')});await submit();
  await title('반영 전 확인');await page.locator('#layer input[type=checkbox]').check();await submit();await page.locator('#layer .modal').waitFor({state:'hidden'});
  assert.equal((await state()).rows.filter(r=>r.kind==='member').length,3);

@@ -210,7 +210,13 @@ internal sealed class DeskServer
             }
             if((p=="/api/import" || p=="/api/restore") && HttpMethods.IsPost(r.Method)){
                 if(!r.HasFormContentType)throw new DeskError("파일을 선택해 주세요.");
-                var form=await r.ReadFormAsync(ctx.RequestAborted);
+                if(p=="/api/restore"){
+                    var size=ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+                    if(size!=null&&!size.IsReadOnly)size.MaxRequestBodySize=Import.ArchiveLimit+1048576;
+                }
+                var form=await r.ReadFormAsync(new Microsoft.AspNetCore.Http.Features.FormOptions{
+                    MultipartBodyLengthLimit=p=="/api/restore"?Import.ArchiveLimit:100L*1024*1024
+                },ctx.RequestAborted);
                 var file=form.Files.GetFile("file")??throw new DeskError("파일이 없습니다.");
                 bool confirm=form["confirm"]=="yes";using var mem=new MemoryStream();
                 await file.CopyToAsync(mem,ctx.RequestAborted);var bytes=mem.ToArray();

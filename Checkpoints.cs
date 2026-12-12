@@ -7,14 +7,14 @@ namespace KeumkangDesk;
 internal sealed partial class Store
 {
     static readonly byte[] Label="HAEJUCP1"u8.ToArray();
-    static readonly Regex ValidCopy=new(@"^\d{8}-\d{6}-(bridge|auto|day|manual|import)-[0-9a-f]{8}\.hsafe$",RegexOptions.CultureInvariant);
+    static readonly Regex ValidCopy=new(@"^\d{8}-\d{6}-(bridge|auto|day|manual|import|upgrade)-[0-9a-f]{8}\.hsafe$",RegexOptions.CultureInvariant);
     string Copies=>Path.Combine(Folder,"safety");
     Bundle Snapshot()
     {
         var digests=new List<string>();
         using var q=db.CreateCommand();q.CommandText="SELECT digest FROM imports";
         using(var reader=q.ExecuteReader())while(reader.Read())digests.Add(reader.GetString(0));
-        return new Bundle(1,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1),bridge,digests.ToArray());
+        return new Bundle(2,Util.Stamp(),instance,version,rows.Values.ToArray(),History(-1),bridge,digests.ToArray());
     }
     internal object CopiesList()
     {

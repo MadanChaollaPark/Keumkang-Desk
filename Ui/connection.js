@@ -101,7 +101,7 @@ actions.copies=async()=>{
  const all=await api('copies');
  if(!all.length)return showLayer('복구 사본',empty('저장된 사본이 없습니다.','book','기존 자료가 있을 때 금강 변경을 반영하기 전에 사본을 만듭니다.'));
  const choices=all.map(x=>{
-  const f=x.name,tag=({auto:'자동 갱신 전',day:'하루 백업',bridge:'금강 전환 전',manual:'직접 저장',import:'가져오기 전'})[f.split('-')[2]];
+  const f=x.name,tag=({auto:'자동 갱신 전',day:'하루 백업',bridge:'금강 전환 전',manual:'직접 저장',import:'가져오기 전',upgrade:'업데이트 전'})[f.split('-')[2]];
   return [f,`${f.slice(0,4)}-${f.slice(4,6)}-${f.slice(6,8)} ${f.slice(9,11)}:${f.slice(11,13)}:${f.slice(13,15)} · ${tag} · ${fmt(Math.ceil(x.bytes/1024))} KB`]
  });
  formLayer('복구 사본',`<p class="note">사본을 새 비밀번호로 암호화해 내려받습니다. 현재 장부는 그대로입니다. 비어 있는 해주 장부에서만 복원할 수 있습니다.</p>

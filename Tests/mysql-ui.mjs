@@ -33,7 +33,7 @@ await withMaria(async({client,seed,query})=>{
   await click('#layer [data-fn=close]');await nav('data');await action('copies');await title('복구 사본');
   await page.locator('#field-password').fill('recovery-test');await page.locator('#field-again').fill('recovery-test');
   const file=page.waitForEvent('download');await submit();await (await file).saveAs(root+'/checkpoint.kdb');
-  assert.equal(fs.readFileSync(root+'/checkpoint.kdb').subarray(0,8).toString(),'KGDESK01');
+  assert.equal(fs.readFileSync(root+'/checkpoint.kdb').subarray(0,8).toString(),'HAEJUK02');
   await nav('bridge');page.once('dialog',dialog=>dialog.accept());await action('bridgeForget');
   await page.locator('[data-fn=bridgeRefresh]').waitFor({state:'hidden'});
   assert.equal((await state()).rows.length,5);

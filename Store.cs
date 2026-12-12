@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +13,9 @@ internal sealed partial class Store : IDisposable
     readonly SqliteConnection db;
     readonly Dictionary<string,Row> rows=new();
     readonly Dictionary<string,int> counters=new();
+    readonly Dictionary<string,long> paymentTotals=new();
     long version;
+    bool preservePrior;
     string instance;
     public string Folder {get;}
     internal static readonly Dictionary<string,string> Prefixes = new(){
@@ -43,8 +46,10 @@ internal sealed partial class Store : IDisposable
         using var check=db.CreateCommand();
         check.CommandText="PRAGMA quick_check;";
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
-        check.CommandText="SELECT instance FROM meta WHERE format=1";
+        check.CommandText="SELECT instance FROM meta WHERE format IN (1,2)";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
+        check.CommandText="SELECT format=1 AND EXISTS(SELECT 1 FROM item) FROM meta WHERE id=1";
+        preservePrior=Convert.ToInt64(check.ExecuteScalar())==1;
         check.CommandText="SELECT body FROM bridge WHERE id=1";
         if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
         check.CommandText="SELECT body FROM item";
@@ -53,7 +58,11 @@ internal sealed partial class Store : IDisposable
     }
     void AddToCache(Row row)
     {
+        if(rows.GetValueOrDefault(row.Id) is {Kind:"ledger",Deleted:false,RequestId:not null} old)
+            paymentTotals[old.RequestId]=paymentTotals.GetValueOrDefault(old.RequestId)-old.Amount;
         rows[row.Id]=row;
+        if(row is {Kind:"ledger",Deleted:false,RequestId:not null})
+            paymentTotals[row.RequestId]=paymentTotals.GetValueOrDefault(row.RequestId)+row.Amount;
         version=Math.Max(version,row.Rev);
         if(row.Code?.Length>1 && int.TryParse(row.Code.AsSpan(1),out var no))counters[row.Kind]=Math.Max(no,counters.GetValueOrDefault(row.Kind));
     }
@@ -63,7 +72,7 @@ internal sealed partial class Store : IDisposable
     {
         lock(gate){
             var reset=from!=instance || since<0 || since>version;
-            var data=reset ? rows.Values.Where(x=>!x.Deleted) : rows.Values.Where(x=>x.Rev>since);
+            IEnumerable<Row> data=reset?rows.Values.Where(x=>!x.Deleted):since==version?Array.Empty<Row>():rows.Values.Where(x=>x.Rev>since);
             if(!admin)data=data.Where(x=>x.Kind!="memo");
             return new {instance,version,reset,bridge,rows=data.ToArray(),today=Util.Today,lunar=Util.Lunar(Util.Now)};
         }
@@ -85,7 +94,7 @@ internal sealed partial class Store : IDisposable
     }
     internal Row? Find(string? id)=>id!=null && rows.TryGetValue(id,out var v)&& !v.Deleted?v:null;
     internal long Paid(string id)=>(Find(id)?.OpeningPaid??0)+LocalPaid(id);
-    internal long LocalPaid(string id)=>rows.Values.Where(p=>p.Kind=="ledger" && p.RequestId==id && !p.Deleted).Sum(x=>x.Amount);
+    internal long LocalPaid(string id)=>paymentTotals.GetValueOrDefault(id);
     void CheckReferences(Row r)
     {
         if(r.Link!=null && (Find(r.Link)?.Kind!="member" || r.Id==r.Link))throw new DeskError("선택한 신도를 다시 확인해 주세요.");
@@ -164,6 +173,7 @@ internal sealed partial class Store : IDisposable
     }
     void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null)
     {
+        if(preservePrior){Checkpoint("upgrade",true);preservePrior=false;}
         var next=new Dictionary<string,int>(counters);
         var v=version;
         using var tx=db.BeginTransaction();
@@ -195,6 +205,7 @@ internal sealed partial class Store : IDisposable
             using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO imports VALUES($d)";
             c.Parameters.AddWithValue("$d",digest);c.ExecuteNonQuery();
         }
+        MarkCurrent(tx);
         if(transfer!=null)WriteBridge(tx,transfer);
         tx.Commit();
         if(transfer!=null)bridge=transfer;
@@ -246,10 +257,11 @@ internal sealed partial class Store : IDisposable
     public object Restore(byte[] data,string password,bool confirm)
     {
         Bundle b=Vault.Read(data,password);
-        if(b.Format!=1 || b.Rows==null || b.Audit==null || b.Rows.Length>500000 || b.Audit.LongLength!=b.Version ||
-            b.Rows.Any(x=>!Util.IsId(x.Id)||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version || x.Code==null) ||
+        if(b.Format is not (1 or 2) || b.Rows==null || b.Audit==null || b.Rows.Length>500000 || b.Audit.LongLength!=b.Version ||
+            b.Rows.Any(x=>x==null||!Util.IsId(x.Id)||!Prefixes.ContainsKey(x.Kind)||x.Rev<1||x.Rev>b.Version || x.Code==null) ||
             b.Rows.Select(r=>r.Id).Distinct().Count()!=b.Rows.Length || b.Rows.Select(r=>r.Code).Distinct().Count()!=b.Rows.Length)
             throw new DeskError("백업 자료 형식이 올바르지 않습니다.");
+        VerifyContents(b);
         if(!confirm)return new {b.At,total=b.Rows.Length,counts=b.Rows.Where(x=>!x.Deleted).GroupBy(x=>x.Kind).ToDictionary(g=>g.Key,g=>g.Count()),empty=Empty};
         lock(gate){
             if(!Empty)throw new DeskError("이미 자료가 있는 장부에는 복원할 수 없습니다. 빈 장부를 사용해 주세요.",409);
@@ -263,6 +275,7 @@ internal sealed partial class Store : IDisposable
             c.Parameters.Clear();c.CommandText="INSERT INTO audit VALUES($rev,$body)";
             c.Parameters.Add("$rev",SqliteType.Integer);c.Parameters.Add("$body",SqliteType.Text);
             foreach(var a in b.Audit){c.Parameters["$rev"].Value=a.Rev;c.Parameters["$body"].Value=JsonSerializer.Serialize(a,Util.Json);c.ExecuteNonQuery();}
+            MarkCurrent(tx);
             if(b.Bridge!=null)WriteBridge(tx,b.Bridge);
             if(b.Imports!=null){
                 c.Parameters.Clear();c.CommandText="INSERT OR IGNORE INTO imports VALUES($digest)";c.Parameters.Add("$digest",SqliteType.Text);
@@ -278,7 +291,8 @@ internal sealed partial class Store : IDisposable
 }
 internal static class Vault
 {
-    static readonly byte[] Magic="KGDESK01"u8.ToArray();
+    static readonly byte[] Legacy="KGDESK01"u8.ToArray();
+    static readonly byte[] Magic="HAEJUK02"u8.ToArray();
     static byte[] MakeKey(string password,byte[] salt){
         if(string.IsNullOrWhiteSpace(password) || password.Length<8 || password.Length>200)throw new DeskError("백업 비밀번호는 8자 이상 200자 이내로 입력해 주세요.");
         return Rfc2898DeriveBytes.Pbkdf2(password,salt,600000,HashAlgorithmName.SHA256,32);
@@ -287,7 +301,11 @@ internal static class Vault
     {
         var salt=RandomNumberGenerator.GetBytes(16);var nonce=RandomNumberGenerator.GetBytes(12);var key=MakeKey(password,salt);
         try{
-            var body=JsonSerializer.SerializeToUtf8Bytes(b,Util.Json);
+            using var packed=new MemoryStream();
+            using(var zipped=new GZipStream(packed,CompressionLevel.Fastest,true))
+            using(var bounded=new SizeGuard(zipped))JsonSerializer.Serialize(bounded,b,Util.Json);
+            if(packed.Length>Import.ArchiveLimit-52)throw new DeskError("백업 파일이 512MB를 넘습니다. 장부 크기를 확인하세요.");
+            var body=packed.GetBuffer().AsSpan(0,(int)packed.Length);
             var result=new byte[52+body.Length];
             Magic.CopyTo(result,0);salt.CopyTo(result,8);nonce.CopyTo(result,24);
             using var enc=new AesGcm(key,16);
@@ -297,14 +315,18 @@ internal static class Vault
     }
     internal static Bundle Read(byte[] data,string password)
     {
-        if(data.Length<=52 || !data.AsSpan(0,8).SequenceEqual(Magic))throw new DeskError("해주 또는 금강 종무실의 .kdb 백업 파일을 선택해 주세요.");
+        bool old=data.Length>52&&data.AsSpan(0,8).SequenceEqual(Legacy);
+        if(data.Length<=52 || !old&&!data.AsSpan(0,8).SequenceEqual(Magic))throw new DeskError("해주 또는 금강 종무실의 .kdb 백업 파일을 선택해 주세요.");
         var key=MakeKey(password,data[8..24]);
         try{
             var plain=new byte[data.Length-52];
             using var dec=new AesGcm(key,16);
-            dec.Decrypt(data.AsSpan(24,12),data.AsSpan(52),data.AsSpan(36,16),plain,Magic);
-            return JsonSerializer.Deserialize<Bundle>(plain,Util.Json)??throw new DeskError("비어 있는 백업입니다.");
-        }catch(CryptographicException){throw new DeskError("비밀번호가 다르거나 파일이 손상되었습니다.");}
+            dec.Decrypt(data.AsSpan(24,12),data.AsSpan(52),data.AsSpan(36,16),plain,old?Legacy:Magic);
+            using var stream=new MemoryStream(plain,false);
+            using var inflated=old?null:new GZipStream(stream,CompressionMode.Decompress);
+            using var limited=new SizeGuard((Stream?)inflated??stream);
+            return JsonSerializer.Deserialize<Bundle>(limited,Util.Json)??throw new DeskError("비어 있는 백업입니다.");
+        }catch(Exception e) when(e is CryptographicException or InvalidDataException or JsonException){throw new DeskError("비밀번호가 다르거나 파일이 손상되었습니다.");}
         finally{CryptographicOperations.ZeroMemory(key);}
     }
 }
