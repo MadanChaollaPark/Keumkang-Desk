@@ -14,6 +14,10 @@ await deskTest(async d=>{
  proof=await d.command('lookupCounter',{nonce:operation});assert.equal(proof.received,22000);
  previous=await d.api('backup',{password},200,true);source=await d.state()
 },{folder,exe:old});
+// 2.1 adds a transient refresh flag. A book without a live source must
+// open with it off. All other fields, including every record, must match.
+assert(!Object.hasOwn(source,'sourceAttention'));
+const upgraded={...source,sourceAttention:false};
 await deskTest(async d=>{
  const check=await d.api('restore',upload(previous,'v2.kdb',{password}));
  assert.equal(check.protectedRequests,undefined);assert.equal(check.counterProofs,undefined);
@@ -23,7 +27,7 @@ await deskTest(async d=>{
  console.log('PASS 2.0 archive accepted with original totals, does not invent unavailable operation history')
 });
 await deskTest(async d=>{
- assert.deepEqual(await d.state(),source);
+ assert.deepEqual(await d.state(),upgraded);
  assert.deepEqual(await d.command('lookupCounter',{nonce:operation}),proof);
  newer=await d.api('backup',{password},200,true);
  const saved=await d.api('copies');
@@ -33,7 +37,7 @@ let opened=false;
 await assert.rejects(deskTest(async()=>{opened=true},{folder,exe:old}));
 assert(!opened);
 await deskTest(async d=>{
- assert.deepEqual(await d.state(),source);
+ assert.deepEqual(await d.state(),upgraded);
  assert.equal((await d.api('copies')).filter(f=>f.name.includes('-upgrade-')).length,1)
 },{folder});
 console.log('PASS previous 2.0 program cannot reopen the upgraded book, and the verified pre-upgrade copy was retained exactly once')
