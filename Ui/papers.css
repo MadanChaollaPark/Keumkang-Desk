@@ -1,0 +1,36 @@
+.petitionRows{max-height:31vh;overflow:auto}
+.petitionRows label{display:grid;grid-template-columns:21px minmax(52px,auto) minmax(90px,1.1fr) minmax(80px,1.5fr) auto;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line)}
+.petitionRows label span:not(.badge){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.petitionRows label span small{display:block;color:var(--muted)}
+.petitionRows label:has(:checked){background:var(--light)}
+#paperOptions{margin:15px 0}
+#paperOptions+.hint{margin:16px 0 0}
+@media(max-width:600px){.petitionRows label{padding:8px 10px;grid-template-columns:20px 60px 1fr auto}.petitionRows label>span:nth-child(4){display:none}}
+@media print{
+ #paper .customSheets{font-family:"Batang","Malgun Gothic",serif;letter-spacing:0;color:#111;line-height:1.45}
+ .customSheets .practiceStamp{color:#555;font:10pt "Malgun Gothic",sans-serif}
+ .customSheets .petitionSheet{page-break-before:always;padding:3mm 4mm 0;font-size:15pt;text-align:center;overflow-wrap:anywhere}
+ .customSheets .petitionSheet:first-child,.customSheets .cutPage:first-child{page-break-before:auto}
+ .customSheets .petitionSheet header{display:flex;justify-content:space-between;border-bottom:2px solid #333;padding:2mm 0 5mm;font:11pt "Malgun Gothic",sans-serif}
+ #paper .petitionSheet h1{font-size:28pt;margin:16mm auto 10mm}
+ #paper .petitionSheet h2{font-size:19pt}
+ #paper .petitionSheet p{margin:3mm 0}
+ .customSheets .petitionText{margin:14mm auto 0;white-space:pre-wrap;line-height:1.95}
+ .customSheets .cutPage{width:173mm;margin:0 auto;display:grid;page-break-before:always;break-inside:avoid;overflow:visible}
+ .customSheets .tagGrid{grid-template-columns:repeat(2,84mm);gap:4mm;grid-auto-rows:60mm}
+ .customSheets .lanternTag,.customSheets .tabletBlock{border:3px double #222;display:flex;flex-direction:column;position:relative;text-align:center;justify-content:center;align-items:center;break-inside:avoid;overflow-wrap:anywhere}
+ .customSheets .lanternTag{padding:4mm;font-size:12pt}
+ .customSheets .lanternTag header{width:100%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #444;padding:0 0 2mm;font-size:10pt;line-height:1.2}
+ .customSheets .lanternTag header b{font-size:14pt}
+ #paper .customSheets .lanternTag h3{font-size:14pt;margin:3mm 0}
+ .customSheets .lanternTag strong{font-size:17pt}
+ #paper .customSheets .lanternTag p{font-size:10pt;margin:3mm 0 0}
+ #paper .customSheets .lanternTag.smallLetters :is(h3,strong){font-size:11pt;line-height:1.25;margin:1.5mm 0}
+ .customSheets .lanternTag .practiceStamp,.customSheets .tabletBlock .practiceStamp{position:absolute;bottom:2mm;right:2mm;font-size:8pt}
+ .customSheets .tabletGrid{grid-template-columns:repeat(2,74mm);column-gap:14mm;grid-auto-rows:221mm;justify-content:center;padding-top:14mm}
+ .customSheets .tabletBlock{padding:8mm 5mm 24mm;justify-content:center}
+ .customSheets .tabletBlock>div{font-size:29pt;letter-spacing:.2em;writing-mode:vertical-rl;text-orientation:upright;max-height:173mm;line-height:1.3}
+ .customSheets .tabletBlock .tabletSmall{font-size:20pt;letter-spacing:.07em}
+ #paper .tabletBlock p,.customSheets .tabletBlock small:not(.practiceStamp){position:absolute;bottom:11mm;max-width:62mm;font-size:13pt;overflow-wrap:anywhere}
+ .customSheets .tabletBlock small:not(.practiceStamp){font:10pt "Malgun Gothic",sans-serif;bottom:5mm}
+}

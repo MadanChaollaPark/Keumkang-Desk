@@ -252,7 +252,7 @@ function details(id){
      named('빈 번호',fmt(r.numberTo-r.numberFrom+1-entries.length)+'개');
      commands.push(btn('번호표','slots','grid','soft',id))
     }
-    commands.push(btn('일괄 접수','enroll','people','',id),btn('접수 목록','eventList','checklist','',id));
+    commands.push(btn('일괄 접수','enroll','people','',id),btn('접수 목록','eventList','checklist','',id),btn('축원 · 등표','eventPapers','print','',id));
     relate('접수 내역',sortByPlace(entries));right.push(btn('행사 접수','eventRequest','plus','primary',id))
    }
    if(r.state)commands.push(btn(r.state==='done'?'진행으로 변경':'완료 처리','complete','check','',id));

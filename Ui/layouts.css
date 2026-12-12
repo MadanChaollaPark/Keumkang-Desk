@@ -207,6 +207,6 @@ html[data-layout=classic]{--primary:#245694;--active:#163f75;--light:#ddeafa;--i
  #paper .prayer>div{margin-top:14mm;white-space:pre-wrap;overflow-wrap:anywhere}
  #paper .tablet h1,#paper .tablet footer{display:none}
  #paper .tabletborder{width:64mm;height:210mm;border:4px double #111;margin:16mm auto;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
- #paper .tabletborder div{font:29pt "Noto Serif KR","Batang",serif;letter-spacing:.2em;writing-mode:vertical-rl;max-height:170mm}
+ #paper .tabletborder div{font:29pt "Noto Serif KR","Batang",serif;letter-spacing:.2em;writing-mode:vertical-rl;text-orientation:upright;max-height:170mm}
  #paper .tabletborder small{position:absolute;bottom:8mm;color:black}
 }

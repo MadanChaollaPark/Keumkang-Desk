@@ -44,6 +44,7 @@ internal sealed partial class Store
                 "reopenLedger"=>ReopenLedger(cmd,admin),
                 "createAccount"=>CreateAccount(cmd,admin),
                 "setAccount"=>SetAccount(cmd,admin),
+                "prayers"=>PrayerUpdate(cmd,admin),
                 "enroll"=>Enroll(cmd),
                 "subscribe"=>Subscribe(cmd),
                 "collectMonths"=>CollectMonths(cmd),
@@ -57,7 +58,7 @@ internal sealed partial class Store
             };
             if(list.Count==0||list.Select(x=>x.Id).Distinct().Count()!=list.Count)throw new DeskError("중복된 항목이 있거나 선택한 내역이 없습니다.");
             foreach(var item in list)item.Normalize();
-            Commit(list,actor,action,cmd.Nonce,reason:cmd.Op is "household" or "reconcile"?Util.Clean(cmd.Reason,300):null);
+            Commit(list,actor,action,cmd.Nonce,reason:cmd.Op is "household" or "reconcile" or "prayers"?Util.Clean(cmd.Reason,300):null);
             return new {id=list[0].Id,code=list[0].Code,version,total=list.Count};
         }
     }
