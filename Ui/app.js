@@ -175,6 +175,7 @@ function paintPage(){
  else if(S.page==='network')body.innerHTML=networkView();
  else body.innerHTML=listView();
  counterWatchBanner();
+ const repeat=repeatBanner();if(repeat)body.insertAdjacentHTML('afterbegin',repeat);
  if(otherBook())body.insertAdjacentHTML('afterbegin',bookBanner());
  if(S.positionWarning)body.insertAdjacentHTML('afterbegin',`<p role="alert" class="note warn">${esc(S.positionWarning)}</p>`);
  if(S.detail && !find(S.detail))S.detail=null;
@@ -272,11 +273,12 @@ window.addEventListener('DOMContentLoaded',async()=>{
    S.loading=true;
    try{
     let different=false;
+    const repeat=JSON.stringify(S.status.repeat);
     if(S.status.admin&&['bridge','network','setup'].includes(S.page)){
      const property=S.page==='bridge'?'bridgeOptions':'network';const prev=JSON.stringify(S.status[property]),shift=S.status.shift?.until;
      S.status=await api('status');different=prev!==JSON.stringify(S.status[property])||shift!==S.status.shift?.until;
-    }
-    if(await sync()||different)draw()
+    }else if(S.status.admin&&!S.status.demo&&(S.status.repeat||['home','data'].includes(S.page)))S.status=await api('status');
+    if(await sync()||different||repeat!==JSON.stringify(S.status.repeat))draw()
    }catch{}finally{S.loading=false}
  },12000)
 });

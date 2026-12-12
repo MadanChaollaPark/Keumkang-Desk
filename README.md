@@ -18,6 +18,10 @@
 
 주 PC의 **처음 설정** 또는 **자료 관리 → 폴더에 저장 · 검증**에서 비밀번호를 두 번 입력한 뒤 외장 드라이브 폴더를 선택하세요. 해주가 새 .kdb 파일을 쓰고, 다시 읽어 해독과 장부 검사를 마친 뒤 파일 지문을 대조합니다. 기존 백업은 덮어쓰지 않습니다. 다른 드라이브 문자도 같은 물리 디스크일 수 있으니 별도 장치인지 확인하세요. 표시되는 확인 기록은 저장 당시 결과입니다. 보관한 파일은 **백업 파일 확인**에서 다시 검사할 수 있습니다. 비밀번호는 분리해서 보관하세요.
 
+**업무 중 반복 백업**　주 PC의 **폴더에 저장 · 검증**에서 5·15·30·60분 중 간격을 선택하고 확인하면 시작합니다. 기본은 한 번만 저장합니다. 같은 비밀번호로 마지막 백업 파일을 확인하고 변경이 있으면 새 파일을 만듭니다. 파일을 자동으로 삭제하지 않으므로 여유 공간을 확인하세요. 다른 드라이브 문자도 같은 디스크일 수 있습니다. 마지막 사본이 사라지거나 손상되면 반복 백업이 멈춥니다. 새 드라이브는 폴더 선택부터 다시 확인하세요.
+
+브라우저를 닫거나 로그아웃해도 해주가 실행 중이면 최대 12시간 동안 계속합니다. 반복 설정과 Windows 계정으로 보호한 비밀번호는 프로그램을 닫으면 사라집니다. 마감할 때 접수를 멈추고 **자료 관리 → 반복 백업 관리 → 지금 확인 · 저장**을 누르세요. 이력 일치를 보고 반복 종료를 누른 다음 별도 장치를 분리하세요. 해주를 종료한 뒤에는 다음 날 다시 설정해야 합니다.
+
 ### 원래 해주 장부가 열리지 않을 때
 
 1. 모든 창구에서 입력을 멈추고 원래 폴더와 외장 백업을 보존하세요. 연결 창구에서 장부를 복원하면 서로 다른 기록이 생깁니다. 주 PC에서만 진행하세요.
@@ -141,6 +145,8 @@ The transition reader extracts selected fields from these 15 source tables. It n
 Use **전환 모드 → 백업끼리 대조** to compare 2–6 SQL copies before choosing a source. The SQL completion stamp and the last usable posting date are separate from the file modification time. A shared database name alone does not establish that two offices use the same ledger.
 
 For one primary and 19 counters, use **PC 연결 → 공유 시작 → 여러 대 초대** and select **창구별 폴더 · 해주 포함**. Keep the parent directory private and copy just the numbered subfolder to its assigned PC. For another CPU architecture, pair the appropriate Haeju release with that folder’s invitation. Open Haeju on a fresh counter, confirm its origin, then use **연결 전 점검**. Check the book number against **PC 연결** on the primary before enrolling. This optional check verifies the pinned connection and invitation without spending it or retrieving records. Test a household and one payment on a single counter before adding the rest. Remove spent tickets.
+
+**폴더에 저장 · 검증** defaults to one verified encrypted copy. An optional repeat runs every 5, 15, 30 or 60 minutes for up to 12 hours while Haeju remains open. The primary checks the last file and writes a new copy only after changes. Keep enough space, keep the password separate and leave the trusted drive connected. Closing the tab or logging out leaves the repeat running. At closing, pause intake, select **자료 관리 → 반복 백업 관리 → 지금 확인 · 저장**, confirm the history matches, then stop the repeat. Previous copies are retained. Restarting Haeju clears the schedule.
 
 If needed, select **PC 연결 → 자동 절전 방지** on the sharing primary to request a temporary 2, 4, 8 or 12 hour hold on automatic system sleep. This is off by default. It ends on timeout, stopping sharing or exit. The display can still lock, and the primary must remain powered on. Headless tests simulate the request without changing the workstation’s power state.
 

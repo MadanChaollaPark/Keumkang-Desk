@@ -31,13 +31,16 @@ function officeSummary(c,status,seats){
   summary+(status.bridgeOptions?.issue?' 최근 연결 점검에 실패했습니다.':''),'bridge');
  check('이 PC의 복구 사본',c.local.current,c.local.state==='ok'?c.local.at+' · '+fmt(c.local.rows)+'건 · '+(c.local.current?'현재 이력과 일치':'사본 이후 변경 있음'):
   c.local.state==='none'?'이 PC에서 복구 사본을 만들지 않았습니다.':'최근 사본을 확인하지 못했습니다. 기존 파일을 보존하세요.','recoverySettings');
+ const repeat=status.repeat;
+ if(repeat?.warning)check('반복 백업',false,repeat.warning,'savePortable');
+ else if(repeat?.active)check('반복 백업',repeat.current,repeat.minutes+'분 간격 · 마지막 확인 '+repeat.checked+' · '+(repeat.current?'사본과 이력 일치':'다음 저장 전 변경 있음'),'showRepeat');
  const receipt=backup.receipt;
  check('폴더 백업 확인',!!(backup.checkedCopy&&backup.today&&backup.current&&receipt?.otherDriveLetter),
   receipt?`${receipt.at} 기준 · ${backup.current?'변경 이력 일치':'백업 이후 변경 있음'} · ${receipt.otherDriveLetter?'다른 드라이브 문자. 별도 장치인지 확인하세요.':'같은 드라이브. 다른 장치에 저장하세요.'}`:
    backup.warning||'폴더에 저장 · 검증 이력이 없습니다. 내려받은 파일은 따로 확인하세요.','savePortable');
  return items
 }
-const openLabels={bridge:'전환 모드',lastCounter:'저장 확인',savePortable:'백업 검증',office:'사찰 정보',network:'연결 현황',recoverySettings:'복구 사본'};
+const openLabels={showRepeat:'백업 관리',bridge:'전환 모드',lastCounter:'저장 확인',savePortable:'백업 검증',office:'사찰 정보',network:'연결 현황',recoverySettings:'복구 사본'};
 function drawOpening(c,status,seats){
  const items=officeSummary(c,status,seats),attention=items.filter(x=>!x.ok).length;
  const action=key=>['bridge','network'].includes(key)?goLink(openLabels[key],key):key?btn(openLabels[key],key,'','mini'):'';

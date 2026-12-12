@@ -79,21 +79,26 @@ function receiptCard(receipt,current){
  ${current?'':'<p class="note warn">백업 기준 시각 이후에 장부가 바뀌었습니다. 마감할 때는 입력을 멈추고 다시 저장하세요.</p>'}`
 }
 actions.savePortable=async()=>{
- const last=await api('backup-local');
+ const last=await api('backup-local');S.status=await api('status');
  formLayer('폴더에 저장 · 검증',`<p class="note">비밀번호를 정하고 Windows에서 폴더를 선택하세요. 새 파일에 암호화하여 저장하고 다시 열어 무결성과 거래 합계를 확인합니다.</p>
  ${passwordField('백업 비밀번호 · 8자 이상','password')}${passwordField('비밀번호 확인','again')}
  <p class="hint">비밀번호는 파일과 따로 보관하세요. 잃어버리면 백업을 열 수 없습니다.</p>
+ ${repeatSettings(S.status.repeat)}
  ${last.checkedCopy?`<details><summary>지난 폴더 저장 확인　${esc(last.receipt.checked)}</summary>${receiptCard(last.receipt,last.current)}</details>`:''}
  ${last.warning?`<p class="note warn">${esc(last.warning)}</p>`:''}`,'폴더 선택하고 저장',async(data,form)=>{
   const password=data.get('password');
   if(password!==data.get('again'))throw Error('비밀번호가 일치하지 않습니다.');
-  const result=await api('backup-local',{password});
+  const every=Number(data.get('every')||0);
+  if(every&&!data.has('repeatConfirmed'))throw Error('반복 백업 간격과 보관 위치를 확인하세요.');
+  const result=await api('backup-local',{password,every,confirmRepeat:every>0});
+  if(!result.cancelled){S.status.repeat=result.repeat;draw()}
   if(!form.isConnected)return;
   if(result.cancelled){toast('폴더 선택을 취소했습니다.');return}
   showLayer('백업 파일을 다시 열어 확인했습니다',`<p class="note" id="portableProof">해독, 장부 검사와 파일 지문 대조를 마쳤습니다.</p>
-    ${receiptCard(result.receipt,result.current)}
+    ${repeatNote(result.repeat)}${receiptCard(result.receipt,result.current)}
     ${result.logged?'':'<p class="note warn">백업은 확인했습니다. 이 PC에는 확인 시각을 기록하지 못했습니다.</p>'}
     <p class="hint">다른 PC로 옮긴 뒤에는 백업 파일 확인에서 다시 검사할 수 있습니다.</p>`,
    btn('백업 파일 확인','restore','refresh')+btn('완료','close','check','primary'),'')
- },'')
+ },'');
+ bindRepeatSettings()
 };

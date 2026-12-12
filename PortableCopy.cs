@@ -3,19 +3,21 @@ using System.Text.Json;
 
 namespace KeumkangDesk;
 
-internal sealed record PortableRequest(string Password);
+internal sealed record PortableRequest(string Password,int Every=0,bool ConfirmRepeat=false);
 internal sealed record CopyReceipt(string Instance,string File,string Fingerprint,string At,string Checked,long Version,
     int Rows,long Bytes,bool OtherDriveLetter,bool Removable);
 
 // The browser may ask Windows to display a chooser. Only the chooser determines
 // the destination. No absolute path, account, record data or password in status.
-internal sealed class PortableCopy(Store store,bool quiet)
+internal sealed partial class PortableCopy(Store store,bool quiet)
 {
     int busy;
-    internal async Task<object> Save(string password,SemaphoreSlim manage,Action recheck,CancellationToken cancel)
+    internal async Task<object> Save(PortableRequest request,SemaphoreSlim manage,Action recheck,CancellationToken cancel)
     {
         if(Interlocked.Exchange(ref busy,1)!=0)throw new DeskError("이미 폴더를 선택하거나 사본을 확인 중입니다.",409);
         try{
+            var password=request.Password;
+            CheckRequest(request);
             if(string.IsNullOrWhiteSpace(password)||password.Length is <8 or >200)
                 throw new DeskError("백업 비밀번호는 8자 이상 200자 이내로 입력해 주세요.");
             if(store.Empty)throw new DeskError("아직 저장할 자료가 없습니다.");
@@ -31,7 +33,7 @@ internal sealed class PortableCopy(Store store,bool quiet)
                 throw new DeskError("해주 자료 폴더 바깥의 별도 위치를 선택하세요.");
             await manage.WaitAsync(cancel);
             try{
-                recheck();
+                recheck();CheckRequest(request);
                 var info=new DriveInfo(destination[..3]);
                 var bytes=store.Backup(password);
                 try{
@@ -39,7 +41,9 @@ internal sealed class PortableCopy(Store store,bool quiet)
                     if(info.AvailableFreeSpace<bytes.LongLength)throw new DeskError("선택한 드라이브의 공간이 부족합니다. 다른 드라이브에 백업하세요.");
                     var receipt=WriteAndRead(destination,info,bytes,password,cancel);
                     bool saved=store.RecordCopy(receipt);
-                    return new {receipt,logged=saved,current=store.SameRevision(receipt)};
+                    if(request.ConfirmRepeat)Start(destination,receipt,password,request.Every,saved);
+                    else if(shift==null&&saved)warning=null;
+                    return new {receipt,logged=saved,current=store.SameRevision(receipt),repeat=Status()};
                 }finally{CryptographicOperations.ZeroMemory(bytes);}
             }finally{manage.Release();}
         }catch(DeskError){throw;}

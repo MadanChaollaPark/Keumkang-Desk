@@ -218,7 +218,9 @@ internal sealed class DeskServer
         var shift=new SharingShift(quiet);
         app.Lifetime.ApplicationStopping.Register(shift.Dispose);
         if(!demo)app.Lifetime.ApplicationStarted.Register(()=>{
-            refreshing=transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping);
+            refreshing=Task.WhenAll(
+                transfer.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping),
+                portable.Run(manage,()=>!net.IsClient,app.Lifetime.ApplicationStopping));
         });
         app.Run(ctx=>Response(ctx,async ()=>{
             var r=ctx.Request;string p=r.Path.Value??"";
@@ -251,7 +253,7 @@ internal sealed class DeskServer
                     return Json(shift.Change(cmd.Hours));
                 }finally{manage.Release();}
             }
-            if(p=="/api/status")return Json(new {demo,seat=ClientSetup()?kits.Preview():null,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
+            if(p=="/api/status")return Json(new {demo,repeat=!demo&&!net.IsClient?portable.Status():null,seat=ClientSetup()?kits.Preview():null,release=ReleaseInfo.Version,architecture=ReleaseInfo.Arch,rescue=!net.IsClient&&books.RecoverySource!=null&&store.Empty?books.RecoverySource:null,shift=shift.Status(),counterWatch=store.LastCounter(),idleMinutes=session.Minutes,book=!demo&&!net.IsClient?books.Current:null,copies=!demo&&!net.IsClient?store.CopySettings():null,installed=!demo && source.Installed,bridgeOptions=!demo&&!net.IsClient?transfer.Options():null,admin=!net.IsClient,operatorName=net.Operator,network=net.Info(),sandbox=quiet,
                  large=File.Exists(reading),layout=File.Exists(pref)&&File.ReadAllText(pref)=="classic"?"classic":"modern"});
             if(p=="/api/shortcut"&&HttpMethods.IsPost(r.Method)){
                 if(demo)throw new DeskError("실제 장부에서 바로가기를 만들 수 있습니다.",403);
@@ -292,7 +294,9 @@ internal sealed class DeskServer
                     };
                     if(cmd.Op=="stop")shift.Change(0);
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
-                    return Json(await net.Manage(cmd,Remote,comparison));
+                    var result=await net.Manage(cmd,Remote,comparison);
+                    if(net.IsClient)portable.OnPaired();
+                    return Json(result);
                 }
                 finally{manage.Release();}
             }
@@ -361,6 +365,17 @@ internal sealed class DeskServer
                     return Json(store.CheckOffice());
                 }finally{manage.Release();}
             }
+            if(p=="/api/backup-repeat"&&HttpMethods.IsPost(r.Method)){
+                if(demo||net.IsClient)throw new DeskError("주 PC의 실제 장부에서만 반복 백업을 사용할 수 있습니다.",403);
+                var repeat=await Body<RepeatCommand>(ctx,256);
+                await manage.WaitAsync(ctx.RequestAborted);
+                try{
+                    session.Check(header);
+                    if(net.IsClient||r.Headers["X-Desk-Instance"].ToString()!=store.Instance)
+                        throw new DeskError("주 PC에서 장부를 다시 확인하세요.",409);
+                    return Json(portable.Change(repeat,ctx.RequestAborted));
+                }finally{manage.Release();}
+            }
             if(p=="/api/backup-local"){
                 if(demo||net.IsClient)throw new DeskError("주 PC의 실제 장부에서만 별도 보관합니다.",403);
                 if(HttpMethods.IsGet(r.Method))return Json(store.CopyProof());
@@ -372,7 +387,7 @@ internal sealed class DeskServer
                         throw new DeskError("주 PC의 현재 장부를 확인한 후 백업하세요.",409);
                 }
                 Check();
-                return Json(await portable.Save(request.Password,manage,Check,ctx.RequestAborted));
+                return Json(await portable.Save(request,manage,Check,ctx.RequestAborted));
             }
             if(p=="/api/backup" && HttpMethods.IsPost(r.Method)){
                 var pass=(await Body<Dictionary<string,string>>(ctx,1024)).GetValueOrDefault("password")??"";
