@@ -9,6 +9,9 @@ await launch(async(page,errors,root,url)=>{
  await click('.memberExtras summary');await field('groups','모임1, 모임2');await field('email','practice@example.invalid');
  await page.locator('[name=allowText]').check();await submit();await title('신도 상세');
  const first=(await state()).rows[0];assert.equal(first.allowText,true);
+ await action('edit');await field('phone','010-0000-7799');assert(!(await page.locator('[name=allowText]').isChecked()));
+ assert.match(await page.locator('.contactHint').innerText(),/해제/);await submit();await title('신도 상세');
+ assert(!(await state()).rows.find(r=>r.id===first.id).allowText);
  await action('newMemo');await field('name','테스트 방문');await field('note','첫 상담');await submit();await title('상담 기록 상세');
  await action('close');await click('#page [data-fn=memoList]');await title('상담 기록');assert.match(await page.locator('#memoResults').innerText(),/테스트 방문/);await action('close');
  await page.locator('.tagSelector').selectOption('모임1');await click('#results .cellname');await action('family');await field('name','연습 차기');await field('relation','배우자');

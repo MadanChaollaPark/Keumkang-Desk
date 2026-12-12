@@ -130,6 +130,7 @@ function edit(kind,v={}){
  if(kind==='ledger'&&latestClosing())html='<p class="note wide">'+esc(latestClosing().day)+'까지 마감했습니다. 이후 날짜만 입력할 수 있습니다.</p>'+html;
  showLayer(title,`<div class="formgrid">${html}</div>`,submitButtons(submit),'','record');
  const form=$('#record');let requestNonce=nonce();
+ if(kind==='member'&&!isNew)reviewContactChanges(form);
  if(req)updateSlotHint(find(r.eventId));
  form.addEventListener('submit',async e=>{
   e.preventDefault();

@@ -62,9 +62,15 @@ internal sealed partial class Store
             throw new DeskError("가족 구성이나 연락처가 변경되었습니다. 최신 가족 목록을 다시 여세요.",409);
         if(Util.Clean(cmd.Reason,300)==null)throw new DeskError("변경 사유를 기록하세요.");
         var list=new List<Row>();
+        void Move(Row record,string address)
+        {
+            var zip=Util.Clean(cmd.Zip,15);
+            if(address!=record.Address||zip!=record.Zip)record.AllowPost=null;
+            record.Address=address;record.Zip=zip;record.Land=cmd.Land;
+        }
         if(cmd.Mode=="address"){
             var address=Util.Clean(cmd.Address,400)??throw new DeskError("공통 주소를 입력하세요.");
-            foreach(var r in household.Values)list.Add(r with {Address=address,Zip=cmd.Zip,Land=cmd.Land});
+            foreach(var r in household.Values){var moved=r with {};Move(moved,address);list.Add(moved);}
             return (list,"가족 주소 변경");
         }
         if(cmd.Mode is not ("head" or "split")||selected.Link==null)throw new DeskError("기존 가족 중 새 대주가 될 분을 선택하세요.");
@@ -79,7 +85,7 @@ internal sealed partial class Store
             list.Add(household[pair.Key] with {Link=selected.Id,Relation=relationship});
         }
         if(cmd.Mode=="split"&&!string.IsNullOrWhiteSpace(cmd.Address))
-            foreach(var r in list){r.Address=cmd.Address;r.Zip=cmd.Zip;r.Land=cmd.Land;}
+            foreach(var r in list)Move(r,Util.Clean(cmd.Address,400)!);
         return (list,cmd.Mode=="head"?"대주 변경":"분가");
     }
 }

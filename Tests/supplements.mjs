@@ -1,0 +1,30 @@
+import {deskTest,upload} from './fixture.mjs';
+import assert from 'node:assert/strict';
+const base=(dharma='갑',phone='010-0000-1234',address='연습동 12')=>
+ `INSERT INTO sindo1(mcode,daeju,zcode,juso) VALUES ('A1','가상대주','12345','${address}');
+INSERT INTO sindo2(mcode,rcode,irum,birum,handphone) VALUES ('A1','01','가상대주','${dharma}','${phone}');`;
+await deskTest(async({api,state,save,command})=>{
+ const stage=(...args)=>api('bridge/file',upload(base(...args),'source.sql'));
+ const accept=({ticket},accept=[])=>api('bridge/apply',{ticket,accept});
+ const current=async()=>(await state()).rows.find(r=>r.kind==='member');
+ await accept(await stage());
+ let m=await current();assert.equal(m.address,'연습동 12');assert.equal(m.dharma,'갑');
+ await save({...m,groups:'연습회',email:'practice@example.invalid',category:'여',allowPost:true,allowText:true,allowMail:true});
+ const unchanged=await stage();assert.equal(unchanged.same,1);
+ const next=await stage('을');assert.equal(next.updated,1);assert.equal(next.held,0);
+ await accept(next);m=await current();
+ assert.equal(m.dharma,'을');assert.equal(m.groups,'연습회');assert.equal(m.email,'practice@example.invalid');
+ assert(m.allowPost&&m.allowText&&m.allowMail);assert.equal(m.category,'여');
+ const change=await stage('병','010-0000-9012');assert.equal(change.held,1);assert.match(change.issues[0].reason,/수신 동의/);
+ await accept(change);assert.equal((await current()).phone,'010-0000-1234');
+ const reviewed=await stage('병','010-0000-9012');await accept(reviewed,[reviewed.issues[0].key]);m=await current();
+ assert(!m.allowText);assert(m.allowPost&&m.allowMail);assert.equal(m.phone,'010-0000-9012');assert.equal(m.groups,'연습회');
+ assert.equal((await stage('병','010-0000-9012')).same,1);
+ await save({...m,land:'02-0000-0123'});
+ const conflict=await stage('정','010-0000-9012');assert.equal(conflict.held,1);assert.match(conflict.issues[0].reason,/양쪽/);
+ await accept(conflict,[conflict.issues[0].key]);m=await current();
+ assert(m.allowPost&&m.allowMail);assert.equal(m.email,'practice@example.invalid');assert.equal(m.dharma,'정');
+ await command('household',{id:m.id,mode:'address',rev:m.rev,revisions:{[m.id]:m.rev},reason:'이사',address:'연습동 23',zip:'12345'});
+ m=await current();assert(!m.allowPost);assert(m.allowMail);
+ console.log('PASS source refresh preserves Haeju groups, email, gender and verified channels, holds changed destinations, clears only affected consent and keeps bilateral conflicts');
+});

@@ -15,6 +15,18 @@ function potentialDuplicate(r){
  const prior=find(r.id);
  return digits(r.phone).length>=7&&(!prior||key(r)!==key(prior))&&rows('member').some(x=>x.id!==r.id&&key(x)===key(r))
 }
+function reviewContactChanges(form){
+ const affects={name:['allowText','allowPost','allowMail'],phone:['allowText'],zip:['allowPost'],address:['allowPost'],email:['allowMail']};
+ form.addEventListener('input',e=>{
+  const fields=affects[e.target.name];if(!Array.isArray(fields))return;
+  let changed=false;
+  for(const k of fields)if(form.elements[k].checked){form.elements[k].checked=false;changed=true}
+  if(changed){
+   form.querySelector('.memberExtras').open=true;
+   form.querySelector('.contactHint').textContent='이름 또는 연락처가 달라져 관련 동의를 해제했습니다. 새 연락처의 동의를 확인한 경우 다시 선택하세요.'
+  }
+ })
+}
 function memberExtras(r){
  const check=(k,label)=>`<label><input type="checkbox" name="${k}" ${r[k]?'checked':''}>${label}</label>`;
  return `<details class="wide advanced memberExtras" ${r.groups||r.email||r.allowText||r.allowMail||r.allowPost?'open':''}>
@@ -23,7 +35,7 @@ function memberExtras(r){
   ${field('등록일','since',r.since||(r.id?'':S.today),'date')}${field('태어난 시','birthTime',r.birthTime,'text',{limit:40})}
   ${field('이메일','email',r.email,'email',{limit:200,wide:true})}
   <div class="wide"><b>수신 동의</b><div class="checks">${check('allowPost','우편')}${check('allowText','문자')}${check('allowMail','이메일')}</div>
-  <p class="hint">동의를 확인한 수단만 선택하세요. 선택한 정보로 연락 명단을 만듭니다.</p></div></div>
+  <p class="hint contactHint">동의를 확인한 수단만 선택하세요. 선택한 정보로 연락 명단을 만듭니다.</p></div></div>
  </details>`
 }
 actions.newMemo=id=>edit('memo',{link:id});
@@ -54,8 +66,8 @@ function familyChange(id,mode){
  const labels={head:'대주 변경',split:'분가',address:'가족 주소 변경'};
  const instructions={
   head:'새 대주와 나머지 가족의 관계를 각각 입력하세요. 한 번에 변경됩니다.',
-  split:'새 가구에 같이 들어갈 분만 선택하세요. 새 주소를 비우면 기존 주소가 남습니다.',
-  address:'이 가구 전원의 주소와 집 전화를 함께 바꿉니다. 개별 주소가 있는지 먼저 확인하세요.'
+  split:'새 가구에 같이 들어갈 분만 선택하세요. 새 주소를 비우면 기존 주소가 남습니다. 주소가 바뀐 분은 우편 수신에 다시 동의해야 합니다.',
+  address:'이 가구 전원의 주소와 집 전화를 함께 바꿉니다. 개별 주소를 먼저 확인하세요. 주소가 바뀐 분은 우편 수신에 다시 동의해야 합니다.'
  };
  const others=family.filter(x=>x.id!==id&&(mode!=='split'||x.id!==head.id));
  const relations=mode==='address'?'':others.map(x=>`<div class="relationRow">

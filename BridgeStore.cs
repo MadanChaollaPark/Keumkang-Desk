@@ -26,11 +26,25 @@ internal sealed partial class Store
     BridgeInfo? bridge;
     public BridgeInfo? SourceInfo{get{lock(gate)return bridge;}}
     static string HashContent(Row r)=>Util.Dig(JsonSerializer.Serialize(r with {
-        Id="",Rev=0,Created=null,Updated=null,Author=null,Code=null,SourceHash=null
+        Id="",Rev=0,Created=null,Updated=null,Author=null,Code=null,SourceHash=null,
+        // These fields have no Kumgang source column in the supported projection.
+        Groups=null,Email=null,AllowText=null,AllowMail=null,AllowPost=null,
+        Category=r.Kind=="member"?null:r.Category
     },Util.Json));
+    static Row KeepSupplements(Row incoming,Row old)
+    {
+        if(incoming.Kind!="member")return incoming;
+        bool same=old.Name==incoming.Name;
+        return incoming with {
+            Groups=old.Groups,Email=old.Email,Category=old.Category,
+            AllowText=same&&incoming.Phone==old.Phone?old.AllowText:null,
+            AllowMail=same?old.AllowMail:null,
+            AllowPost=same&&incoming.Address==old.Address&&incoming.Zip==old.Zip?old.AllowPost:null
+        };
+    }
     static string SummaryOf(Row r)
     {
-        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Phone,r.Address,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        string content=string.Join(" · ",new[]{r.Name,r.Dharma,r.Phone,r.Zip,r.Address,r.Relation,r.Day,r.Category,r.Note}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         return content.Length<=240?content:content[..238]+"…";
     }
     void WriteBridge(SqliteTransaction tx,BridgeInfo value)
@@ -91,15 +105,20 @@ internal sealed partial class Store
                 if(old.Kind!=r.Kind)throw new DeskError("금강 원본 번호가 기존 자료와 충돌합니다.",409);
                 // A locally edited record is deliberately left alone until the source also changes.
                 if(old.SourceHash==r.SourceHash){same++;continue;}
+                r=KeepSupplements(r,old);
+                bool consentChange=r.AllowMail!=old.AllowMail||r.AllowText!=old.AllowText||r.AllowPost!=old.AllowPost;
+                string consentWarning=consentChange?" 변경된 연락처의 수신 동의는 해제됩니다.":"";
                 if(old.Kind=="member"&&old.Name!=r.Name&&takeSource?.Contains(key)!=true){
                     excluded.Add(r.Id);
-                    problems.Add(new(key,r.Kind,"원본 번호는 같지만 이름이 달라졌습니다. 같은 분인지 확인하세요.",
+                    problems.Add(new(key,r.Kind,"원본 번호는 같지만 이름이 달라졌습니다. 같은 분인지 확인하세요."+consentWarning,
                         SummaryOf(old),SummaryOf(r),true,old.Code));
                     continue;
                 }
                 var local=HashContent(old);
-                if(local!=r.SourceHash&&old.SourceHash!=local&&takeSource?.Contains(key)!=true){
-                    problems.Add(new(key,r.Kind,old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다.",
+                bool edited=local!=r.SourceHash&&old.SourceHash!=local;
+                if((edited||consentChange)&&takeSource?.Contains(key)!=true){
+                    string reason=edited?(old.SourceHash==null?"이전에 가져온 자료와 다릅니다.":"양쪽에서 변경했습니다."):"수신 동의가 있는 연락처가 바뀌었습니다.";
+                    problems.Add(new(key,r.Kind,reason+consentWarning,
                         SummaryOf(old),SummaryOf(r),true,old.Code));
                 }else update.Add(r);
             }
