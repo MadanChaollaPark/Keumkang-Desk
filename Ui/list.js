@@ -14,7 +14,7 @@ function listPanel(){
 }
 actions.listOpen=()=>{
  formLayer('금강 엑셀 임시 조회',`<p class="note">금강에서 <b>신도 리스트 → 전체보기 → Excel변환</b>으로 만든 사본을 사용하세요. 검색어와 작업자 필터를 해제하고 원본 건수를 확인하세요. 축원문 리스트에는 대주만 있습니다.</p>
- ${filePick('금강 명부 사본 · 100MB 이하','.xlsx,.csv')}
+ ${filePick('금강 명부 사본 · 100MB 이하','.xlsx,.csv,.tsv,.txt')}
  <p class="hint">.xls는 복사본을 .xlsx로 다시 저장하세요. 맨 앞 탭의 구분·축원번호·이름·주소·작업자 열을 그대로 두세요. 조회할 때 작업자 정보는 제외됩니다.</p>`,'미리 보기',async(data,form)=>{
    data.set('onlyList','yes');
    const p=await api('import',data);

@@ -88,8 +88,8 @@ function transfer(op){
  const restoring=op==='restore',transition=!restoring&&!S.status.demo;
  const isBackup=file=>transition&&/\.(sql|zip|gz)$/i.test(file?.name||'');
  if(S.status.demo&&!confirm('연습 장부입니다. 실제 개인정보를 가져오지 마세요. 연습을 계속할까요?'))return;
- const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'신도 CSV 또는 엑셀 첫 시트(.xlsx)는 100MB까지 열 수 있습니다. .xls는 복사본을 .xlsx로 다시 저장하세요. 전화·우편·신도번호의 앞자리 0을 확인한 뒤 텍스트로 저장하세요. '+(transition?'금강 SQL 백업(.sql, .gz, .zip)은 512MB까지 전환 모드에서 대조합니다.':'연습 SQL(.sql)은 100MB까지 열 수 있습니다.');
- formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${restoring&&S.status.rescue?rescueBanner():''}${filePick('파일 선택',restoring?'.kdb':transition?'.csv,.xlsx,.xls,.sql,.zip,.gz':'.sql,.csv,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):transition?'<div id="sqlOptions"></div>':''}`,'미리 보기',async(data,form)=>{
+ const desc=restoring?'장부를 바꾸지 않고 백업 무결성, 거래 합계와 기준일을 확인합니다. 복원하려면 공유하지 않는 빈 장부가 필요합니다.':'신도 CSV·탭 구분 텍스트(.tsv, .txt) 또는 엑셀 첫 시트(.xlsx)는 100MB까지 열 수 있습니다. UTF-8, CP949 또는 BOM이 있는 UTF-16을 지원합니다. .xls는 복사본을 .xlsx로 다시 저장하세요. 전화·우편·신도번호의 앞자리 0을 확인한 뒤 텍스트로 저장하세요. '+(transition?'금강 SQL 백업(.sql, .gz, .zip)은 512MB까지 전환 모드에서 대조합니다.':'연습 SQL(.sql)은 100MB까지 열 수 있습니다.');
+ formLayer(restoring?'장부 복원':'기존 자료 가져오기',`<p class="note">${desc}</p>${restoring&&S.status.rescue?rescueBanner():''}${filePick('파일 선택',restoring?'.kdb':transition?'.csv,.tsv,.txt,.xlsx,.xls,.sql,.zip,.gz':'.sql,.csv,.tsv,.txt,.xlsx')}${restoring?passwordField('백업 비밀번호','password'):transition?'<div id="sqlOptions"></div>':''}`,'미리 보기',async(data,form)=>{
    if(isBackup(data.get('file'))){
     if(!form.querySelector('#field-scope'))throw Error('파일을 다시 선택하고 금강 자료 범위를 확인하세요.');
     return submitBackup(data,form)

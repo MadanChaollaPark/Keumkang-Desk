@@ -120,7 +120,7 @@ internal static class Workbook
         }
     }
 
-    public static string ConvertFirstSheet(byte[] content)
+    public static string ConvertFirstSheet(byte[] content,List<int> sourceLines)
     {
         try{
             using var data=new MemoryStream(content,false);
@@ -172,6 +172,7 @@ internal static class Workbook
                     if(fields.Skip(columns.Length).Any(x=>!string.IsNullOrWhiteSpace(x)))
                         throw new DeskError($"엑셀 {line}행의 열 제목을 확인해 주세요.");
                     while(fields.Count<columns.Length)fields.Add("");
+                    sourceLines.Add(line);
                     csv.AppendLine(string.Join(",",fields.Take(columns.Length).Select(v=>"\""+v.Replace("\"","\"\"")+"\"")));
                     if(csv.Length>50000000)throw new DeskError("엑셀 내용이 너무 큽니다. 목록을 나누어 주세요.");
                 }

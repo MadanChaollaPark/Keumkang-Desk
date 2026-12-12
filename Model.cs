@@ -127,6 +127,7 @@ internal sealed record ImportPlan(string Format,string Fingerprint,Row[] Rows,Di
     public string? DumpedAt {get;init;}
     public bool Incomplete {get;init;}
     internal KumgangList? Directory {get;init;}
+    internal SheetLine[]? Sheet {get;init;}
     internal int Unmapped {get;init;}
     internal int Uncertain {get;init;}
     internal int PartialDates {get;init;}
