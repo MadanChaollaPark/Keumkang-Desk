@@ -128,6 +128,15 @@ dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
 
+For a recovery rehearsal, run the following with your local standalone builds. The optional last argument alternates between editions on successive desks. Use an even number of desks from 4 to 20. The first exercise replaces a simulated primary, verifies an encrypted restore, pairs the counters again and reconciles a numbered paper receipt. The second keeps two different books separate even with the same household numbers and contact details. Both use fresh test folders and loopback connections.
+
+```powershell
+$env:EXE = (Resolve-Path dist/Haeju.exe).Path
+node Tests/continuity.mjs 20 dist-x86/Haeju.exe
+```
+
+For larger multi-desk browser checks, set `HAEJU_SAMPLE_MEMBERS` to the number of additional invented members before running `Tests/browser-office.mjs`. A value of 2500 adds 2,500 people alongside the participants. Start small when local memory is limited.
+
 Package from a clean checkout after the browser and printing suite has generated the five PDFs with invented records. Choose a fresh staging directory outside the checkout.
 
 ```powershell

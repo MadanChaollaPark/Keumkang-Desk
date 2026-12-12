@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 
 const count=Number(process.argv[2]||4),started=Date.now(),alternate=process.argv[3];
 assert(Number.isInteger(count)&&count>=2&&count<=20);
+// Optional background registry. No contact suffixes overlap the counter drill.
+const extraMembers=Number(process.env.HAEJU_SAMPLE_MEMBERS||0);
+assert(Number.isInteger(extraMembers)&&extraMembers>=0&&extraMembers<=20000);
 const begin=async()=>{
  const s=createServer();await new Promise(ok=>s.listen(0,'127.0.0.1',ok));
  const port=s.address().port;await new Promise(ok=>s.close(ok));assert(port>=49152);return port
@@ -86,8 +89,13 @@ try{
  await enter(seats[0]);const main=seats[0].desk;
  const day=(await main.state()).today;
  const values=seats.map(s=>`('A${s.code}','01','연습신도${s.code}','010-0000-88${s.code}','.')`);
+ for(let i=0;i<extraMembers;i++){
+  const code=String(i).padStart(5,'0');
+  values.push("('B"+code+"','01','추가연습"+code+"','','.')")
+ }
+ if(extraMembers)log('Generated member registry',{total:values.length});
  const stage=await main.api('bridge/file',upload('INSERT INTO sindo2(mcode,rcode,irum,handphone,ox) VALUES '+values.join(',')+';','backup_연습.sql'));
- assert.equal(stage.proof.people,count);await main.api('bridge/apply',{ticket:stage.ticket});
+ assert.equal(stage.proof.people,count+extraMembers);await main.api('bridge/apply',{ticket:stage.ticket});
  const event=await main.save({kind:'event',name:'접수 연습',category:'연등',day,numberFrom:1,numberTo:count+10,amount:50000});
  await main.api('network',{op:'start',address:'127.0.0.1'});
  const files=tickets(await main.api('network',{op:'batch',name:'접수',start:2,count:count-1,counterOnly:true},200,true));
