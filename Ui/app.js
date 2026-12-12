@@ -80,15 +80,18 @@ function sync(force=false){
   let response;
   try{response=await readStatePages()}
   catch(e){
+   const wasConnected=S.connected;
    S.connected=false;statusMark('연결 끊김');
    if(e.status===403&&S.status.network.client){
-    closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;indexRows();S.page='network';frame();
+    S.revoked=true;closeLayer(true);db.clear();S.instance='';S.version=-1;S.bridge=null;indexRows();S.page='network';frame();
     $('#page').innerHTML='<div class="panel pad"><h2>연결이 해제되었습니다</h2><p>주 PC에서 새 초대 파일을 받아 연결하세요.</p>'+goLink('PC 연결 설정','network')+'</div>'
+   }else if(S.status.network.client&&wasConnected&&!S.dirty&&!$('#layer').childElementCount){
+    draw()
    }
    throw e
   }
   const changed=force||S.bridge?.applied!==response.bridge?.applied||response.reset||response.version!==S.version||S.today!==response.today||!S.connected;
-  S.connected=true;
+  S.connected=true;S.revoked=false;
   if(response.reset)db.clear();
   for(const r of response.rows){if(r.deleted)db.delete(r.id);else db.set(r.id,r)}
   S.instance=response.instance;S.version=response.version;S.bridge=response.bridge;S.today=response.today;S.lunar=response.lunar;
@@ -130,7 +133,7 @@ function frame(){
  $('#railEnd').innerHTML=`<div class="profile"> <button type="button" class="vmark" data-fn="office" title="사찰 정보">${ico('lotus',23)}</button><div><b>${esc(office().name||'우리 사찰')}</b><button type="button" class="plain live" data-go="network"><i></i><span id="live">확인 중</span></button></div>${tool('사찰 정보','office','settings')}</div>`;
  $('#bar').innerHTML=`<div class="mobilemenu">${tool('메뉴','menu','menu')}</div><div class="search global">${ico('search',20)}<input id="lookup" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits" placeholder="이름, 초성, 불명, 전화번호로 검색" autocomplete="off" aria-label="신도 통합 검색"><kbd>F2</kbd><div id="hits" role="listbox" aria-label="신도 검색 결과" hidden></div></div><div class="headend">${S.status.demo?badge('연습용 자료','sand'):net.viewOnly?badge('조회 전용','sand'):''}${layoutButtons()}<div class="divider"></div>${tool('새로 고침','refresh','refresh')}${tool('화면 로그아웃','screenOptions','logout')}<div class="operator" title="이 PC 이름">${ico('screen',17)}${esc(S.status.operatorName||'주 PC')}</div></div>`;
  statusMark(!S.connected?'연결 끊김':net.client?'주 PC 연결됨':net.hosting?'공유 중':'이 PC에 저장')
- if(S.page==='counter')$('#bar .global').outerHTML=`<div class="counterHeader">${ico('lotus',22)}<span>${esc(office().name||'해주 종무실')}</span></div>`;
+ if(S.page==='counter'||net.client&&!S.connected)$('#bar .global').outerHTML=`<div class="counterHeader">${ico('lotus',22)}<span>${esc(office().name||'해주 종무실')}</span></div>`;
  $('#bar .divider').insertAdjacentHTML('afterend',tool('사용 안내','help','help'));
  document.documentElement.classList.toggle('practice',!!S.status.demo);
 }
@@ -140,6 +143,7 @@ function draw(){
 }
 function paintPage(){
  const body=$('#page');
+ if(!S.connected&&S.status.network.client&&S.page!=='network'){body.innerHTML=offlineView();return}
  if(S.page==='home')body.innerHTML=homeView();
  else if(S.page==='counter')body.innerHTML=counterPage();
  else if(S.page==='setup')body.innerHTML=setupView();
@@ -222,14 +226,15 @@ window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.retu
 window.addEventListener('DOMContentLoaded',async()=>{
  if(!token){endScreen();return}
  try{
-  S.status=await api('status');S.large=!!S.status.large;S.layout=S.status.layout||'modern';await sync();
+  S.status=await api('status');S.large=!!S.status.large;S.layout=S.status.layout||'modern';watchScreen();
   if(!S.status.demo)S.page=initialRoute==='bridge'?'bridge':initialRoute==='join'?'network':initialRoute==='setup'?'setup':initialRoute==='restore'?'data':'home';
   if(initialRoute==='counter')S.page='counter';
-  draw();watchScreen();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
+  await sync();draw();if(initialRoute==='restore'&&S.status.admin&&!S.status.demo)actions.restore();
   if(initialRoute==='join'&&!S.status.demo&&!S.status.network.client&&!S.status.network.hosting)actions.connect()
  }catch(e){
   frame();
-  $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
+  if(S.status.network.client)paintPage();
+  else $('#page').innerHTML=`<div class="panel pad"><h2>연결을 확인해 주세요</h2><p>${esc(e.message)}</p>${btn('다시 연결','retry','refresh','primary')} ${goLink('PC 연결 설정','network')}</div>`
  }
  setInterval(async()=>{
    if(document.hidden||S.loading||S.dirty||$('#layer').childElementCount||document.activeElement?.matches('input,select,textarea'))return;

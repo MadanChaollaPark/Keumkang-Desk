@@ -24,3 +24,10 @@
 .bookRows{margin:15px 0}
 .bookRows .slotStatus{padding:12px 8px;border-bottom:1px solid var(--line)}
 .bookRows .slotStatus .btn{width:auto;padding:8px}
+
+.offlineDesk{max-width:780px;align-self:center;width:100%;margin-top:clamp(20px,5vh,90px);padding:clamp(20px,4vw,50px);display:grid;gap:18px}
+.offlineDesk h1{word-break:keep-all}
+.offlineDesk>p{line-height:1.75;word-break:keep-all}
+.offlineDesk .actions{flex-wrap:wrap}
+.offlineDesk>.note.warn{margin:5px 0}
+.offlineDesk>div:last-child{color:var(--muted);font-size:14px}

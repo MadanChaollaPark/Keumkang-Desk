@@ -78,3 +78,25 @@ actions.shortcut=mode=>{
   showLayer('바로가기를 만들었습니다',`<p class="note">바탕화면에서 <b>${esc(result.label)}</b> 아이콘을 두 번 누르세요. 이 PC의 현재 해주 장부가 열립니다.</p>`,btn('확인','close','check','primary'),'narrow')
  })
 };
+
+function offlineView(){
+ const net=S.status.network;
+ return `<section class="panel offlineDesk">
+ <div class="chip sand">${ico('screen',25)}</div>
+ <span class="eyebrow">${esc(S.status.operatorName)}　·　주 PC ${esc(net.address)}</span>
+ <h1>${S.revoked?'창구 등록을 확인하세요':'주 PC 연결을 기다리고 있습니다'}</h1>
+ <p>${S.revoked?'주 PC에서 창구 등록을 확인하고 새 초대 파일을 받으세요.':'주 PC에서 해주가 실행 중이고 공유가 켜져 있는지 확인하세요. 이 화면을 열어 두면 자동으로 다시 연결합니다.'}</p>
+ <div class="actions">${btn('다시 연결','retry','refresh','primary')}${btn('빈 접수 양식 인쇄','blankForms','print')}${goLink('PC 연결 설정','network')}</div>
+ <p class="note warn">종이에 먼저 기록하세요. 저장 여부를 모르는 거래는 연결이 돌아온 뒤 기존 접수와 입금 내역을 먼저 확인하세요. 다른 장부에 다시 입력하지 마세요.</p>
+ ${S.revoked?'':`<div>주 PC의 네트워크 주소만 바뀌었나요? ${btn('주소 변경','moveHost','screen','subtle')}</div>`}</section>`
+}
+actions.moveHost=()=>{
+ const net=S.status.network;
+ if(!net.client)return;
+ formLayer('주 PC 주소 변경',`<p class="note">원래 연결한 주 PC에서 ‘PC 연결’을 열어 현재 주소를 확인하세요. 기존 창구의 등록 정보가 일치할 때만 변경합니다.</p>
+ ${field('주 PC에 표시된 새 주소','address',net.address,'text',{required:true,limit:15,attr:'inputmode="decimal" autocomplete="off"'})}
+ <p class="hint">주 PC가 그대로이고 주소만 바뀐 경우에 사용하세요. 장부나 초대 파일을 다시 복사할 필요가 없습니다.</p>`,'확인하고 연결',async d=>{
+  await api('network',{op:'move',address:d.get('address').trim()});
+  closeLayer(true);S.status=await api('status');await sync(true);draw();toast('같은 주 PC에 다시 연결했습니다.')
+ })
+};

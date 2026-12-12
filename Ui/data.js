@@ -56,7 +56,7 @@ function networkView(){
  if(S.status.demo)return s+empty('연습 모드에서는 다른 PC에 연결하지 않습니다.','screen');
  s+=deskProgress(net);
  if(net.issue)s+=`<p class="note warn">${esc(net.issue)}${btn('공유 설정 해제','stopShare')}</p>`;
- if(net.client)return s+`<div class="panel pad"><h2>${esc(S.status.operatorName)} · ${net.viewOnly?'조회 전용':'조회 및 입력'}</h2><p>주 PC 주소 ${esc(net.address)} · 이 PC는 주 PC의 장부를 사용합니다. 연결을 해제하면 이 컴퓨터의 별도 장부로 돌아갑니다.</p>${btn('연결 해제','disconnect','x','dangerText')}</div>`;
+ if(net.client)return s+`<div class="panel pad"><h2>${esc(S.status.operatorName)} · ${net.viewOnly?'조회 전용':'조회 및 입력'}</h2><p>주 PC 주소 ${esc(net.address)} · 이 PC는 주 PC의 장부를 사용합니다. 연결을 해제하면 이 컴퓨터의 별도 장부로 돌아갑니다.</p><div class="actions">${btn('주 PC 주소 변경','moveHost','screen','soft')}${btn('연결 해제','disconnect','x','dangerText')}</div></div>`;
  if(net.hosting)return s+`<div class="panel pad">
   <div class="heading"><div><h2>주 PC에서 장부 공유 중</h2><p>${esc(net.address)} · TCP ${net.port} · 등록된 PC ${net.peers.length}대 · 남은 초대 ${net.waiting||0}개</p></div>
    <div class="actions">${btn('공유 중지','stopShare')}${btn('한 대 초대','invite','plus')}${btn('여러 대 초대','batchInvite','people','primary')}</div></div>

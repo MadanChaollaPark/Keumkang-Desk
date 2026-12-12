@@ -51,11 +51,11 @@ internal sealed partial class Sharing
         config=c;
     }
     bool IsPrivate(IPAddress ip){
-        if(test)return ip.Equals(IPAddress.Loopback);
+        if(test)return ip.Equals(IPAddress.Loopback)||ip.ToString()=="127.0.0.2";
         var b=ip.GetAddressBytes();
         return b.Length==4 && (b[0]==10 || b[0]==192 && b[1]==168 || b[0]==172 && b[1]>=16 && b[1]<=31);
     }
-    string[] Addresses()=>test?["127.0.0.1"]:NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
+    string[] Addresses()=>test?["127.0.0.1","127.0.0.2"]:NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
         .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(a=>a.Address).Where(IsPrivate).Select(x=>x.ToString()).Distinct().ToArray();
     public object Info(){
         lock(gate)return new{hosting=host!=null, client=IsClient, address=config.Client?.Address??config.Address,
@@ -153,12 +153,43 @@ internal sealed partial class Sharing
                     }
                 }
                 break;
+            case "move":
+                await ReconnectAt(a.Address);break;
             case "disconnect":
                 if(!IsClient)throw new DeskError("현재 주 PC에 연결되어 있지 않습니다.");
                 lock(gate){Change(config with{Client=null});client?.Dispose();client=null;}break;
             default:throw new DeskError("지원하지 않는 네트워크 작업입니다.");
         }
         return Info();
+    }
+    internal sealed record PairStatus(string Name,bool ViewOnly);
+    // DHCP can change the host address. Never discover hosts, transmit a token
+    // to a new identity, or drop a valid pairing on a failed address change.
+    async Task ReconnectAt(string? candidate)
+    {
+        var old=config.Client??throw new DeskError("주 PC에 등록된 창구에서만 주소를 바꿀 수 있습니다.");
+        if(candidate==null||!IPAddress.TryParse(candidate,out var ip)||ip.ToString()!=candidate||!IsPrivate(ip))
+            throw new DeskError("주 PC의 ‘PC 연결’에 표시된 사내 IPv4 주소를 확인하세요.");
+        var next=CreateClient(candidate,old.Thumbprint,old.Token);
+        var installed=false;
+        try{
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(9));
+            using var response=await next.GetAsync("api/pairing",timeout.Token);
+            if(response.StatusCode==HttpStatusCode.Forbidden)throw new DeskError("이 창구 등록이 해제되었습니다. 주 PC에서 새 초대 파일을 받아 주세요.",403);
+            if(!response.IsSuccessStatusCode)throw new DeskError("주 PC의 해주 버전을 확인하세요. 원래 주소를 유지했습니다.",409);
+            var verified=await response.Content.ReadFromJsonAsync<PairStatus>(Util.Json,timeout.Token);
+            if(verified==null||verified.Name!=old.Name||verified.ViewOnly!=old.ViewOnly)
+                throw new DeskError("등록한 창구와 일치하지 않습니다. 원래 주소를 유지했습니다.",409);
+            lock(gate){
+                if(config.Client!=old)throw new DeskError("등록 정보가 바뀌었습니다. 다시 확인하세요.",409);
+                Change(config with {Client=old with {Address=candidate}});
+                var previous=client;
+                client=next;installed=true;
+                previous?.Dispose();
+            }
+        }catch(Exception e) when(e is TaskCanceledException or HttpRequestException){
+            throw new DeskError("등록된 주 PC를 확인할 수 없습니다. 원래 주소는 바뀌지 않았습니다. 주 PC의 공유 상태와 주소를 확인하세요.",503);
+        }finally{if(!installed)next.Dispose();}
     }
     public Access Enroll(string auth,string sourceCheck){
         var check=sourceCheck is "match" or "different"?sourceCheck:"unknown";
