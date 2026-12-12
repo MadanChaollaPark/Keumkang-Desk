@@ -67,7 +67,7 @@ internal sealed partial class Store
         }
     }
     internal bool NeedsReview(Row request)=>request.OriginId!=null&&
-        (Find(request.OriginId) is not { } original||original.SourceHash!=request.OriginHash);
+        (Find(request.OriginId) is not { } original||original.SourceHeld==true||original.SourceHash!=request.OriginHash);
     Row Original(Work cmd,string category)
     {
         var original=Current(cmd.Id,cmd.Rev,"history");
@@ -97,6 +97,7 @@ internal sealed partial class Store
         var old=Current(cmd.Id,cmd.Rev,"request");
         if(old.OriginId==null)throw new DeskError("이전 미납 접수만 대조할 수 있습니다.");
         var original=Current(old.OriginId,cmd.OriginRev??0,"history");
+        if(original.SourceHeld==true)throw new DeskError("최근 금강 자료에서 이 행사를 확인하지 못했습니다. 전환 모드에서 행사 내역을 다시 불러오세요.",409);
         if(original.Link!=null&&old.Link!=original.Link)throw new DeskError("이전 신청자가 바뀌었습니다. 잘못된 접수는 입금을 확인한 뒤 취소하고 다시 이어받으세요.");
         var reason=Util.Clean(cmd.Reason,300)??throw new DeskError("대조한 근거를 기록하세요.");
         long local=LocalPaid(old.Id);

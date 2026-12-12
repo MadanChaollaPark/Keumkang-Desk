@@ -23,9 +23,9 @@ function officeSummary(c,status,seats){
  check('창구 연결',!!exact&&!warnings,`주 PC ${net.hosting?'공유 중':'공유 안 함'} · 최근 90초 ${active}대 연결 · ${peers.length}대 등록 · 창구 목표 ${seats-1}대.${warnings?' 버전 확인 '+warnings+'대.':''}`,'network');
  check('창구 저장 대조',!pending, pending?`마지막 연결 때 저장 확인 중 ${pending}대. 해당 창구에서 대조하고 새로 고침하세요.`:'최근 전송된 상태에 미확인 건이 없습니다. 꺼진 창구는 직접 확인하세요.','network');
  check('금강 장부 구분',!mixed&&!unknown&&exact,peers.length?`다른 코드 ${different}대 · 미확인 ${unknown}대. 각 창구와 같은 해주 장부 번호인지 대조하세요.`:seats===1?'한 대만 사용할 장부입니다.':'먼저 여러 PC 대조로 같은 금강 장부인지 확인하세요.','bridge');
- const conflicts=b?b.held+b.absent+b.skipped+b.reviewed+(b.sourceIssues||0):0;
+ const conflicts=b?b.held+b.absent+b.skipped+b.reviewed+(b.heldBalances||0)+(b.sourceIssues||0):0;
  const origin=b?.mode==='db'?b.at:b?.dumpedAt;
- const summary=b?`${b.mode==='db'?'DB 확인':'백업 생성'} ${origin||'시각 미상'} · 보류 ${b.held} · 원본에서 안 보임 ${b.absent} · 제외 ${b.skipped} · 미납 대조 ${b.reviewed}건. 자료 범위 점검 ${b.sourceIssues??'미확인'}.`:
+ const summary=b?`${b.mode==='db'?'DB 확인':'백업 생성'} ${origin||'시각 미상'} · 보류 ${b.held} · 원본에서 안 보임 ${b.absent} · 제외 ${b.skipped} · 수납 보류 ${b.heldBalances||0} · 미납 대조 ${b.reviewed}건. 자료 범위 점검 ${b.sourceIssues??'미확인'}.`:
   '이전 자료 미연결. 새 거래만 기록할 경우 기존 미납을 추정해 받지 마세요.';
  check('금강 전환',!!b&&b.sourceIssues!=null&&!conflicts&&date(origin)===c.today&&!status.bridgeOptions?.issue,
   summary+(status.bridgeOptions?.issue?' 최근 연결 점검에 실패했습니다.':''),'bridge');

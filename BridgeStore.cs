@@ -25,6 +25,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
     List<Difference> Problems,int Same,int Absent,int Skipped,Dictionary<string,int> MissingByKind)
 {
     public const int IssueLimit=75;
+    public Row[] BalanceHolds {get;init;}=[];
     public string? PriorDate {get;init;}
     public Dictionary<string,string> Matches {get;init;}=new(StringComparer.Ordinal);
     public PlannedMember[] Planned {get;init;}=[];
@@ -51,7 +52,7 @@ internal sealed record BridgeBatch(LegacySnapshot Source,long Version,List<Row> 
         ticket,version=Version,format=Source.Plan.Format,at=Source.At,scope=Source.Scope,code=SourceLocator.ShortCode(Source.Site),live=Source.Live,
         Source.Plan.DumpedAt,Source.Plan.Incomplete,Source.Plan.Coverage,PriorDate,Earlier,ReviewDate,
         fileId=Source.Live?null:Source.Plan.Fingerprint[..12],consistent=Source.Consistent,counts=Source.Plan.Counts,warnings=Source.Plan.Warnings,total=Source.Plan.Rows.Length,
-        added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
+        balanceHolds=BalanceHolds.Length,added=Add.Count,updated=Update.Count,same=Same,absent=Absent,held=Problems.Count,skipped=Skipped,missingByKind=MissingByKind,
         issueLimit=IssueLimit,issues=Problems.Take(IssueLimit).ToArray(),proof=SourceProof.Report(Source.Plan.Rows),
         linkable=Problems.Count(x=>x.Linkable),reviewHeads=Source.Plan.HeadReview.Count,
         matches=Planned,
@@ -65,6 +66,8 @@ internal sealed partial class Store
     public BridgeInfo? SourceInfo{get{lock(gate)return bridge;}}
     static string HashContent(Row r)=>Util.Dig(JsonSerializer.Serialize(r with {
         Id="",Rev=0,Created=null,Updated=null,Author=null,Code=null,SourceHash=null,
+        // A temporary collection hold must not change the digest of the last confirmed row.
+        SourceHeld=null,ReviewNote=r.SourceHeld==true?null:r.ReviewNote,
         // These fields have no Kumgang source column in the supported projection.
         Groups=null,Email=null,AllowText=null,AllowMail=null,AllowPost=null,
         Category=r.Kind=="member"?null:r.Category
@@ -183,7 +186,11 @@ internal sealed partial class Store
                     continue;
                 }
                 // A locally edited record is deliberately left alone until the source also changes.
-                if(old.SourceHash==r.SourceHash){same++;continue;}
+                if(old.SourceHash==r.SourceHash){
+                    if(old.SourceHeld==true)update.Add(r);
+                    else same++;
+                    continue;
+                }
                 r=KeepSupplements(r,old);
                 bool consentChange=r.AllowMail!=old.AllowMail||r.AllowText!=old.AllowText||r.AllowPost!=old.AllowPost;
                 string consentWarning=consentChange?" 변경된 연락처의 수신 동의는 해제됩니다.":"";
@@ -202,8 +209,21 @@ internal sealed partial class Store
                 }else update.Add(r);
             }
             if(matchCount!=matches.Count)throw new DeskError("연결 대상 가구를 반영할 수 없습니다. 대주부터 확인하세요.",409);
-            var absent=current.Where(kv=>!kv.Value.Deleted&&kv.Value.SourceHash!=null&&!incoming.Contains(kv.Key)&&
+            var absent=current.Where(kv=>!kv.Value.Deleted&&(kv.Value.SourceHash!=null||kv.Value.Kind=="history")&&!incoming.Contains(kv.Key)&&
                     SourceScope.Covers(source.Scope,kv.Value)).Select(kv=>kv.Value).ToArray();
+            // Missing, skipped or disputed registrations must stay searchable without
+            // letting a cashier collect against the previous, unconfirmed snapshot.
+            // A people-only pass neither sets nor clears this hold.
+            var disputed=problems.Select(p=>p.Key).ToHashSet(StringComparer.Ordinal);
+            var taken=rows.Values.Where(r=>r is {Deleted:false,Kind:"request",OriginId:not null})
+                .Select(r=>r.OriginId!).ToHashSet(StringComparer.Ordinal);
+            // Use the aligned lookup key. When a backup first supplies serial
+            // numbers, the stored external reference still contains the old key.
+            var holds=source.Scope=="people"?Array.Empty<Row>():current.Where(kv=>
+                kv.Value is {Kind:"history",Deleted:false,Category:"이전 행사",ReviewNote:null} r&&
+                (r.LegacyDue>0||taken.Contains(r.Id))&&
+                (!incoming.Contains(kv.Key)||excluded.Contains(r.Id)||disputed.Contains(kv.Key)))
+                .Select(kv=>kv.Value with {SourceHeld=true,ReviewNote="최근 금강 자료에서 확인하지 못했습니다. 전환 모드에서 행사 내역을 다시 불러오세요."}).ToArray();
             var changes=add.Concat(update).ToDictionary(x=>x.Id);
             Row? Final(string id)=>changes.GetValueOrDefault(id)??Find(id);
             foreach(var r in rows.Values.Where(x=>!x.Deleted&&!changes.ContainsKey(x.Id)).Concat(changes.Values)){
@@ -214,7 +234,7 @@ internal sealed partial class Store
             }
             return new BridgeBatch(source,version,add,update,problems,same,absent.Length,skipped,
                 absent.GroupBy(r=>r.Kind).ToDictionary(g=>g.Key,g=>g.Count())){
-                    Matches=matches,
+                    Matches=matches,BalanceHolds=holds,
                     Planned=matches.Count==0?[]:update.Where(r=>r.External!=null&&matches.ContainsKey(r.External))
                         .Select(r=>new PlannedMember(r.External!,r.Code,r.Name,r.Relation,r.Link!=null,
                             r.Link==null?null:Final(r.Link)?.Name,PhoneDigits(r)[^4..],r.Day,r.Calendar)).ToArray(),
@@ -242,7 +262,7 @@ internal sealed partial class Store
             var source=batch.Source;
             if(automatic&&(source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"))))
                 throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
-            var list=batch.Add.Concat(batch.Update).Select(x=>x with {}).ToList();
+            var list=batch.Add.Concat(batch.Update).Concat(batch.BalanceHolds).Select(x=>x with {}).ToList();
             string? checkpoint=null;
             if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint(automatic?"auto":"bridge",automatic);
             // File write times and read times can postdate a stale copy. Only the SQL

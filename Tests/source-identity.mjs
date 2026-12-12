@@ -16,7 +16,7 @@ await deskTest(async({api,state,command})=>{
  const initial=(await state()).rows;
  assert.equal(initial.length,5);
  const upgrade=await read();
- assert.equal(upgrade.added,0);assert.equal(upgrade.absent,0);assert.equal(upgrade.updated,3);
+ assert.equal(upgrade.added,0);assert.equal(upgrade.absent,0);assert.equal(upgrade.updated,3);assert.equal(upgrade.balanceHolds,0);
  assert.deepEqual((await state()).rows,initial);
  await apply(upgrade);
  const original=await item('이전 행사');
@@ -37,9 +37,9 @@ await deskTest(async({api,state,command})=>{
  assert.equal(req.originId,enrollment.id);assert.notEqual(req.originHash,enrollment.sourceHash);
  await command('carry',{id:enrollment.id,rev:enrollment.rev,amount:10000,due:2000},409);
  const same=await read({changed:true});assert.equal(same.same,5);
- const reassigned=await read({changed:true,owner:2});assert.equal(reassigned.held,1);
+ const reassigned=await read({changed:true,owner:2});assert.equal(reassigned.held,1);assert.equal(reassigned.balanceHolds,1);
  await apply(reassigned);
- assert.equal((await item('이전 행사')).link,original.link);
+ assert.equal((await item('이전 행사')).link,original.link);assert((await item('이전 행사')).sourceHeld);
  await read({extra:true},400);await read({serial:false},409);
  assert.equal((await state()).rows.length,6);
  console.log('PASS older import adopts original serials in place, renumbered lantern and changed schedule and prayer update once, pending balance requires review, reused owner and missing or duplicate serial guarded');

@@ -88,6 +88,7 @@ internal sealed partial record Row
     public string? OriginId {get;set;}
     public string? OriginHash {get;set;}
     public string? ReviewNote {get;set;}
+    public bool? SourceHeld {get;set;}
     public void Normalize()
     {
         Name=Util.Clean(Name); Dharma=Util.Clean(Dharma,80); Phone=Util.Clean(Phone,40);
@@ -113,7 +114,7 @@ internal sealed partial record Row
         if(Kind=="spirit" && Link==null && Guest==null)throw new DeskError("복위자를 선택하거나 직접 입력해 주세요.");
         if(Kind is "plan" or "request")State=State=="done"?"done":"open";
         if(Kind!="ledger")RequestId=null;
-        if(Kind!="history"){LegacyDue=null;LegacyAccount=null;LegacyClose=null;}
+        if(Kind!="history"){SourceHeld=null;LegacyDue=null;LegacyAccount=null;LegacyClose=null;}
         else{LegacyAccount=Util.Clean(LegacyAccount,80);LegacyClose=Util.Clean(LegacyClose,20);}
         if(Kind=="memo"&&Link==null)throw new DeskError("상담 대상 신도를 확인하세요.");
         AnnualDates();MemberDetails();CatalogFields();PaperFields();EventFields();FinanceFields();BudgetFields();ReceiptFields();

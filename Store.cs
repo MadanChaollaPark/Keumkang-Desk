@@ -211,6 +211,8 @@ internal sealed partial class Store : IDisposable
     }
     void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null,bool counter=false,string? fingerprint=null)
     {
+        if(list.Count>1&&list.Select(r=>r.Id).Distinct(StringComparer.Ordinal).Count()!=list.Count)
+            throw new DeskError("한 번에 같은 항목을 여러 번 변경할 수 없습니다. 최신 자료에서 다시 대조하세요.",409);
         if(rows.Count+list.Count(r=>!rows.ContainsKey(r.Id))>500000)
             throw new DeskError("50만 건을 넘어 복구할 수 없는 변경입니다. 현재 장부를 백업하고 별도 장부를 사용하세요.");
         GuardPosting(list);

@@ -170,6 +170,7 @@ function reviewBridge(p,refresh,changed=false){
  ${sourceReport(p)}
  ${p.scope==='desk'||p.scope.startsWith('year-')?`<p class="note warn"><b>${esc(scopeLabel(p.scope))}</b>　금강의 과거 회계 내역 일부가 이번 대조에 포함되지 않습니다. 이미 가져온 다른 연도와 해주의 수납은 유지합니다.</p>`:''}
  ${p.scope==='people'?'<p class="note">신도·가족·영가를 선택했습니다. 이전 행사와 회계 자료는 변경하지 않습니다.</p>':''}
+ ${p.balanceHolds?`<p class="note warn"><b>이전 행사 ${fmt(p.balanceHolds)}건의 수납을 보류합니다.</b> 이번 자료에서 확인되지 않은 접수입니다. 전체 백업에서 같은 행사 자료를 확인하면 다시 입금할 수 있습니다. 금액이 달라진 경우 주 PC에서 미납 대조가 필요합니다.</p>`:''}
  ${p.absent?`<p class="note warn">원본에서 찾지 못한 ${fmt(p.absent)}건은 해주에 보존합니다. 다른 장부나 일부 자료인지 확인하세요.</p>`:''}
  ${plannedMembers(p)}
  ${issuePanel(p)}

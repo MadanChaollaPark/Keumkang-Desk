@@ -248,8 +248,9 @@ function details(id){
     if(r.eventId)relate('등록 행사',[find(r.eventId)].filter(Boolean));
     if(r.originId){
      named('금강 수납분',won(r.openingPaid));named('해주 수납분',won(localPaid(r)));named('미납 대조',r.reviewNote);
-     if(needsReview(r))extra+='<p class="note warn">이전 접수가 변경되어 입금을 잠시 멈췄습니다. 주 PC에서 미납 대조를 진행하세요.</p>';
-     if(S.status.admin)commands.push(btn('미납 대조','reconcile','refresh','',id));
+     if(find(r.originId)?.sourceHeld)extra+='<p class="note warn">최근 금강 자료에서 이 행사를 확인하지 못해 입금을 보류했습니다. 주 PC의 전환 모드에서 행사 자료를 다시 불러오세요.</p>';
+     else if(needsReview(r))extra+='<p class="note warn">이전 접수가 변경되어 입금을 잠시 멈췄습니다. 주 PC에서 미납 대조를 진행하세요.</p>';
+     if(S.status.admin&&!find(r.originId)?.sourceHeld)commands.push(btn('미납 대조','reconcile','refresh','',id));
      relate('금강 원본',[find(r.originId)].filter(Boolean))
     }
     if(balance(r)&&!needsReview(r))right.push(btn('입금','pay','coins','primary',id));

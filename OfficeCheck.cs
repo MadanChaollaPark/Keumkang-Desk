@@ -25,6 +25,7 @@ internal sealed partial class Store
             var source=bridge==null?null:new{
                 bridge.Mode,bridge.Scope,bridge.At,bridge.Applied,bridge.DumpedAt,
                 bridge.Held,bridge.Absent,bridge.Skipped,sourceIssues=bridge.Coverage?.Issues,
+                heldBalances=active.Count(x=>x.Kind=="history"&&x.SourceHeld==true),
                 reviewed=active.Count(x=>x.Kind=="request"&&NeedsReview(x)),
                 undated=bridge.Mode!="db"&&bridge.DumpedAt==null
             };

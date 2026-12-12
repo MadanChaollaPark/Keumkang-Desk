@@ -51,6 +51,14 @@ await launch(async(p,_,root,url)=>{
   assert.match(await client.locator('.counterCheck').innerText(),/6,000원/);
   await client.check('[name=confirmed]');await submit(client);await client.locator('.counterComplete').waitFor();
   const cash=(await api('state')).rows.filter(r=>r.kind==='ledger');assert.equal(cash.length,1);assert.equal(cash[0].amount,4000);
+  const partial=await api('bridge/file',upload(sql(4000).split('INSERT INTO haengsa')[0],'partial.sql'));
+  assert.equal(partial.balanceHolds,1);
+  await api('bridge/apply',{ticket:partial.ticket});await p.click('[data-fn=refresh]');
+  await p.locator('.dueCard').filter({hasText:'금강 변경'}).waitFor();
+  assert.equal(await p.locator('[data-fn=counterPay]').count(),0);
+  await p.click('.counterDue [data-fn=detail]');await p.locator('#layer').getByText(/입금을 보류/).first().waitFor();
+  assert.equal(await p.locator('#layer [data-fn=reconcile]').count(),0);
+  await p.click('#layer footer [data-fn=close]');
   await apply(5500);await p.click('[data-fn=refresh]');await p.locator('.dueCard').filter({hasText:'금강 변경'}).waitFor();
   assert.equal(await p.locator('[data-fn=counterPay]').count(),0);
   await p.setViewportSize({width:390,height:780});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

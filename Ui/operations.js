@@ -1,5 +1,5 @@
 'use strict';
-const needsReview=r=>Boolean(r?.originId&&r.kind==='request'&&(!find(r.originId)||find(r.originId)?.sourceHash!==r.originHash));
+const needsReview=r=>Boolean(r?.originId&&r.kind==='request'&&(!find(r.originId)||find(r.originId)?.sourceHeld||find(r.originId)?.sourceHash!==r.originHash));
 const canCarry=r=>!!r&&r.kind==='history'&&r.category==='이전 행사'&&!r.reviewNote&&r.legacyDue>0&&r.legacyDue<=r.amount&&!carried.has(r.id);
 function carrySummary(){
  const pending=rows('history').filter(canCarry),review=rows('request').filter(needsReview);
@@ -34,6 +34,7 @@ actions.carry=id=>{
 };
 actions.reconcile=id=>{
  const r=find(id),o=find(r.originId),key=nonce();if(!o)return;
+ if(o.sourceHeld)return toast('전환 모드에서 금강 행사 자료를 먼저 확인하세요.');
  formLayer('미납 대조',`<p class="note">${esc(person(r))} · ${esc(r.name)}<br>금강 동참금 ${won(o.amount)}　금강 미납 ${o.legacyDue==null?'미확인':won(o.legacyDue)}<br>해주에서 실제 받은 금액 <b>${won(localPaid(r))}</b></p>
  <p>두 장부를 대조한 뒤 현재 실제 남은 금액을 입력하세요. 수입 거래는 그대로 두고 이전 수납분만 조정합니다.</p>
  <div class="formgrid">${field('동참금 총액','amount',r.amount,'money',{required:true,min:1})}${field('현재 실제 미납금','due','','money',{required:true})}
