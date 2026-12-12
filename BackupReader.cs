@@ -177,13 +177,13 @@ internal static partial class Import
                 if(c==';'){
                     if(!discard&&part.Length!=0){
                         part.Append(';');var value=part.ToString();
-                        if(Start.IsMatch(value)||value.StartsWith("USE ",StringComparison.OrdinalIgnoreCase)||value.StartsWith("USE\t",StringComparison.OrdinalIgnoreCase))yield return value;
+                        if(Applies(value))yield return value;
                     }
                     part.Clear();discard=false;continue;
                 }
                 if(discard)continue;
                 part.Append(c);
-                if(part.Length==1024&&!Start.IsMatch(part.ToString())){discard=true;part.Clear();}
+                if(part.Length==1024&&!Applies(part.ToString())){discard=true;part.Clear();}
             }
             if(part.Length>LineLimit)throw new DeskError("한 SQL 구문이 32MB를 넘습니다. 작은 단위의 백업을 사용하세요.");
             if(part.Length>0)part.Append('\n');

@@ -108,35 +108,72 @@ internal static partial class Import
         if(quote)throw new DeskError("CSV 따옴표가 닫히지 않았습니다.");
         if(row.Count>0 || value.Length>0){row.Add(value.ToString());yield return row;}
     }
-    static readonly Regex Start=new(@"(?i)\A\s*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+)(?:\x60?(?<owner>[\w-]+)\x60?\.)?\x60?(?<name>"+string.Join("|",Fields.Keys.Select(Regex.Escape))+@")\x60?(?=\s|\()", RegexOptions.CultureInvariant,TimeSpan.FromSeconds(15));
+    static readonly string BusinessTable=@"(?:\x60?(?<owner>[\w-]+)\x60?\s*\.\s*)?\x60?(?<name>"+string.Join("|",Fields.Keys.Select(Regex.Escape))+@")\x60?(?=\s|\(|;|$)";
+    static readonly Regex Start=new(@"(?i)\A\s*(?:(?<create>CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)|(?:INSERT|REPLACE)\s+(?:(?:LOW_PRIORITY|DELAYED|HIGH_PRIORITY)\s+)?(?:IGNORE\s+)?(?:INTO\s+)?)"+BusinessTable,
+        RegexOptions.CultureInvariant,TimeSpan.FromSeconds(2));
+    static readonly Regex Mutation=new(@"(?i)\A\s*(?:(?:UPDATE\s+(?:LOW_PRIORITY\s+)?(?:IGNORE\s+)?)|(?<clear>DELETE\s+(?:LOW_PRIORITY\s+)?(?:QUICK\s+)?(?:IGNORE\s+)?FROM\s+|TRUNCATE\s+(?:TABLE\s+)?|DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?)|(?:LOAD\s+DATA\s+[\s\S]{0,900}?\s+INTO\s+TABLE\s+))"+BusinessTable,
+        RegexOptions.CultureInvariant,TimeSpan.FromSeconds(2));
+    static bool Applies(string value)=>Start.IsMatch(value)||Mutation.IsMatch(value)||
+        value.Length>3&&value.StartsWith("USE",StringComparison.OrdinalIgnoreCase)&&char.IsWhiteSpace(value[3]);
     static void ParseStatement(string text,Dictionary<string,List<Dict>> tables,Dictionary<string,string[]> cols,DumpStats stats)
     {
         int i=0;
         void Ws(){while(i<text.Length && char.IsWhiteSpace(text[i]))i++;}
         bool Eat(char c){Ws();if(i>=text.Length||text[i]!=c)return false;i++;return true;}
-        string Piece(bool definition=false){
+        string Piece(bool definition=false,bool selected=false){
             Ws();var b=new StringBuilder();int level=0;char quote='\0';
+            void Put(char c){
+                if(!selected&&!definition)return;
+                if(b.Length>=65535){
+                    if(selected)throw new DeskError("금강 자료에 65,535자를 초과한 항목이 있습니다. 잘린 값으로 대조할 수 없습니다.");
+                    return;
+                }
+                b.Append(c);
+            }
+            if(selected&&i<text.Length){
+                if(text.AsSpan(i).StartsWith("0x",StringComparison.OrdinalIgnoreCase))
+                    throw new DeskError("이진 형식의 값은 확인할 수 없습니다. 텍스트 형식으로 저장한 SQL을 사용하세요.");
+                if(text[i] is '_' or 'N' or 'n' or 'X' or 'x' or 'B' or 'b'){
+                    int begin=i;
+                    while(i<text.Length&&(text[i]=='_'||char.IsAsciiLetterOrDigit(text[i])))i++;
+                    int end=i;
+                    Ws();
+                    if(i<text.Length&&text[i] is '\'' or '"'){
+                        var prefix=text[begin..end].ToLowerInvariant();
+                        if(prefix is not ("n" or "_euckr" or "_cp949" or "_utf8" or "_utf8mb3" or "_utf8mb4"))
+                            throw new DeskError("문자 형식을 확인할 수 없는 SQL 값이 있습니다. 문자로 저장한 백업을 사용하세요.");
+                    }else i=begin;
+                }
+            }
             bool literal=i<text.Length&&text[i] is '\'' or '"';
             for(;i<text.Length;i++){
                 char c=text[i];
                 if(quote!='\0'){
                     if(c=='\\' && i+1<text.Length){
-                        char next=text[++i];b.Append(next switch {'n'=>'\n','t'=>'\t','r'=>'\r','0'=>' ',_=>next});continue;
+                        char next=text[++i];Put(next switch {'n'=>'\n','t'=>'\t','r'=>'\r','0'=>' ',_=>next});continue;
                     }
                     if(c==quote){
-                        if(i+1<text.Length && text[i+1]==quote){i++;b.Append(c);continue;}
+                        if(i+1<text.Length && text[i+1]==quote){i++;Put(c);continue;}
                         quote='\0';continue;
                     }
-                    if(b.Length<65536)b.Append(c);
+                    Put(c);
                 }else if(c is '\'' or '"' or '\x60')quote=c;
                 else if((c==','||c==')') && level==0)break;
                 else{
+                    if(c=='('&&selected)throw new DeskError("SQL 계산식이 담긴 자료는 읽을 수 없습니다. 값이 저장된 전체 백업을 선택하세요.");
                     if(c=='(')level++;if(c==')')level--;
-                    if(b.Length<65536)b.Append(c);
+                    Put(c);
                 }
             }
             var value=b.ToString().Trim();
             return !definition && !literal && value.Equals("NULL",StringComparison.OrdinalIgnoreCase)?"":value;
+        }
+        var mutation=Mutation.Match(text);
+        if(mutation.Success){
+            var affected=mutation.Groups["name"].Value.ToLowerInvariant();
+            if(!SourceScope.Table(stats.Scope,affected))return;
+            if(mutation.Groups["clear"].Success&&tables[affected].Count==0)return;
+            throw new DeskError($"{affected} 표의 별도 변경 구문이 있습니다. 전체 백업 파일의 최종 내역을 확인할 수 없습니다.");
         }
         while(i<text.Length){
             var match=Start.Match(text,i);if(!match.Success)break;i=match.Index+match.Length;
@@ -160,14 +197,15 @@ internal static partial class Import
             if(names==null || names.Length==0)throw new DeskError($"{table} 열 이름을 확인할 수 없습니다. CREATE TABLE이 포함된 SQL 백업이 필요합니다.");
             if(names.Length>4096||names.Distinct().Count()!=names.Length)throw new DeskError($"{table} 표의 열 이름이 중복되거나 너무 많습니다.");
             Ws();
-            if(!text.AsSpan(i).StartsWith("values",StringComparison.OrdinalIgnoreCase))throw new DeskError($"지원하지 않는 {table} 입력 형식입니다.");
-            i+=6;
+            if(!text.AsSpan(i).StartsWith("value",StringComparison.OrdinalIgnoreCase))throw new DeskError($"지원하지 않는 {table} 입력 형식입니다.");
+            i+=5;if(i<text.Length&&text[i] is 'S' or 's')i++;
             do{
                 if(!Eat('('))throw new DeskError($"{table} 행이 완전하지 않습니다.");
                 var d=new Dict();int index=0;
                 do{
-                    var v=Piece();
-                    if(index<names.Length && Fields[table].Contains(names[index]))d[names[index]]=v;
+                    bool use=index<names.Length&&Fields[table].Contains(names[index]);
+                    var v=Piece(selected:use);
+                    if(use)d[names[index]]=v;
                     index++;
                 }while(Eat(','));
                 if(!Eat(')') || index!=names.Length)throw new DeskError($"{table} 열 개수가 일치하지 않습니다. 가져오기를 중단했습니다.");
