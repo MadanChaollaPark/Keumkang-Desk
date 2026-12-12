@@ -35,10 +35,8 @@ internal sealed partial class Store
         lock(gate){
             if(!Util.IsId(cmd.Nonce))throw new DeskError("요청 번호를 확인해 주세요.");
             if(cmd.Op=="lookupCounter")return LookupCounter(cmd.Nonce,cmd.RestoreTag);
-            using(var q=db.CreateCommand()){
-                q.CommandText="SELECT ref FROM processed WHERE nonce=$key";q.Parameters.AddWithValue("$key",cmd.Nonce);
-                if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
-            }
+            var fingerprint=Fingerprint("work",cmd);
+            if(Repeated(cmd.Nonce,fingerprint) is {} prior)return prior;
             var (list,action)=cmd.Op switch{
                 "issueReceipt" or "printReceipt" or "cancelReceipt"=>Receipt(cmd,admin),
                 "closeLedger"=>CloseLedger(cmd,admin),
@@ -64,7 +62,7 @@ internal sealed partial class Store
             };
             if(list.Count==0||list.Select(x=>x.Id).Distinct().Count()!=list.Count)throw new DeskError("중복된 항목이 있거나 선택한 내역이 없습니다.");
             foreach(var item in list)item.Normalize();
-            Commit(list,actor,action,cmd.Nonce,counter:cmd.Op=="counter",reason:cmd.Op is "household" or "reconcile" or "prayers" or "budget"?Util.Clean(cmd.Reason,300):null);
+            Commit(list,actor,action,cmd.Nonce,fingerprint:fingerprint,counter:cmd.Op=="counter",reason:cmd.Op is "household" or "reconcile" or "prayers" or "budget"?Util.Clean(cmd.Reason,300):null);
             return new {id=list[0].Id,code=list[0].Code,version,total=list.Count};
         }
     }

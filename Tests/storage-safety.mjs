@@ -49,7 +49,7 @@ await damage('missing name',profile,p=>fs.unlinkSync(p));
 await damage('replaced file',profile,p=>fs.writeFileSync(p,nonce()));
 await damage('missing mode','mode',p=>fs.unlinkSync(p));
 for(const sql of [
- 'DROP TABLE item','DROP TABLE audit','DROP TABLE processed','DROP TABLE counter_proof',
+ 'ALTER TABLE processed DROP COLUMN fingerprint',"UPDATE processed SET fingerprint='incorrect'",'DROP TABLE item','DROP TABLE audit','DROP TABLE processed','DROP TABLE counter_proof',
  'DELETE FROM meta','UPDATE meta SET instance=lower(hex(randomblob(16)))','UPDATE meta SET format=120',
  'UPDATE item SET rev=rev+100','UPDATE item SET id=lower(hex(randomblob(16)))',
  "UPDATE item SET body='{}' WHERE rev=1",

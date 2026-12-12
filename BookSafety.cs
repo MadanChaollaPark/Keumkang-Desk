@@ -50,7 +50,7 @@ internal static class BookSafety
 
 internal sealed partial class Store
 {
-    internal const int CurrentFormat=3;
+    internal const int CurrentFormat=4;
     static bool CheckCode(Row row)
     {
         return row.Kind!=null&&Prefixes.TryGetValue(row.Kind,out var prefix)&&row.Code!=null&&

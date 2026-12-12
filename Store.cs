@@ -44,7 +44,7 @@ internal sealed partial class Store : IDisposable
             CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK(id=1), instance TEXT NOT NULL, format INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS item(id TEXT PRIMARY KEY, rev INTEGER NOT NULL UNIQUE, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS audit(rev INTEGER PRIMARY KEY, data TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS processed(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, fingerprint TEXT);
             CREATE TABLE IF NOT EXISTS local_counter(slot INTEGER PRIMARY KEY CHECK(slot=1), book TEXT NOT NULL, nonce TEXT NOT NULL, stamp TEXT NOT NULL, pending INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS counter_proof(nonce TEXT PRIMARY KEY, ref TEXT NOT NULL, payment TEXT, stamp TEXT NOT NULL, paid INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS restored_counter(tag TEXT PRIMARY KEY, nonce TEXT NOT NULL UNIQUE, origin TEXT NOT NULL);
@@ -53,10 +53,18 @@ internal sealed partial class Store : IDisposable
             INSERT OR IGNORE INTO meta VALUES (1,lower(hex(randomblob(16))),1);
             """;
         init.ExecuteNonQuery();
+        if(existing){
+            init.CommandText="SELECT count(*) FROM pragma_table_info('processed') WHERE name='fingerprint'";
+            if(Convert.ToInt32(init.ExecuteScalar())!=1){
+                if(previous>=4)throw BookSafety.Corrupt();
+                init.CommandText="ALTER TABLE processed ADD COLUMN fingerprint TEXT";
+                init.ExecuteNonQuery();
+            }
+        }
         using var check=db.CreateCommand();
         check.CommandText="PRAGMA quick_check;";
         if(check.ExecuteScalar()?.ToString()!="ok")throw new DeskError("자료 파일 점검에 실패했습니다. 원본 파일을 보존하세요.");
-        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3)";
+        check.CommandText="SELECT instance FROM meta WHERE id=1 AND format IN (1,2,3,4)";
         instance=check.ExecuteScalar()?.ToString()??throw new DeskError("지원하지 않는 자료 버전입니다.");
         check.CommandText="SELECT body FROM bridge WHERE id=1";
         if(check.ExecuteScalar() is string info)bridge=JsonSerializer.Deserialize<BridgeInfo>(info,Util.Json);
@@ -142,11 +150,8 @@ internal sealed partial class Store : IDisposable
     {
         lock(gate){
             if(!Util.IsId(input.Nonce))throw new DeskError("요청 번호 오류입니다.");
-            using(var q=db.CreateCommand()){
-                q.CommandText="SELECT ref FROM processed WHERE nonce=$nonce";
-                q.Parameters.AddWithValue("$nonce",input.Nonce!);
-                if(q.ExecuteScalar() is string prior)return new {id=prior,version,repeated=true};
-            }
+            string fingerprint=Fingerprint("save",input);
+            if(Repeated(input.Nonce!,fingerprint) is {} prior)return prior;
             var r=input.Row??throw new DeskError("저장할 내용이 없습니다.");
             if(r.Kind is "history" or "account" or "closing" or "receipt" || (!admin && r.Kind is "office" or "memo"))throw new DeskError("변경할 수 없는 항목입니다.",403);
             var old=Find(r.Id);
@@ -197,11 +202,11 @@ internal sealed partial class Store : IDisposable
                     list.Add(Payment(r,input.Paid,input.Day,input.Method));
                 }
             }else throw new DeskError("처리 종류가 올바르지 않습니다.");
-            Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce);
+            Commit(list,actor,input.Op=="void"?"취소":old==null?"등록":"수정",input.Nonce,fingerprint:fingerprint);
             return new {id=list[0].Id,code=list[0].Code,version};
         }
     }
-    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null,bool counter=false)
+    void Commit(List<Row> list,string actor,string action,string? nonce=null,string? digest=null,BridgeInfo? transfer=null,string? reason=null,bool counter=false,string? fingerprint=null)
     {
         if(rows.Count+list.Count(r=>!rows.ContainsKey(r.Id))>500000)
             throw new DeskError("50만 건을 넘어 복구할 수 없는 변경입니다. 현재 장부를 백업하고 별도 장부를 사용하세요.");
@@ -231,7 +236,9 @@ internal sealed partial class Store : IDisposable
             log.Parameters["$rev"].Value=v; log.Parameters["$body"].Value=JsonSerializer.Serialize(c,Util.Json);log.ExecuteNonQuery();
         }
         if(nonce!=null){
-            using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO processed VALUES($n,$ref)";
+            if(fingerprint==null)throw new InvalidOperationException();
+            using var c=db.CreateCommand();c.Transaction=tx;c.CommandText="INSERT INTO processed(nonce,ref,fingerprint) VALUES($n,$ref,$fingerprint)";
+            c.Parameters.AddWithValue("$fingerprint",fingerprint);
             c.Parameters.AddWithValue("$n",nonce);c.Parameters.AddWithValue("$ref",list[0].Id);c.ExecuteNonQuery();
             if(counter)RecordCounterProof(tx,nonce,stamp,list);
         }

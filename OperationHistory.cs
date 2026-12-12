@@ -1,25 +1,44 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace KeumkangDesk;
 
 // An operation ID is internal, never an invitation, authentication token or desk enrolment.
 // Include it in the encrypted book so a restore cannot charge a completed operation again.
-internal sealed record SavedOperation(string Nonce,string Id,CounterEvidence? Counter=null);
+internal sealed record SavedOperation(string Nonce,string Id,CounterEvidence? Counter=null,string? Fingerprint=null);
 internal sealed record CounterEvidence(string? Payment,string At,long Received,string? Origin=null);
 
 internal sealed partial class Store
 {
+    // Use the typed request before normalization or number assignment. The nonce
+    // is already included. JSON formatting, property order and retries from a
+    // renamed desk do not change which action is being acknowledged.
+    static string Fingerprint<T>(string route,T body)=>Util.Dig("haeju-operation-v1|"+route+"|"+JsonSerializer.Serialize(body,Util.Json));
+
+    object? Repeated(string nonce,string fingerprint)
+    {
+        using var q=db.CreateCommand();
+        q.CommandText="SELECT ref,fingerprint FROM processed WHERE nonce=$key";
+        q.Parameters.AddWithValue("$key",nonce);
+        using var read=q.ExecuteReader();
+        if(!read.Read())return null;
+        if(read.IsDBNull(1))throw new DeskError("이전 버전에서 처리된 번호입니다. 내용을 대조할 수 없어 다시 저장하지 않았습니다. 주 PC에서 원래 내역을 확인하세요.",409);
+        if(!Util.Eq(read.GetString(1),fingerprint))throw new DeskError("이미 처리된 저장 번호와 입력 내용이 다릅니다. 바뀐 내용은 저장하지 않았습니다. 창을 닫기 전에 원장과 실제 받은 금액을 확인하세요.",409);
+        var row=rows[read.GetString(0)];
+        return new {id=row.Id,code=row.Code,version,repeated=true,voided=row.Deleted};
+    }
+
     SavedOperation[] ReadOperations()
     {
         var operations=new List<SavedOperation>();
         using var q=db.CreateCommand();
         q.CommandText="""
-            SELECT p.nonce,p.ref,c.ref,c.payment,c.stamp,c.paid,o.origin
+            SELECT p.nonce,p.ref,c.ref,c.payment,c.stamp,c.paid,o.origin,p.fingerprint
             FROM processed p LEFT JOIN counter_proof c ON p.nonce=c.nonce
             LEFT JOIN restored_counter o ON c.nonce=o.nonce
             UNION ALL
-            SELECT c.nonce,NULL,c.ref,c.payment,c.stamp,c.paid,NULL FROM counter_proof c
+            SELECT c.nonce,NULL,c.ref,c.payment,c.stamp,c.paid,NULL,NULL FROM counter_proof c
             WHERE NOT EXISTS(SELECT 1 FROM processed p WHERE p.nonce=c.nonce)
             """;
         using var result=q.ExecuteReader();
@@ -29,7 +48,7 @@ internal sealed partial class Store
             var evidence=result.IsDBNull(2)?null:new CounterEvidence(
                 result.IsDBNull(3)?null:result.GetString(3),result.GetString(4),result.GetInt64(5),
                 result.IsDBNull(6)?null:result.GetString(6));
-            operations.Add(new(result.GetString(0),result.GetString(1),evidence));
+            operations.Add(new(result.GetString(0),result.GetString(1),evidence,result.IsDBNull(7)?null:result.GetString(7)));
         }
         return operations.ToArray();
     }
@@ -48,7 +67,8 @@ internal sealed partial class Store
         var references=new HashSet<string>(StringComparer.Ordinal);
         var payments=new HashSet<string>(StringComparer.Ordinal);
         foreach(var saved in b.Operations){
-            if(saved==null||!Util.IsId(saved.Nonce)||!seen.Add(saved.Nonce)||
+            if(saved==null||saved.Fingerprint is {} digest&&(digest.Length!=64||digest.Any(x=>!char.IsAsciiHexDigitUpper(x)))||
+                !Util.IsId(saved.Nonce)||!seen.Add(saved.Nonce)||
                 !Util.IsId(saved.Id)||!byId.TryGetValue(saved.Id,out var row))throw error;
             if(saved.Counter is not {} receipt)continue;
             if(receipt.Origin!=null&&!Util.IsId(receipt.Origin)||!references.Add(saved.Id)||row.Kind is not ("request" or "ledger")||
@@ -69,8 +89,9 @@ internal sealed partial class Store
     {
         if(operations is not {Length:>0})return;
         using var op=db.CreateCommand();op.Transaction=tx;
-        op.CommandText="INSERT INTO processed(nonce,ref) VALUES($key,$id)";
+        op.CommandText="INSERT INTO processed(nonce,ref,fingerprint) VALUES($key,$id,$fingerprint)";
         op.Parameters.Add("$key",SqliteType.Text);op.Parameters.Add("$id",SqliteType.Text);
+        op.Parameters.Add("$fingerprint",SqliteType.Text);
         using var proof=db.CreateCommand();proof.Transaction=tx;
         proof.CommandText="INSERT INTO counter_proof(nonce,ref,payment,stamp,paid) VALUES($key,$id,$payment,$at,$paid)";
         foreach(var key in new[]{"$key","$id","$payment","$at"})proof.Parameters.Add(key,SqliteType.Text);
@@ -80,6 +101,7 @@ internal sealed partial class Store
         foreach(var key in new[]{"$tag","$key","$source"})origin.Parameters.Add(key,SqliteType.Text);
         foreach(var saved in operations){
             op.Parameters["$key"].Value=saved.Nonce;op.Parameters["$id"].Value=saved.Id;
+            op.Parameters["$fingerprint"].Value=(object?)saved.Fingerprint??DBNull.Value;
             op.ExecuteNonQuery();
             if(saved.Counter is not {} record)continue;
             proof.Parameters["$key"].Value=saved.Nonce;proof.Parameters["$id"].Value=saved.Id;

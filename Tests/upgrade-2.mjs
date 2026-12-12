@@ -43,7 +43,9 @@ await deskTest(async d=>{
  await d.api('restore',upload(newer,'new.kdb',{password,confirm:'yes',fingerprint:check.fingerprint}));
  assert.deepEqual(await d.command('lookupCounter',{nonce:operation}),proof);
  assert.deepEqual((await d.state()).rows,source.rows);
- assert((await d.save({kind:'member',name:'구버전 연습'},{nonce:memberKey})).repeated)
+ const prior=await d.save({kind:'member',name:'구버전 연습'},{nonce:memberKey},409);
+ assert.match(prior.error,/이전 버전/);
+ assert.deepEqual((await d.state()).rows,source.rows)
 });
 await deskTest(async d=>{
  await d.api('restore',upload(newer,'new.kdb',{password,confirm:'yes'}),400);
