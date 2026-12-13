@@ -12,6 +12,7 @@ function sourcePanel(){
   <span class="chip green">${ico('screen',22)}</span><div class="grow"><h2>이 PC의 금강 장부</h2>
   <p>${sourceCaution?'이 PC 안의 서버이거나 별도 설정이 있습니다. 코드가 같아도 장부는 따로 확인하세요.':S.status.installed?'각 창구의 코드를 비교하세요. 코드가 다르면 같은 장부인지 먼저 확인하세요.':'표준 설치 폴더에서 금강 설정을 찾지 못했습니다. 주 PC에서 백업 파일을 사용할 수 있습니다.'}</p></div>
   ${sourceCode?`<output class="sourceCode">${esc(sourceCode)}</output>`:''}
+  ${S.status.admin&&S.status.installed?btn(S.status.bridgeOptions?.live?'금강 조회 열기':'금강 실시간 조회','liveStart','db','primary'):''}
   ${btn('여러 PC 대조','survey','people')}${S.status.installed?btn(sourceCode?'코드 다시 확인':'장부 코드 확인','compareSource','refresh'):''}${S.status.admin&&S.status.installed?btn('연결만 점검','checkInstalled','db','soft'):''}</div>`
 }
 function legacyCounts(){
@@ -37,7 +38,7 @@ function bridgeState(){
 function bridgeView(){
  const admin=S.status.admin;
  return pageHeading('전환 모드','금강장사 자료와 해주 장부를 한 화면에서 확인합니다.',admin?(!S.status.demo?btn('장부 관리','books','book'):'')+btn('해주 백업','backup','download'):'')+
- bridgeState()+sourcePanel()+
+ bridgeState()+sourcePanel()+livePanel()+
  `<section class="bridgeFlow panel">
   <div><span class="eyebrow">금강장사</span><h2>기존 자료 불러오기</h2><p>신도와 가족, 영가, 이전 행사와 회계 자료를 확인합니다. 금강 원본은 그대로 유지됩니다.</p>
    <div class="actions">${admin?(S.status.demo?btn('연습 파일 열기','import','upload'):btn('금강 DB 연결','bridgeConnect','db','primary')+btn('SQL 백업 열기','bridgeFile','upload')+btn('외장 백업 찾기','externalFolder','search','soft')+btn('백업끼리 대조','compareBackups','search')+btn('이 PC에서 찾기','knownBackup','','subtle')):goLink('주 PC 연결 확인','network')}</div></div>

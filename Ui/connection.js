@@ -21,12 +21,13 @@ function sourceFormInput(data){
 }
 function sourceCheckResult(c){
  const names=xs=>xs.map(x=>esc(sourceNames[x]||x)).join(' · ');
- const kind={tls:'인증서와 주소 확인',pin:'인증서 지문 확인',loopback:'이 PC 내부 연결'}[c.connection];
+ const kind={tls:'인증서와 주소 확인',pin:'인증서 지문 확인',loopback:'이 PC 내부 연결',legacy:'기존 금강 방식 · 암호화 안 됨'}[c.connection];
  return `<p class="note ${c.ready?'':'warn'}">${kind?'<b>'+kind+'</b>　':''}${esc(c.message)}</p>
   ${c.tables.length?`<p><b>인식한 표　${c.tables.length}개</b>　${names(c.tables)}</p>`:''}
   ${c.incompatible?.length?`<p class="note warn"><b>필수 열 불일치</b>　${names(c.incompatible)}</p>`:''}
   ${c.unavailable?.length?`<p class="hint"><b>표 없음 또는 권한 없음</b>　${names(c.unavailable)}</p>`:''}
   <p class="hint">${esc(c.at)} 기준 · 신도와 거래 내역을 읽지 않았습니다. 금강과 해주 장부는 그대로입니다.</p>
+  ${c.offer?'<button type="button" class="btn primary" data-live-offer>'+(c.offer.legacy?'기존 금강 방식 검토':'실시간 조회 시작')+'</button>':''}
   ${!c.ready?sourceFallback():''}`
 }
 function sourceFallback(){
@@ -56,7 +57,19 @@ actions.bridgeConnect=()=>{
   <button type="button" class="btn soft" id="checkSourceForm">이 설정으로 연결만 점검</button>
   <div id="sourceResult" aria-live="polite"></div>`,'연결하고 미리 보기',async(data,form)=>{
    const result=form.querySelector('#sourceResult');result.replaceChildren();
-   try{await readBridge('preview',sourceFormInput(data),form)}
+   try{
+    const input=sourceFormInput(data),at=revision;
+    if(input.installed&&!input.localPlain&&!input.pin){
+     const check=await api('bridge/check',input);
+     if(!form.isConnected||revision!==at)return;
+     if(!check.ready){
+      if(check.offer?.legacy)showLiveOffer(check);
+      else displaySourceCheck(result,check);
+      return
+     }
+    }
+    await readBridge('preview',input,form)
+   }
    catch(e){if(!form.isConnected)return;result.innerHTML=sourceFallback();throw e}
   },'');
  const mode=$('#field-source');
@@ -72,7 +85,7 @@ actions.bridgeConnect=()=>{
   answer.textContent='연결과 표 구성만 확인하고 있습니다…';
   try{
    const check=await api('bridge/check',sourceFormInput(new FormData(form)));
-   if(form.isConnected&&revision===at){answer.innerHTML=sourceCheckResult(check);answer.scrollIntoView({block:'nearest'})}
+   if(form.isConnected&&revision===at){displaySourceCheck(answer,check)}
   }catch(e){if(form.isConnected&&revision===at){answer.replaceChildren();problem(e)}}
   finally{button.disabled=submit.disabled=false}
  }
@@ -222,7 +235,8 @@ function reviewBridge(p,refresh,changed=false){
  ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
  <tbody>${p.example.map(r=>`<tr>${cell(r.op)}${cell(labels[r.kind])}${cell(r.name)}${cell(r.day)}</tr>`).join('')}</tbody></table></div>`:''}
  ${p.warnings.map(x=>`<p class="hint">${esc(humanWarning(x))}</p>`).join('')}
- ${p.live?`<div class="refreshOptions">
+ ${p.sessionRead?`<p class="note ${p.legacyTransport?'warn':''}"><b>${p.legacyTransport?'기존 금강 방식 · 암호화 안 됨':'이번 실행에서만 연결'}</b>　지금 확인한 시점의 자료입니다. 변경을 다시 읽을 때는 ‘금강에서 다시 읽기’를 누르세요. 연결 저장과 자동 갱신은 꺼져 있습니다.</p>`:''}
+ ${p.live&&!p.sessionRead?`<div class="refreshOptions">
   <label class="agree"><input name="remember" type="checkbox" ${refresh?'checked':''}>이 Windows 계정에 연결 설정 저장 · 다음에는 ‘지금 갱신’으로 열기</label>
   ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
   <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
@@ -275,7 +289,8 @@ actions.checkInstalled=async()=>{
  const area=$('#probe');
  const check=await api('bridge/check',{installed:true});
  if(!area.isConnected)return;
- showLayer('금강 연결 점검',sourceCheckResult(check),btn('닫기','close')+btn('금강 DB 연결','bridgeConnect','db',check.ready?'primary':''),'narrow')
+ showLayer('금강 연결 점검',sourceCheckResult(check),btn('닫기','close')+btn('금강 DB 연결','bridgeConnect','db',check.ready?'primary':''),'narrow');
+ bindLiveOffer($('#layer'),check)
 };
 
 function humanWarning(text){

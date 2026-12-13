@@ -23,6 +23,9 @@ internal sealed class SourceInput
     public string? ExpectedSite {get;set;}
     // Neither permission nor eligibility can be supplied by JSON or restored from disk.
     internal bool AllowInstalledLegacy {get;set;}
+    internal string? ExpectedLogin {get;init;}
+    internal string? SessionId {get;init;}
+    internal string LoginTag()=>Util.Dig(Site()+"\n"+User);
     internal bool EligibleInstalled {get;private set;}
     public SourceInput Resolve(SourceLocator local)
     {
@@ -43,10 +46,12 @@ internal sealed class SourceInput
             throw new DeskError("암호화 예외는 이 PC의 127.0.0.1 또는 ::1 서버에만 적용됩니다. 외부 서버에는 인증서가 필요합니다.");
         if(ExpectedSite!=null&&ExpectedSite!=resolved.Site())
             throw new DeskError("저장한 장부와 금강 연결 대상이 다릅니다. 전환을 중지하고 장부 코드를 확인해 주세요.",409);
-        resolved.EligibleInstalled=Installed&&!LocalPlain&&string.IsNullOrEmpty(Pin)&&Minutes==0&&
+        if(ExpectedLogin!=null&&!Util.Eq(ExpectedLogin,resolved.LoginTag()))
+            throw new DeskError("금강 연결 계정이 달라졌습니다. 연결을 다시 점검하세요.",409);
+        resolved.EligibleInstalled=Installed&&!LocalPlain&&Minutes==0&&
             string.IsNullOrEmpty(Server)&&string.IsNullOrEmpty(Database)&&string.IsNullOrEmpty(User)&&
             string.IsNullOrEmpty(Password)&&Port==3306&&local.MatchesInstallation(resolved);
-        if(AllowInstalledLegacy&&!resolved.EligibleInstalled)
+        if(((AllowInstalledLegacy||SessionId!=null)&&!resolved.EligibleInstalled)||(AllowInstalledLegacy&&!string.IsNullOrEmpty(Pin)))
             throw new DeskError("기존 금강 방식은 이 PC에 설치한 금강의 단일 DB 설정에서만 사용할 수 있습니다. 설정과 장부를 다시 확인하세요.",409);
         resolved.AllowInstalledLegacy=AllowInstalledLegacy;
         return resolved;
@@ -56,6 +61,8 @@ internal sealed class SourceInput
 internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,string At,bool Live,bool Consistent)
 {
     public bool LegacyTransport {get;init;}
+    internal bool SessionRead {get;init;}
+    internal bool Large {get;init;}
     public string[] Unavailable {get;init;}=[];
     public string[] Incompatible {get;init;}=[];
 }
@@ -165,13 +172,14 @@ internal static class MySqlSource
         var wanted=Import.Fields.Keys.Where(t=>SourceScope.Table(input.Scope,t)).ToArray();
         var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
         bool consistent=true;
+        long estimate=0;
         var notes=new List<string>();
         if(legacy)notes.Add("기존 금강 방식 · 이 연결은 암호화되지 않아 전송 중 자료가 노출되거나 바뀔 수 있습니다. 금강 원본과 대조하세요.");
         var date=Util.Stamp();
         await using(var meta=db.CreateCommand()){
             meta.Transaction=tx;
             // Table names in this query come exclusively from the fixed application allowlist.
-            meta.CommandText="SELECT c.TABLE_NAME,c.COLUMN_NAME,t.ENGINE FROM information_schema.COLUMNS c "+
+            meta.CommandText="SELECT c.TABLE_NAME,c.COLUMN_NAME,t.ENGINE,t.TABLE_ROWS FROM information_schema.COLUMNS c "+
                 "INNER JOIN information_schema.TABLES t ON t.TABLE_SCHEMA=c.TABLE_SCHEMA AND t.TABLE_NAME=c.TABLE_NAME "+
                 "WHERE c.TABLE_SCHEMA=DATABASE() AND t.TABLE_TYPE='BASE TABLE' AND LOWER(c.TABLE_NAME) IN ("+
                 string.Join(",",wanted.Select((_,i)=>"@t"+i))+")";
@@ -182,6 +190,8 @@ internal static class MySqlSource
                 if(!wanted.Contains(name)||!table.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_'))continue;
                 if(!schema.TryGetValue(name,out var entry)){
                     entry=(table,new HashSet<string>(StringComparer.Ordinal));schema[name]=entry;
+                    if(!read.IsDBNull(3)&&!(name=="suib"&&SourceScope.Year(input.Scope)!=null))
+                        estimate+=Math.Min(RowLimit,Math.Max(0,read.GetInt64(3)));
                     if(read.IsDBNull(2)||!read.GetString(2).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
                 }
                 if(entry.Name!=table)throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
@@ -205,7 +215,7 @@ internal static class MySqlSource
             }
             await tx.RollbackAsync(ct);
             return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent){
-                LegacyTransport=legacy,
+                LegacyTransport=legacy,Large=estimate>RowLimit*3/4,
                 Unavailable=wanted.Where(t=>!schema.ContainsKey(t)).ToArray(),
                 Incompatible=wanted.Where(t=>schema.ContainsKey(t)&&!match.ContainsKey(t)).ToArray()
             };

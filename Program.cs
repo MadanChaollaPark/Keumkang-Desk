@@ -205,7 +205,7 @@ internal sealed class DeskServer
         string? shutdown=quiet?session.Open():null;
         var source=new SourceLocator(quiet?store.Folder:null);
         var picker=new BackupPicker(quiet?store.Folder:null);
-        var transfer=new BridgeManager(store,source,picker);
+        var transfer=new BridgeManager(store,source,picker,session);
         primaryBridge=transfer;
         var portable=new PortableCopy(store,quiet);
         var kits=new DeskKits(store,net,quiet);
@@ -305,7 +305,7 @@ internal sealed class DeskServer
                     if(cmd.Op=="stop")shift.Change(0);
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
                     var result=await net.Manage(cmd,Remote,comparison);
-                    if(net.IsClient){portable.OnPaired();store.ForgetList();}
+                    if(net.IsClient){portable.OnPaired();store.ForgetList();transfer.EndLive();}
                     return Json(result);
                 }
                 finally{manage.Release();}
@@ -328,7 +328,10 @@ internal sealed class DeskServer
                 await manage.WaitAsync(ctx.RequestAborted);
                 try{
                     if(net.IsClient)throw new DeskError("주 PC에서만 전환할 수 있습니다.",403);
-                    return Json(await transfer.Handle(p,ctx));
+                    session.Check(header);
+                    var result=await transfer.Handle(p,ctx);
+                    if(p.StartsWith("/api/bridge/live-",StringComparison.Ordinal))session.Check(header);
+                    return Json(result);
                 }finally{manage.Release();}
             }
             if(p=="/api/books"&&!demo){

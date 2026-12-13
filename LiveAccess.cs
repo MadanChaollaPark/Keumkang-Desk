@@ -1,0 +1,106 @@
+namespace KeumkangDesk;
+
+internal sealed record LiveOffer(string Ticket,string Code,string Scope,bool Legacy);
+internal sealed record LiveAction(string? Id=null,string? Ticket=null,bool ConfirmRisk=false);
+internal sealed record LiveStatus(string Id,string Code,string Scope,string Until,bool Legacy,bool Large,bool Consistent);
+
+// Only the main Windows screen can accept an offer. Never retain a password,
+// a raw address, or a grant to use an old connection in the book or on disk.
+internal sealed partial class BridgeManager
+{
+    sealed record Proposal(LiveOffer Offer,SourceInput Input,DateTime Until,string Book,long Generation);
+    sealed record LiveSession(LiveStatus Status,SourceInput Input,DateTime Until,string Book,long Generation);
+    Proposal? proposal;
+    volatile LiveSession? live;
+    static DeskError LiveExpired()=>new("금강 조회 시간이 지났거나 설정이 달라졌습니다. ‘금강 실시간 조회’에서 다시 확인하세요.",409);
+    static DeskError LiveCannotSave()=>new("이번 연결은 저장하거나 자동으로 갱신할 수 없습니다. 필요할 때 직접 읽어 주세요.",409);
+    static DeskError SavedConnection()=>new("저장된 연결이 있습니다. ‘지금 갱신’을 사용하세요. 기존 금강 방식이 꼭 필요하면 먼저 저장한 연결 정보를 확인하고 지워 주세요.",409);
+    bool Valid(DateTime until,string book,long generation)=>
+        DateTime.UtcNow<until&&book==store.Instance&&generation==screen.Generation;
+    LiveStatus? LiveOptions()=>live is { } current&&Valid(current.Until,current.Book,current.Generation)?current.Status:null;
+    internal void EndLive()
+    {
+        proposal=null;
+        live=null;
+        if(pending?.Input?.SessionId!=null)pending=null;
+    }
+    void ExpireLive()
+    {
+        if(live is { } current&&!Valid(current.Until,current.Book,current.Generation))EndLive();
+        if(proposal is { } p&&!Valid(p.Until,p.Book,p.Generation))proposal=null;
+    }
+    async Task<Readiness> OfferLive(SourceInput input,CancellationToken ct)
+    {
+        proposal=null;
+        var book=store.Instance;
+        var generation=screen.Generation;
+        var check=await Readiness.Check(input,locator,ct,store.SourceInfo);
+        if(check.InstalledMatch is not { } target||!input.Installed)return check;
+        if(target.Legacy&&File.Exists(SavedPath))return check with{Message=check.Message+" "+SavedConnection().Message};
+        if(book!=store.Instance||generation!=screen.Generation)throw LiveExpired();
+        var offer=new LiveOffer(Util.Secret(),SourceLocator.ShortCode(target.Site),input.Scope,target.Legacy);
+        var choice=new SourceInput{Installed=true,Scope=input.Scope,Pin=input.Pin,ExpectedSite=target.Site,
+            ExpectedLogin=target.Login,SessionId=Util.Id(),AllowInstalledLegacy=target.Legacy};
+        proposal=new(offer,choice,DateTime.UtcNow.AddMinutes(3),book,generation);
+        return check with{Offer=offer};
+    }
+    async Task<object> OpenLive(HttpContext ctx)
+    {
+        var action=await DeskServer.Body<LiveAction>(ctx,1024);
+        var p=proposal;
+        if(p==null||action.Ticket==null||!Util.Eq(action.Ticket,p.Offer.Ticket)||
+           !Valid(p.Until,p.Book,p.Generation))throw LiveExpired();
+        if(p.Offer.Legacy){
+            if(!action.ConfirmRisk)throw new DeskError("금강 연결이 암호화되지 않습니다. 전송 위험을 확인해 주세요.",409);
+            if(File.Exists(SavedPath))throw SavedConnection();
+        }
+        proposal=null;
+        var check=await Readiness.Check(p.Input,locator,ctx.RequestAborted,store.SourceInfo);
+        ctx.RequestAborted.ThrowIfCancellationRequested();
+        if(!Valid(p.Until,p.Book,p.Generation))throw LiveExpired();
+        if(!check.Ready)return new{check};
+        bool legacy=check.Connection=="legacy";
+        if(legacy&&!p.Offer.Legacy)throw LiveExpired();
+        // If TLS became available between the two checks, forget any exception.
+        p.Input.AllowInstalledLegacy=legacy;
+        var until=DateTime.UtcNow.AddHours(8);
+        var status=new LiveStatus(p.Input.SessionId!,p.Offer.Code,p.Offer.Scope,
+            until.AddHours(9).ToString("yyyy-MM-dd HH:mm",System.Globalization.CultureInfo.InvariantCulture),
+            legacy,check.Large,check.Consistent);
+        EndLive();
+        live=new(status,p.Input,until,p.Book,p.Generation);
+        return new{check,live=status};
+    }
+    LiveSession RequireLive(string? id)
+    {
+        var lease=live;
+        if(lease==null||id==null||!Util.Eq(id,lease.Status.Id)||
+           !Valid(lease.Until,lease.Book,lease.Generation))throw LiveExpired();
+        if(lease.Status.Legacy&&File.Exists(SavedPath))throw SavedConnection();
+        return lease;
+    }
+    SourceInput ResolveLive(LiveSession lease)
+    {
+        var target=lease.Input.Resolve(locator);
+        if(store.SourceInfo is { } prior&&
+           ((!prior.Site.StartsWith("FILE",StringComparison.Ordinal)&&prior.Site!=target.Site())||
+             prior.DatabaseTag!=null&&prior.DatabaseTag!=Import.DatabaseIdentity(target.Database)))throw LiveExpired();
+        return target;
+    }
+    async Task<object> PreviewLive(HttpContext ctx)
+    {
+        var action=await DeskServer.Body<LiveAction>(ctx,1024);
+        var lease=RequireLive(action.Id);
+        if(File.Exists(SavedPath))throw SavedConnection();
+        pending=null;
+        try{
+            var source=await MySqlSource.Read(ResolveLive(lease),ctx.RequestAborted);
+            ctx.RequestAborted.ThrowIfCancellationRequested();
+            RequireLive(action.Id);
+            return Hold(source with{SessionRead=true},lease.Input);
+        }catch(DeskError){
+            if(store.SourceInfo?.Mode=="db")manualWarning=true;
+            throw;
+        }
+    }
+}

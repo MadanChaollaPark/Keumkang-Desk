@@ -6,7 +6,7 @@
     <RootNamespace>KeumkangDesk</RootNamespace>
     <Product>해주 종무실</Product>
     <Description>해주 종무실 · 독립 실행형 사찰 업무 도구</Description>
-    <Version>2.1.1</Version>
+    <Version>2.2.0</Version>
     <OutputType>WinExe</OutputType>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>

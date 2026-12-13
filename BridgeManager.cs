@@ -9,7 +9,7 @@ internal sealed record ExportCopy(string Name,string Password);
 
 // This object is owned by the main desk and invoked under the shared management gate.
 // The client can request a fresh read, never supply SQL or a file path.
-internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPicker picker)
+internal sealed partial class BridgeManager(Store store,SourceLocator locator,BackupPicker picker,LocalSession screen)
 {
     sealed record Pending(string Ticket,DateTime Expires,BridgeBatch Preview,SourceInput? Input);
     Pending? pending;
@@ -27,7 +27,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
         due=DateTime.UtcNow.AddMinutes(minutes);
         next=minutes==0?null:due.AddHours(9).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
     }
-    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking,attention=Attention};
+    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking,attention=Attention,live=LiveOptions()};
     public async Task Run(SemaphoreSlim manage,Func<bool> primary,CancellationToken ct)
     {
         if(File.Exists(SavedPath)&&store.SourceInfo?.Mode=="db"){
@@ -75,9 +75,11 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
     }
     void Expire(){
         if(pending!=null&&pending.Expires<DateTime.UtcNow)pending=null;
+        ExpireLive();
     }
     void Save(SourceInput input,string site,int interval)
     {
+        if(input.AllowInstalledLegacy||input.SessionId!=null)throw LiveCannotSave();
         // For an installed source store only the choice and expected site, never a copy of db.ini.
         if(input.Installed)input=new SourceInput{Installed=true,Scope=input.Scope,LocalPlain=input.LocalPlain,Pin=input.Pin};
         input.ExpectedSite=site;input.Minutes=interval;
@@ -169,8 +171,16 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
             }
             case "/api/bridge/check":{
                 var input=await DeskServer.Body<SourceInput>(ctx,8192);
-                return await Readiness.Check(input,locator,ctx.RequestAborted,store.SourceInfo);
+                return await OfferLive(input,ctx.RequestAborted);
             }
+            case "/api/bridge/live-open":return await OpenLive(ctx);
+            case "/api/bridge/live-close":{
+                var command=await DeskServer.Body<LiveAction>(ctx,1024);
+                RequireLive(command.Id);
+                EndLive();
+                return new{ok=true};
+            }
+            case "/api/bridge/live-preview":return await PreviewLive(ctx);
             case "/api/bridge/preview":
             case "/api/bridge/refresh":{
                 pending=null;
@@ -238,6 +248,11 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 if(pending==null||action.Ticket==null||!Util.Eq(action.Ticket,pending.Ticket))
                     throw new DeskError("미리 보기가 만료되었습니다. 새로 읽은 뒤 다시 확인하세요.",409);
                 var item=pending;
+                if(item.Input?.SessionId is { } sessionId){
+                    RequireLive(sessionId);
+                    if(action.Remember||action.Minutes!=0)throw LiveCannotSave();
+                    if(File.Exists(SavedPath))throw SavedConnection();
+                }
                 if(!Interval(action.Minutes)||action.Minutes!=0&&(!action.Remember||item.Input==null||!item.Preview.Source.Consistent))
                     throw new DeskError("일정한 간격으로 읽으려면 연결을 저장하고 읽기 조건을 확인하세요.");
                 if(item.Preview.Matches.Count>0&&!action.ConfirmMatches)
@@ -248,11 +263,12 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 pending=null;
                 string? warning=null;
                 issue=null;manualWarning=false;Schedule(0);
+                if(item.Input?.SessionId==null)EndLive();
                 try{
                     if(item.Input!=null&&action.Remember){
                         Save(item.Input,item.Preview.Source.Site,action.Minutes);
                         Schedule(action.Minutes);
-                    }else if(File.Exists(SavedPath)){
+                    }else if(item.Input?.SessionId==null&&File.Exists(SavedPath)){
                         if(item.Input!=null)File.Delete(SavedPath);
                         else Save(Load(),item.Preview.Source.Site,0);
                     }
@@ -265,7 +281,7 @@ internal sealed class BridgeManager(Store store,SourceLocator locator,BackupPick
                 return new{ok=true};
             }
             case "/api/bridge/forget":
-                Schedule(0);issue=null;
+                EndLive();Schedule(0);issue=null;
                 if(File.Exists(SavedPath))File.Delete(SavedPath);
                 pending=null;return new{ok=true};
             case "/api/bridge/cancel":{

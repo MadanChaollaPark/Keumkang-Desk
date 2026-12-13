@@ -21,7 +21,9 @@ internal sealed class LocalSession
     }
     static bool Valid(int n)=>n is 0 or 5 or 10 or 15 or 30 or 60;
     double Left()=>timeout*60-Stopwatch.GetElapsedTime(touched).TotalSeconds;
-    void Renew(){token=Util.Secret();touched=Stopwatch.GetTimestamp();}
+    long generation;
+    public long Generation {get{lock(gate){Expire();return generation;}}}
+    void Renew(){token=Util.Secret();touched=Stopwatch.GetTimestamp();generation++;}
     void Expire(){if(timeout>0&&Left()<=0)Renew();}
     public string Open()
     {
