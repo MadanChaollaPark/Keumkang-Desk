@@ -112,7 +112,11 @@ try {
         Register-DeskTest idle
         Register-DeskTest repeat-clock
         Register-DeskTest cluster @('30','75')
-        if ($Database) { Register-DeskTest periodic; Register-DeskTest opening }
+        if ($Database) {
+            Register-DeskTest live-expiry
+            Register-DeskTest periodic
+            Register-DeskTest opening
+        }
         $soak = Join-Path $root ('artifacts\endurance-' + [guid]::NewGuid().ToString('N'))
         if (!$List) { New-Item -ItemType Directory -Path $soak | Out-Null }
         Register-DeskTest soak @($env:EXE,$soak,'30','90')
