@@ -22,12 +22,14 @@ internal sealed partial class BridgeManager
     {
         proposal=null;
         live=null;
+        selections.Clear();
         if(pending?.Input?.SessionId!=null)pending=null;
     }
     void ExpireLive()
     {
         if(live is { } current&&!Valid(current.Until,current.Book,current.Generation))EndLive();
         if(proposal is { } p&&!Valid(p.Until,p.Book,p.Generation))proposal=null;
+        if(selections.Count!=0&&selections.Values.All(x=>x.Until<=DateTime.UtcNow))selections.Clear();
     }
     async Task<Readiness> OfferLive(SourceInput input,CancellationToken ct)
     {
@@ -86,6 +88,50 @@ internal sealed partial class BridgeManager
            ((!prior.Site.StartsWith("FILE",StringComparison.Ordinal)&&prior.Site!=target.Site())||
              prior.DatabaseTag!=null&&prior.DatabaseTag!=Import.DatabaseIdentity(target.Database)))throw LiveExpired();
         return target;
+    }
+    // A details request must refer to a recent result from this screen. Hold
+    // only the household key and a digest for detecting a renamed/moved hit.
+    sealed record Selection(string Code,string Table,string Digest,DateTime Until);
+    readonly Dictionary<string,Selection> selections=new(StringComparer.Ordinal);
+    static string Anchor(string table,Dictionary<string,string> row)
+    {
+        string field=table=="sindo1"?"daeju":table=="youngga"?"yirum":"irum";
+        return Util.Dig(row.GetValueOrDefault(field,"")+"\n"+row.GetValueOrDefault("birum",""));
+    }
+    async Task<LivePage> FindLive(LiveQuestion q,CancellationToken ct)
+    {
+        var lease=RequireLive(q.Id);
+        var mode=q.Mode??"";
+        var term=Util.Clean(q.Term,64);
+        Selection? selection=null;
+        if(mode=="family"){
+            if(q.Pick==null||!selections.TryGetValue(q.Pick,out selection)||selection.Until<=DateTime.UtcNow)
+                throw new DeskError("먼저 금강에서 신도를 다시 찾은 뒤 가구를 선택하세요.",409);
+            term=selection.Code;
+        }else{
+            if(term==null||term.Any(char.IsControl)||mode is not ("name" or "number" or "spirit" or "phone"))
+                throw new DeskError("이름, 법명, 가구번호 또는 전화 끝 네 자리를 입력하세요.");
+            if(mode is "name" or "spirit"&&term.Length<2)
+                throw new DeskError("이름이나 법명을 두 글자 이상 입력하세요.");
+            if(mode=="phone"&&(term.Length!=4||!term.All(char.IsAsciiDigit)))
+                throw new DeskError("전화번호의 마지막 네 자리만 입력하세요.");
+        }
+        var result=await MySqlSource.Lookup(ResolveLive(lease),mode,term,ct);
+        RequireLive(q.Id);
+        if(selection!=null){
+            if(result.Groups.Any(group=>group.Rows.Any(r=>r["mcode"]!=selection.Code))||
+                !result.Groups.Any(group=>group.Table==selection.Table&&group.Rows.Any(r=>Anchor(group.Table,r)==selection.Digest)))
+                throw new DeskError("검색한 분의 자료가 달라졌거나 가구에서 확인되지 않습니다. 다시 검색하세요.",409);
+        }else{
+            selections.Clear();
+            foreach(var group in result.Groups)
+                foreach(var row in group.Rows){
+                    var key=Util.Id();
+                    selections[key]=new(row["mcode"],group.Table,Anchor(group.Table,row),DateTime.UtcNow.AddMinutes(5));
+                    row["pick"]=key;
+                }
+        }
+        return result;
     }
     async Task<object> PreviewLive(HttpContext ctx)
     {

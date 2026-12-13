@@ -27,6 +27,7 @@ internal sealed class SourceInput
     internal string? SessionId {get;init;}
     internal string LoginTag()=>Util.Dig(Site()+"\n"+User);
     internal bool EligibleInstalled {get;private set;}
+    internal bool SessionReadApproved {get;private set;}
     public SourceInput Resolve(SourceLocator local)
     {
         var resolved=Installed?local.Connection():(SourceInput)MemberwiseClone();
@@ -54,6 +55,7 @@ internal sealed class SourceInput
         if(((AllowInstalledLegacy||SessionId!=null)&&!resolved.EligibleInstalled)||(AllowInstalledLegacy&&!string.IsNullOrEmpty(Pin)))
             throw new DeskError("기존 금강 방식은 이 PC에 설치한 금강의 단일 DB 설정에서만 사용할 수 있습니다. 설정과 장부를 다시 확인하세요.",409);
         resolved.AllowInstalledLegacy=AllowInstalledLegacy;
+        resolved.SessionReadApproved=SessionId!=null&&AllowInstalledLegacy&&resolved.EligibleInstalled;
         return resolved;
     }
     public string Site()=>SourceLocator.SourceId(Server,Port,Database);
@@ -67,7 +69,7 @@ internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,s
     public string[] Incompatible {get;init;}=[];
 }
 
-internal static class MySqlSource
+internal static partial class MySqlSource
 {
     const int RowLimit=200000;
     const long TextLimit=80L*1024*1024;
@@ -79,16 +81,24 @@ internal static class MySqlSource
         ["keumcld"]=["nalja","memo"],["chuck_memo"]=["mcode","memo"],
         ["sunab"]=["hnum","mcode"],["jeonggi_hs"]=["mcode","hnum"]
     };
-    internal static async Task<LegacySnapshot> Read(SourceInput input,CancellationToken cancel,bool schemaOnly=false)
+    sealed record ReadView(SourceInput Target,MySqlConnection Db,MySqlTransaction Transaction,
+        string[] Tables,Dictionary<string,(string Name,HashSet<string> Fields)> Schema,
+        bool Consistent,bool Legacy,long Estimate,string At);
+    internal static Task<LegacySnapshot> Read(SourceInput input,CancellationToken cancel,bool schemaOnly=false)=>
+        WithSource(input,cancel,165,(view,ct)=>Snapshot(view,ct,schemaOnly));
+    static async Task<T> WithSource<T>(SourceInput input,CancellationToken cancel,int seconds,Func<ReadView,CancellationToken,Task<T>> operation)
     {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        deadline.CancelAfter(TimeSpan.FromSeconds(165));
+        deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
         try{
-            // Always try verified TLS first. Only an explicitly authorized installed
-            // source may retry a server that advertised no TLS at all.
-            try{return await Run(input,deadline.Token,schemaOnly,false);}
+            // Each approved session already made a strict TLS check against this
+            // exact installation. Negotiate on one socket per read from now on.
+            // Preferred still verifies a certificate whenever TLS is advertised.
+            if(input.SessionReadApproved)return await Run(input,deadline.Token,operation,true);
+            // An independent check, including the CLI check, starts in strict mode.
+            try{return await Run(input,deadline.Token,operation,false);}
             catch(DeskError error) when(error.NoTls&&input.AllowInstalledLegacy&&input.EligibleInstalled){
-                return await Run(input,deadline.Token,schemaOnly,true);
+                return await Run(input,deadline.Token,operation,true);
             }
         }catch(DeskError){throw;}
         catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
@@ -138,7 +148,7 @@ internal static class MySqlSource
         }
         return false;
     }
-    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct,bool schemaOnly,bool retryInstalled)
+    static async Task<T> Run<T>(SourceInput input,CancellationToken ct,Func<ReadView,CancellationToken,Task<T>> operation,bool retryInstalled)
     {
         bool pinned=!string.IsNullOrEmpty(input.Pin);
         var config=new MySqlConnectionStringBuilder{
@@ -168,38 +178,52 @@ internal static class MySqlSource
         if(!input.LocalPlain&&!verified&&!legacy)throw new System.Security.Authentication.AuthenticationException("Certificate not verified.");
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
-        var tables=Import.NewTables();
         var wanted=Import.Fields.Keys.Where(t=>SourceScope.Table(input.Scope,t)).ToArray();
         var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
         bool consistent=true;
         long estimate=0;
-        var notes=new List<string>();
-        if(legacy)notes.Add("기존 금강 방식 · 이 연결은 암호화되지 않아 전송 중 자료가 노출되거나 바뀔 수 있습니다. 금강 원본과 대조하세요.");
         var date=Util.Stamp();
-        await using(var meta=db.CreateCommand()){
+        // Read base tables and columns separately. A joined information_schema
+        // scan on older servers can repeat engine statistics for every field.
+        // The intersection below rejects views and case-ambiguous table names.
+        var filter=" WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ("+
+            string.Join(",",wanted.Select((_,i)=>"@t"+i))+")";
+        foreach(bool columns in new[]{false,true}){
+            await using var meta=db.CreateCommand();
             meta.Transaction=tx;
-            // Table names in this query come exclusively from the fixed application allowlist.
-            meta.CommandText="SELECT c.TABLE_NAME,c.COLUMN_NAME,t.ENGINE,t.TABLE_ROWS FROM information_schema.COLUMNS c "+
-                "INNER JOIN information_schema.TABLES t ON t.TABLE_SCHEMA=c.TABLE_SCHEMA AND t.TABLE_NAME=c.TABLE_NAME "+
-                "WHERE c.TABLE_SCHEMA=DATABASE() AND t.TABLE_TYPE='BASE TABLE' AND LOWER(c.TABLE_NAME) IN ("+
-                string.Join(",",wanted.Select((_,i)=>"@t"+i))+")";
+            meta.CommandText=columns?"SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS"+filter:
+                "SELECT TABLE_NAME,ENGINE,TABLE_ROWS FROM information_schema.TABLES"+filter+" AND TABLE_TYPE='BASE TABLE'";
             for(int i=0;i<wanted.Length;i++)meta.Parameters.AddWithValue("@t"+i,wanted[i]);
             await using var read=await meta.ExecuteReaderAsync(ct);
             while(await read.ReadAsync(ct)){
                 var table=read.GetString(0);var name=table.ToLowerInvariant();
                 if(!wanted.Contains(name)||!table.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_'))continue;
-                if(!schema.TryGetValue(name,out var entry)){
-                    entry=(table,new HashSet<string>(StringComparer.Ordinal));schema[name]=entry;
-                    if(!read.IsDBNull(3)&&!(name=="suib"&&SourceScope.Year(input.Scope)!=null))
-                        estimate+=Math.Min(RowLimit,Math.Max(0,read.GetInt64(3)));
-                    if(read.IsDBNull(2)||!read.GetString(2).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
+                if(!columns){
+                    if(!schema.TryAdd(name,(table,new HashSet<string>(StringComparer.Ordinal))))
+                        throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
+                    if(!read.IsDBNull(2)&&!(name=="suib"&&SourceScope.Year(input.Scope)!=null))
+                        estimate+=Math.Min(RowLimit,Math.Max(0,read.GetInt64(2)));
+                    if(read.IsDBNull(1)||!read.GetString(1).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
+                }else if(schema.TryGetValue(name,out var entry)){
+                    if(entry.Name!=table)throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
+                    entry.Fields.Add(read.GetString(1).ToLowerInvariant());
                 }
-                if(entry.Name!=table)throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
-                entry.Fields.Add(read.GetString(1).ToLowerInvariant());
             }
         }
         if(!schema.ContainsKey("sindo1")&&!schema.ContainsKey("sindo2"))
             throw new DeskError("금강 신도 장부를 찾지 못했습니다. 장부와 읽기 권한을 확인하세요.");
+        var view=new ReadView(input,db,tx,wanted,schema,consistent,legacy,estimate,date);
+        var response=await operation(view,ct);
+        if(tx.Connection!=null)await tx.RollbackAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return response;
+    }
+    static async Task<LegacySnapshot> Snapshot(ReadView view,CancellationToken ct,bool schemaOnly)
+    {
+        var (input,db,tx,wanted,schema,consistent,legacy,estimate,date)=view;
+        var tables=Import.NewTables();
+        var notes=new List<string>();
+        if(legacy)notes.Add("기존 금강 방식 · 이 연결은 암호화되지 않아 전송 중 자료가 노출되거나 바뀔 수 있습니다. 금강 원본과 대조하세요.");
         if(!consistent)notes.Add("일부 표는 읽는 도중 바뀔 수 있습니다. 금강 입력을 멈춘 뒤 건수를 대조하세요. 자동 반영은 중지됩니다.");
         if(schemaOnly){
             var match=new Dictionary<string,int>();
@@ -213,7 +237,7 @@ internal static class MySqlSource
                 await using var empty=await check.ExecuteReaderAsync(ct);
                 match[key]=projection.Columns.Length;
             }
-            await tx.RollbackAsync(ct);
+            if(input.EligibleInstalled)await ValidateLookup(view,ct);
             return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent){
                 LegacyTransport=legacy,Large=estimate>RowLimit*3/4,
                 Unavailable=wanted.Where(t=>!schema.ContainsKey(t)).ToArray(),

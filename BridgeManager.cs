@@ -181,6 +181,8 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                 return new{ok=true};
             }
             case "/api/bridge/live-preview":return await PreviewLive(ctx);
+            case "/api/bridge/live-find":
+                return await FindLive(await DeskServer.Body<LiveQuestion>(ctx,1024),ctx.RequestAborted);
             case "/api/bridge/preview":
             case "/api/bridge/refresh":{
                 pending=null;

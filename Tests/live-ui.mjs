@@ -26,9 +26,9 @@ await withMaria(async({seed,query,client})=>{
   await has(/전송 중/);await action('close');
   await action('bridgeConnect');await send();await has(/전송 중/);await action('close');
   await snap('start');await action('liveStart');
-  await has(/전송 중/);assert(!await risk.isChecked());await send();
+  await has(/전송 중/);assert(!await risk.isChecked());await snap('warning');await send();
   assert(!(await api('status')).bridgeOptions.live);
-  await snap('warning');await risk.check();await send();await has(/인식한 표.*6개/);
+  await risk.check();await send();await has(/인식한 표.*6개/);
   assert((await api('status')).bridgeOptions.live.legacy);
   assert.equal((await api('state')).rows.length,0);
   await snap('ready');

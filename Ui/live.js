@@ -62,11 +62,13 @@ actions.liveStart=async()=>{
 };
 function showLiveDesk(live,check){
  showLayer('금강 실시간 조회',`${liveLabel(live)}
-  ${check?sourceCheckResult(check):''}
+  ${liveFindForm(live)}
+  ${check?`<details class="advanced"><summary>인식한 표 ${check.tables.length}개 · 연결 점검 내역</summary>${sourceCheckResult(check)}</details>`:''}
   ${live.large?'<p class="note warn">행 수가 많아 대조 한도인 20만 행을 넘을 수 있습니다. 범위 변경에서 창구 우선 또는 신도·가족·영가를 선택할 수 있습니다.</p>':''}
   ${!live.consistent?'<p class="note warn">일부 표가 읽는 사이에 바뀔 수 있습니다. 입력을 멈춘 후 대조하세요.</p>':''}
   <p>해주에 가져오려면 최신 자료를 읽고 대조하세요. 직접 반영할 때까지 해주 장부와 다른 창구에는 변화가 없습니다.</p>
-  ${liveChoices(live)}`,btn('닫기','close'))
+  ${liveChoices(live)}`,btn('닫기','close'),'broad','liveFind');
+ bindLiveFind(live)
 }
 actions.livePreview=async()=>{
  const live=S.status.bridgeOptions?.live;
