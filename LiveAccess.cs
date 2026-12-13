@@ -2,7 +2,10 @@ namespace KeumkangDesk;
 
 internal sealed record LiveOffer(string Ticket,string Code,string Scope,bool Legacy);
 internal sealed record LiveAction(string? Id=null,string? Ticket=null,bool ConfirmRisk=false);
-internal sealed record LiveStatus(string Id,string Code,string Scope,string Until,bool Legacy,bool Large,bool Consistent);
+internal sealed record LiveStatus(string Id,string Code,string Scope,string Until,bool Legacy,bool Large,bool Consistent)
+{
+    public string[]? Desks {get;init;}
+}
 
 // Only the main Windows screen can accept an offer. Never retain a password,
 // a raw address, or a grant to use an old connection in the book or on disk.
@@ -17,11 +20,13 @@ internal sealed partial class BridgeManager
     static DeskError SavedConnection()=>new("저장된 연결이 있습니다. ‘지금 갱신’을 사용하세요. 기존 금강 방식이 꼭 필요하면 먼저 저장한 연결 정보를 확인하고 지워 주세요.",409);
     bool Valid(DateTime until,string book,long generation)=>
         DateTime.UtcNow<until&&book==store.Instance&&generation==screen.Generation;
-    LiveStatus? LiveOptions()=>live is { } current&&Valid(current.Until,current.Book,current.Generation)?current.Status:null;
+    LiveStatus? LiveOptions()=>live is { } current&&Valid(current.Until,current.Book,current.Generation)?
+        current.Status with {Desks=grants.Where(kv=>kv.Value.Session==current).Select(kv=>kv.Key).ToArray()}:null;
     internal void EndLive()
     {
         proposal=null;
         live=null;
+        StopLookupSharing();
         selections.Clear();
         if(pending?.Input?.SessionId!=null)pending=null;
     }
@@ -71,7 +76,7 @@ internal sealed partial class BridgeManager
             legacy,check.Large,check.Consistent);
         EndLive();
         live=new(status,p.Input,until,p.Book,p.Generation);
-        return new{check,live=status};
+        return new{check,live=LiveOptions()};
     }
     LiveSession RequireLive(string? id)
     {
@@ -98,14 +103,15 @@ internal sealed partial class BridgeManager
         string field=table=="sindo1"?"daeju":table=="youngga"?"yirum":"irum";
         return Util.Dig(row.GetValueOrDefault(field,"")+"\n"+row.GetValueOrDefault("birum",""));
     }
-    async Task<LivePage> FindLive(LiveQuestion q,CancellationToken ct)
+    async Task<LivePage> FindLive(LiveQuestion q,CancellationToken ct,Dictionary<string,Selection>? remote=null)
     {
+        var choices=remote??selections;
         var lease=RequireLive(q.Id);
         var mode=q.Mode??"";
         var term=Util.Clean(q.Term,64);
         Selection? selection=null;
         if(mode=="family"){
-            if(q.Pick==null||!selections.TryGetValue(q.Pick,out selection)||selection.Until<=DateTime.UtcNow)
+            if(q.Pick==null||!choices.TryGetValue(q.Pick,out selection)||selection.Until<=DateTime.UtcNow)
                 throw new DeskError("먼저 금강에서 신도를 다시 찾은 뒤 가구를 선택하세요.",409);
             term=selection.Code;
         }else{
@@ -123,11 +129,11 @@ internal sealed partial class BridgeManager
                 !result.Groups.Any(group=>group.Table==selection.Table&&group.Rows.Any(r=>Anchor(group.Table,r)==selection.Digest)))
                 throw new DeskError("검색한 분의 자료가 달라졌거나 가구에서 확인되지 않습니다. 다시 검색하세요.",409);
         }else{
-            selections.Clear();
+            choices.Clear();
             foreach(var group in result.Groups)
                 foreach(var row in group.Rows){
                     var key=Util.Id();
-                    selections[key]=new(row["mcode"],group.Table,Anchor(group.Table,row),DateTime.UtcNow.AddMinutes(5));
+                    choices[key]=new(row["mcode"],group.Table,Anchor(group.Table,row),DateTime.UtcNow.AddMinutes(5));
                     row["pick"]=key;
                 }
         }

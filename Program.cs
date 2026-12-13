@@ -205,7 +205,7 @@ internal sealed class DeskServer
         string? shutdown=quiet?session.Open():null;
         var source=new SourceLocator(quiet?store.Folder:null);
         var picker=new BackupPicker(quiet?store.Folder:null);
-        var transfer=new BridgeManager(store,source,picker,session);
+        var transfer=new BridgeManager(store,source,picker,session,net);
         primaryBridge=transfer;
         var portable=new PortableCopy(store,quiet);
         var kits=new DeskKits(store,net,quiet);
@@ -302,9 +302,10 @@ internal sealed class DeskServer
                     string? comparison=cmd.Op switch{
                         "connect"=>source.LocalCode(),"batch" or "invite"=>ShareCode(),_=>null
                     };
-                    if(cmd.Op=="stop")shift.Change(0);
+                    if(cmd.Op=="stop"){shift.Change(0);transfer.StopLookupSharing();}
                     if(cmd.Op=="batch")return Results.Bytes(net.CreateBatch(cmd,comparison),"application/zip","Haeju-invitations.zip");
                     var result=await net.Manage(cmd,Remote,comparison);
+                    if(cmd.Op=="revoke"&&cmd.Id!=null)transfer.RevokeLookup(cmd.Id);
                     if(net.IsClient){portable.OnPaired();store.ForgetList();transfer.EndLive();}
                     return Json(result);
                 }
@@ -513,6 +514,13 @@ internal sealed class DeskServer
         var who=net.Authorize(ctx.Request.Headers.Authorization.ToString(),pending:ctx.Request.Headers["X-Haeju-Pending"].ToString());
         if(who==null)throw new DeskError("이 PC의 연결이 해제되었습니다. 주 PC에 새 초대 파일을 요청해 주세요.",403);
         if(ctx.Request.Path=="/api/pairing"&&HttpMethods.IsGet(ctx.Request.Method))return Json(new Sharing.PairStatus(who.Name,who.ViewOnly,who.CounterOnly,who.MaskContacts));
+        if(ctx.Request.Path=="/api/live-desk"&&HttpMethods.IsPost(ctx.Request.Method)){
+            if(demo||primaryBridge is not { } transfer||!net.MayUseLookup(who.Id))
+                throw new DeskError("이 창구에는 금강 원본 조회 권한이 없습니다.",403);
+            if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
+                throw new DeskError("장부를 다시 확인하세요.",409);
+            return Json(await transfer.DeskLookup(who.Id,await Body<LiveQuestion>(ctx,1024),ctx.RequestAborted));
+        }
         if(who.ViewOnly&&!HttpMethods.IsGet(ctx.Request.Method)&&ctx.Request.Path!="/api/list-find")throw new DeskError("조회 전용 창구입니다. 주 PC에 문의하세요.",403);
         return await Data(ctx,who.Name,false,who.CounterOnly,who.MaskContacts);
     });

@@ -57,10 +57,11 @@ function bindLiveFind(live){
   const at=++revision;
   send.disabled=true;out.innerHTML='<p class="hint">금강에서 확인하는 중…</p>';
   try{
-   const data=await api('bridge/live-find',{id:live.id,...payload});
+   const data=await api(live.desk?'live-desk':'bridge/live-find',{id:live.id,...payload});
    if(at===revision&&form.isConnected)return data
   }catch(e){
    if(at!==revision||!form.isConnected)return;
+   if(live.desk&&e.status===403){closeLayer(true);toast('금강 원본 조회 권한을 확인하세요.',true);return}
    out.innerHTML='<p class="note warn">지금 확인하지 못했습니다. 해주 장부는 그대로입니다. 연결과 조회 시간을 확인한 후 다시 검색하세요.</p>';
    problem(e)
   }finally{send.disabled=false}
@@ -87,7 +88,7 @@ function bindLiveFind(live){
    <p class="hint">${esc(scopeLabel(live.scope))} · 가구번호로 연결된 표만 표시합니다. 행사·수납·입출금이 겹칠 수 있습니다. 합산하거나 중복 수납하지 마세요.</p>
    ${liveSections(result)}<button type="button" class="btn" id="liveAgain">검색 결과 다시 찾기</button>`;
   $('#liveReload').onclick=()=>family(hit);$('#liveAgain').onclick=()=>form.requestSubmit();
-  out.querySelector('.liveTime').scrollIntoView({block:'nearest'})
+  out.querySelector('.liveTime').scrollIntoView({block:'start'})
  }
  form.onsubmit=async e=>{
   e.preventDefault();

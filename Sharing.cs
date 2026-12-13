@@ -49,6 +49,11 @@ internal sealed partial class Sharing
         }catch{throw new DeskError("PC 연결 정보를 확인할 수 없습니다. 빈 장부로 대신 시작하지 않았습니다. 같은 Windows 사용자로 열고 주 PC에서 연결 상태를 확인하세요.");}
     }
     public bool IsClient {get{lock(gate)return config.Client!=null;}}
+    internal bool MayUseLookup(string id)
+    {
+        lock(gate)return host!=null&&config.Client==null&&config.Peers.Any(p=>p.Id==id&&
+            !p.ViewOnly&&!p.CounterOnly&&!p.MaskContacts&&p.BookCheck!="different");
+    }
     public bool IsHosting {get{lock(gate)return host!=null;}}
     public string Operator {get{lock(gate)return config.Client?.Name??"주 PC";}}
     void WriteFile(string name,byte[] data){
@@ -252,7 +257,7 @@ internal sealed partial class Sharing
     }
     public async Task<IResult> Forward(HttpContext ctx,bool pending){
         var r=ctx.Request;
-        if(!(((r.Path=="/api/state"||r.Path=="/api/pairing")&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work"||r.Path=="/api/list-find"||r.Path=="/api/check-receipts")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
+        if(!(((r.Path=="/api/state"||r.Path=="/api/pairing")&&r.Method=="GET")||((r.Path=="/api/save"||r.Path=="/api/work"||r.Path=="/api/list-find"||r.Path=="/api/live-desk"||r.Path=="/api/check-receipts")&&r.Method=="POST")))throw new DeskError("이 작업은 주 PC에서만 가능합니다.",403);
         HttpClient proxy;
         lock(gate)proxy=client??throw new DeskError("연결이 중단되었습니다.",409);
         using var request=new HttpRequestMessage(new HttpMethod(r.Method),ReleaseInfo.Route+r.Path.Value+r.QueryString.Value);

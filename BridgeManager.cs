@@ -9,7 +9,7 @@ internal sealed record ExportCopy(string Name,string Password);
 
 // This object is owned by the main desk and invoked under the shared management gate.
 // The client can request a fresh read, never supply SQL or a file path.
-internal sealed partial class BridgeManager(Store store,SourceLocator locator,BackupPicker picker,LocalSession screen)
+internal sealed partial class BridgeManager(Store store,SourceLocator locator,BackupPicker picker,LocalSession screen,Sharing network)
 {
     sealed record Pending(string Ticket,DateTime Expires,BridgeBatch Preview,SourceInput? Input);
     Pending? pending;
@@ -174,6 +174,7 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                 return await OfferLive(input,ctx.RequestAborted);
             }
             case "/api/bridge/live-open":return await OpenLive(ctx);
+            case "/api/bridge/live-share":return GrantLookup(await DeskServer.Body<LiveShare>(ctx,4096));
             case "/api/bridge/live-close":{
                 var command=await DeskServer.Body<LiveAction>(ctx,1024);
                 RequireLive(command.Id);

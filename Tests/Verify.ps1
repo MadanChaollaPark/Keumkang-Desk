@@ -66,11 +66,14 @@ try {
         Register-DeskTest live-session
         Register-DeskTest live-find
         Register-DeskTest live-repeat
+        if ($OfficeSeats -ge 3 -and $AlternateDeskExecutable) { Register-DeskTest live-office @("$OfficeSeats",$AlternateDeskExecutable) }
+        elseif ($OfficeSeats -ge 3) { Register-DeskTest live-office @("$OfficeSeats") }
+        else { Register-DeskTest live-office }
         Register-DeskTest tls-dump
         Register-DeskTest serial-live
         Register-DeskTest transition-route
         Register-DeskTest source-scope
-        if ($Browser) { foreach ($name in 'mysql-ui','live-ui','live-find-ui','source-check','source-outage','catalog','legacy-voids') { Register-DeskTest $name } }
+        if ($Browser) { foreach ($name in 'mysql-ui','live-ui','live-find-ui','live-share-ui','source-check','source-outage','catalog','legacy-voids') { Register-DeskTest $name } }
     }
     if ($Scale) {
         Register-DeskTest interrupted-postings
