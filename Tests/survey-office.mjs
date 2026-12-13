@@ -22,7 +22,7 @@ for(let i=1;i<=20;i++){
  const first=cmd();assert.equal(first.status,0);
  const raw=fs.readFileSync(target,'utf8'),data=JSON.parse(raw);
  assert.equal(data.desk,i);assert.equal(data.version,2);
- assert.equal(data.data.app,i===1?'x64':'x86');assert.equal(data.data.release,'2.1.1');
+ assert.equal(data.data.app,i===1?'x64':'x86');assert.equal(data.data.release,process.env.HAEJU_VERIFY_RELEASE||'2.1.1');
  if(i===9||i===15){assert.equal(data.data.copies,1);assert.equal(data.data.externalBackup,true)}
  assert(!/fictional|\.invalid|training|synthetic|MAINCOM|backup_|marker|\.ini|\\|localhost/i.test(raw));
  if(i===2||i===9){assert.notEqual(cmd(3).status,0);assert.equal(fs.readFileSync(target,'utf8'),raw)}

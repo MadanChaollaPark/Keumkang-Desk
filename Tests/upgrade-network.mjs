@@ -3,6 +3,9 @@ import {temp,launchDesk,nonce} from './fixture.mjs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
+const currentVersion=fs.readFileSync(new URL('../KeumkangDesk.csproj',import.meta.url),'utf8').match(/<Version>([0-9.]+)<\/Version>/)?.[1];
+assert(currentVersion);
 import {createServer} from 'node:net';
 assert(process.argv[2]);
 const old=path.resolve(process.argv[2]);
@@ -49,7 +52,7 @@ try{
  await late.save(write,{},426);
  await unchanged(updated);
  const status=await updated.api('status');
- assert.match(status.release,/^2\.1\./);assert.match(status.architecture,/^x(64|86)$/);
+ assert.equal(status.release,currentVersion);assert.match(status.architecture,/^x(64|86)$/);
  const peers=status.network.peers;
  assert(peers.find(x=>x.name==='나중 갱신').versionMismatch);
  assert.equal(peers.find(x=>x.name==='먼저 갱신').release,status.release);
@@ -61,5 +64,5 @@ try{
  const ticket=await updated.api('network',{op:'invite',name:'등록 연습'});
  await spare.api('network',{op:'connect',data:ticket.ticket});
  assert.equal((await spare.state()).version,2);
- console.log('PASS both orders of upgrading a paired 2.0 office, active version check, incompatible tickets refused before enrolment, old and new writers segregated, preserved registration and exact version reporting')
+ console.log('PASS both orders of upgrading a paired office, active version check, incompatible tickets refused before enrolment, old and new writers segregated, preserved registration and exact version reporting')
 }finally{await Promise.all([...running].map(d=>d.stop()))}
