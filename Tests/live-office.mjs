@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const count=Number(process.argv[2]||4);
 assert(Number.isInteger(count)&&count>=3&&count<=20);
-const other=process.argv[3]||process.env.EXE;
+const other=process.argv[3]||process.env.HAEJU_ALT_DESK||process.env.EXE;
 async function batch(tasks){
  const finished=await Promise.allSettled(tasks);
  for(const item of finished)if(item.status==='rejected')throw item.reason;

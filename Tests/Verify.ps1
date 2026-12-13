@@ -4,6 +4,7 @@ param(
     [string] $Executable = 'dist\Haeju.exe',
     [string] $PriorExecutable,
     [string] $Haeju20Executable,
+    [string] $Haeju211Executable,
     [switch] $Browser,
     [switch] $Database,
     [switch] $Printing,
@@ -18,6 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $previous = $env:EXE
 $beforePrint = $env:PRINT_CHECK
+$beforeDesk = $env:HAEJU_ALT_DESK
 $initial = Get-Location
 try {
     Set-Location -LiteralPath $root
@@ -32,6 +34,9 @@ try {
         if (!(Test-Path -LiteralPath $env:EXE -PathType Leaf)) { throw 'Haeju executable missing' }
         if ($PriorExecutable) { $PriorExecutable = (Resolve-Path -LiteralPath $PriorExecutable).Path }
         if ($Haeju20Executable) { $Haeju20Executable = (Resolve-Path -LiteralPath $Haeju20Executable).Path }
+        if ($Haeju211Executable) { $Haeju211Executable = (Resolve-Path -LiteralPath $Haeju211Executable).Path }
+        if ($AlternateDeskExecutable) { $AlternateDeskExecutable = (Resolve-Path -LiteralPath $AlternateDeskExecutable).Path }
+        $env:HAEJU_ALT_DESK = $AlternateDeskExecutable
         if ($Database -and (!$env:MARIADB_BIN -or !(Test-Path -LiteralPath (Join-Path $env:MARIADB_BIN 'mariadb-dump.exe')))) {
             throw 'Set MARIADB_BIN to the private MariaDB test bin directory'
         }
@@ -54,6 +59,7 @@ try {
         Register-DeskTest upgrade-2 @($Haeju20Executable)
         Register-DeskTest upgrade-network @($Haeju20Executable)
     }
+    if ($Haeju211Executable) { Register-DeskTest upgrade-network @($Haeju211Executable) }
     if ($Browser) {
         foreach ($name in 'flow','payment-race-ui','duplicate-posting-ui','bridge-ui','data-proof','sheet-review-ui','kumgang-list-ui','registers-ui','coverage-ui','survey','day-proof','source-scope-ui','guide-images','books','external','backup-compare','dated','issues','member-link-ui','busy-transition','invitations-ui','invitation-check','desk-kits','waiting-desk','limited-counter','masked-counter','active-revoke','shift','setup','reconnect','shortcuts','screen','reading','paging-ui','search-ui','search-refresh','members-ui','modum','contacts','events-ui','enroll-review-ui','roster-ui','counter-ui','counter-source','lesson','counter-watch-ui','form-retry','rollover','restore-counter','desk-trail','emergency-ui','dates-ui','memorial-days','subscriptions-ui','finance-ui','handover-ui','budgets-ui','statement','overlap','receipts-ui','papers','recital','recovery-ui','rescue-ui','portable-ui','repeat-ui','office-check-ui') {
             Register-DeskTest $name
@@ -62,6 +68,7 @@ try {
     if ($Printing) { Register-DeskTest guide-pdf }
     if ($Database) {
         Register-DeskTest mysql
+        if ($Haeju211Executable) { Register-DeskTest live-upgrade @($Haeju211Executable) }
         Register-DeskTest installed-legacy
         Register-DeskTest live-session
         Register-DeskTest live-recovery
@@ -94,7 +101,6 @@ try {
         Register-DeskTest kit-office @("$OfficeSeats")
         $continuity = $OfficeSeats -ge 4 -and ($OfficeSeats % 2) -eq 0
         if ($AlternateDeskExecutable) {
-            if (!$List) { $AlternateDeskExecutable = (Resolve-Path -LiteralPath $AlternateDeskExecutable).Path }
             if ($continuity) { Register-DeskTest continuity @("$OfficeSeats",$AlternateDeskExecutable) }
             Register-DeskTest browser-office @("$OfficeSeats",$AlternateDeskExecutable)
         } else {
@@ -127,5 +133,6 @@ try {
 } finally {
     $env:EXE = $previous
     $env:PRINT_CHECK = $beforePrint
+    $env:HAEJU_ALT_DESK = $beforeDesk
     Set-Location -LiteralPath $initial.Path
 }
