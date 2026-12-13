@@ -21,6 +21,9 @@ internal sealed class SourceInput
     public string Scope {get;set;}="all";
     public bool LocalPlain {get;set;}
     public string? ExpectedSite {get;set;}
+    // Neither permission nor eligibility can be supplied by JSON or restored from disk.
+    internal bool AllowInstalledLegacy {get;set;}
+    internal bool EligibleInstalled {get;private set;}
     public SourceInput Resolve(SourceLocator local)
     {
         var resolved=Installed?local.Connection():(SourceInput)MemberwiseClone();
@@ -40,12 +43,19 @@ internal sealed class SourceInput
             throw new DeskError("암호화 예외는 이 PC의 127.0.0.1 또는 ::1 서버에만 적용됩니다. 외부 서버에는 인증서가 필요합니다.");
         if(ExpectedSite!=null&&ExpectedSite!=resolved.Site())
             throw new DeskError("저장한 장부와 금강 연결 대상이 다릅니다. 전환을 중지하고 장부 코드를 확인해 주세요.",409);
+        resolved.EligibleInstalled=Installed&&!LocalPlain&&string.IsNullOrEmpty(Pin)&&Minutes==0&&
+            string.IsNullOrEmpty(Server)&&string.IsNullOrEmpty(Database)&&string.IsNullOrEmpty(User)&&
+            string.IsNullOrEmpty(Password)&&Port==3306&&local.MatchesInstallation(resolved);
+        if(AllowInstalledLegacy&&!resolved.EligibleInstalled)
+            throw new DeskError("기존 금강 방식은 이 PC에 설치한 금강의 단일 DB 설정에서만 사용할 수 있습니다. 설정과 장부를 다시 확인하세요.",409);
+        resolved.AllowInstalledLegacy=AllowInstalledLegacy;
         return resolved;
     }
     public string Site()=>SourceLocator.SourceId(Server,Port,Database);
 }
 internal sealed record LegacySnapshot(ImportPlan Plan,string Site,string Scope,string At,bool Live,bool Consistent)
 {
+    public bool LegacyTransport {get;init;}
     public string[] Unavailable {get;init;}=[];
     public string[] Incompatible {get;init;}=[];
 }
@@ -67,7 +77,12 @@ internal static class MySqlSource
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         deadline.CancelAfter(TimeSpan.FromSeconds(165));
         try{
-            return await Run(input,deadline.Token,schemaOnly);
+            // Always try verified TLS first. Only an explicitly authorized installed
+            // source may retry a server that advertised no TLS at all.
+            try{return await Run(input,deadline.Token,schemaOnly,false);}
+            catch(DeskError error) when(error.NoTls&&input.AllowInstalledLegacy&&input.EligibleInstalled){
+                return await Run(input,deadline.Token,schemaOnly,true);
+            }
         }catch(DeskError){throw;}
         catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
         catch(MySqlException ex) when(ex.Number is 1044 or 1045 or 1142 or 1143 or 1227 or 1698){
@@ -99,8 +114,10 @@ internal static class MySqlSource
             return new DeskError("금강 서버가 TLS에 응답했지만 "+cause+" 관리자에게 올바른 주소와 인증서를 요청하거나 SQL 백업을 여세요.",503);
         }
         for(Exception? err=ex;err!=null;err=err.InnerException){
-            if(err.Message.Contains("Server does not support SSL",StringComparison.OrdinalIgnoreCase))
-                return new DeskError("금강 서버가 암호화 연결(TLS)을 제공하지 않습니다. 관리자에게 TLS 지원 주소를 요청하거나 금강에서 만든 SQL 백업을 여세요. 외부 서버에 평문으로 연결하지 않습니다.",503);
+            if(err is MySqlException {ErrorCode:MySqlErrorCode.UnableToConnectToHost,Message:"Server does not support SSL"})
+                return new DeskError("금강 서버가 암호화 연결(TLS)을 제공하지 않습니다. 자동으로 연결하지 않았습니다. 관리자에게 TLS 지원 주소를 요청하거나 금강에서 만든 SQL 백업을 여세요.",503){
+                    NoTls=!pinned
+                };
             if(err.Message.Contains("specified TLS versions",StringComparison.OrdinalIgnoreCase))
                 return new DeskError("금강 서버와 이 PC의 TLS 버전이 맞지 않습니다. 관리자에게 최신 TLS 지원을 요청하거나 SQL 백업을 여세요.",503);
         }
@@ -114,7 +131,7 @@ internal static class MySqlSource
         }
         return false;
     }
-    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct,bool schemaOnly)
+    static async Task<LegacySnapshot> Run(SourceInput input,CancellationToken ct,bool schemaOnly,bool retryInstalled)
     {
         bool pinned=!string.IsNullOrEmpty(input.Pin);
         var config=new MySqlConnectionStringBuilder{
@@ -122,7 +139,7 @@ internal static class MySqlSource
             Pooling=false,AllowPublicKeyRetrieval=false,AllowLoadLocalInfile=false,AllowUserVariables=false,
             ServerRedirectionMode=MySqlServerRedirectionMode.Disabled,
             ConnectionTimeout=10,DefaultCommandTimeout=55,CancellationTimeout=-1,ConnectionProtocol=MySqlConnectionProtocol.Sockets,
-            PersistSecurityInfo=false, SslMode=input.LocalPlain?MySqlSslMode.Disabled:MySqlSslMode.Required
+            PersistSecurityInfo=false, SslMode=input.LocalPlain?MySqlSslMode.Disabled:retryInstalled?MySqlSslMode.Preferred:MySqlSslMode.Required
         };
         await using var db=new MySqlConnection(config.ConnectionString);
         // Require either a matching operator-verified certificate fingerprint
@@ -140,7 +157,8 @@ internal static class MySqlSource
         catch(Exception e) when(!input.LocalPlain&&(rejected!=null||TransportIssue(e))){
             throw TransportFailure(e,pinned,rejected);
         }
-        if(!input.LocalPlain&&!verified)throw new System.Security.Authentication.AuthenticationException("Certificate not verified.");
+        bool legacy=retryInstalled&&!verified&&rejected==null;
+        if(!input.LocalPlain&&!verified&&!legacy)throw new System.Security.Authentication.AuthenticationException("Certificate not verified.");
         // Read-only is enforced server-side as well as by the fixed SELECT statements below.
         await using var tx=await db.BeginTransactionAsync(IsolationLevel.RepeatableRead,true,ct);
         var tables=Import.NewTables();
@@ -148,6 +166,7 @@ internal static class MySqlSource
         var schema=new Dictionary<string,(string Name,HashSet<string> Fields)>();
         bool consistent=true;
         var notes=new List<string>();
+        if(legacy)notes.Add("기존 금강 방식 · 이 연결은 암호화되지 않아 전송 중 자료가 노출되거나 바뀔 수 있습니다. 금강 원본과 대조하세요.");
         var date=Util.Stamp();
         await using(var meta=db.CreateCommand()){
             meta.Transaction=tx;
@@ -176,10 +195,17 @@ internal static class MySqlSource
             var match=new Dictionary<string,int>();
             foreach(var key in wanted){
                 if(!schema.TryGetValue(key,out var fields)||!Necessary[key].All(fields.Fields.Contains))continue;
-                match[key]=Import.Fields[key].Count(fields.Fields.Contains);
+                var projection=Projection(key,fields.Fields);
+                await using var check=db.CreateCommand();
+                check.Transaction=tx;
+                // Test SELECT permission, names and character conversion without reading any rows.
+                check.CommandText="SELECT "+projection.Sql+" FROM \u0060"+fields.Name+"\u0060 LIMIT 0";
+                await using var empty=await check.ExecuteReaderAsync(ct);
+                match[key]=projection.Columns.Length;
             }
             await tx.RollbackAsync(ct);
             return new LegacySnapshot(new ImportPlan("금강 DB 점검","",[],match,notes),input.Site(),input.Scope,date,true,consistent){
+                LegacyTransport=legacy,
                 Unavailable=wanted.Where(t=>!schema.ContainsKey(t)).ToArray(),
                 Incompatible=wanted.Where(t=>schema.ContainsKey(t)&&!match.ContainsKey(t)).ToArray()
             };
@@ -195,8 +221,7 @@ internal static class MySqlSource
                 throw new DeskError($"{t} 표의 필수 열이 다릅니다. SQL 백업의 버전을 확인하세요.");
             // Project only known business columns. No views, SQL file contents or input identifiers.
             inventory.Describe(t,table.Fields,true);
-            var columns=Import.Fields[t].Where(table.Fields.Contains).Order(StringComparer.Ordinal).ToArray();
-            string select=string.Join(",",columns.Select(x=>"CAST(\u0060"+x+"\u0060 AS CHAR CHARACTER SET utf8mb4)"));
+            var (columns,select)=Projection(t,table.Fields);
             await using var cmd=db.CreateCommand();cmd.Transaction=tx;
             string filter="";
             if(t=="suib"&&SourceScope.Year(input.Scope) is { } year){
@@ -223,6 +248,11 @@ internal static class MySqlSource
         var site=input.Site();
         var plan=Import.MapLegacy(tables,"금강 DB · 읽기 전용",Util.Dig(site+"|"+date+"|"+Util.Id()),notes)
             with {DatabaseTag=Import.DatabaseIdentity(input.Database)};
-        return new LegacySnapshot(plan with {Coverage=inventory.Report(plan,input.Scope)},site,input.Scope,date,true,consistent);
+        return new LegacySnapshot(plan with {Coverage=inventory.Report(plan,input.Scope)},site,input.Scope,date,true,consistent){LegacyTransport=legacy};
+    }
+    static (string[] Columns,string Sql) Projection(string table,HashSet<string> fields)
+    {
+        var columns=Import.Fields[table].Where(fields.Contains).Order(StringComparer.Ordinal).ToArray();
+        return (columns,string.Join(",",columns.Select(x=>"CAST(\u0060"+x+"\u0060 AS CHAR CHARACTER SET utf8mb4)")));
     }
 }

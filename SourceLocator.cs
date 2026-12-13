@@ -59,6 +59,20 @@ internal sealed class SourceLocator(string? fixtureFolder)
         return new SourceInput{Server=d.GetValueOrDefault("SERVER",""),Port=port,Database=d.GetValueOrDefault("DB",""),
             User=d.GetValueOrDefault("UID",""),Password=d.GetValueOrDefault("PWD","")};
     }
+    // A legacy connection is never an arbitrary address or a redirected installation.
+    // Require the complete, unambiguous DB section used by the installed application.
+    internal bool MatchesInstallation(SourceInput target)
+    {
+        if(Alternative||!System.Net.IPAddress.TryParse(target.Server,out var ip)||
+           ip.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork||ip.ToString()!=target.Server||
+           ip.Equals(System.Net.IPAddress.Any)||ip.GetAddressBytes()[0]>=224)return false;
+        try{
+            var db=ReadSection("DB","SERVER","PORT","DB","UID","PWD");
+            return db.Count==5&&db["SERVER"]==target.Server&&db["DB"]==target.Database&&
+                db["UID"]==target.User&&db["PWD"]==target.Password&&
+                db["PORT"]==target.Port.ToString(CultureInfo.InvariantCulture);
+        }catch(DeskError){return false;}
+    }
     // Only a hint about where an operator may find the standard external
     // backup menu. Never grant access, change a setting or invoke a backup.
     internal bool? ExternalBackup()

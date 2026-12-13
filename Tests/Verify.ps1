@@ -62,6 +62,7 @@ try {
     if ($Printing) { Register-DeskTest guide-pdf }
     if ($Database) {
         Register-DeskTest mysql
+        Register-DeskTest installed-legacy
         Register-DeskTest tls-dump
         Register-DeskTest serial-live
         Register-DeskTest transition-route

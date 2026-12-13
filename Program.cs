@@ -21,7 +21,7 @@ internal static class Program
         if(args.Contains("--survey"))return demo?2:OfficeSurvey.Run(Arg("--data"),quiet,Arg("--report"),Arg("--desk"));
         if(args.Contains("--check-source")){
             if(demo||quiet&&Arg("--data")==null)return 2;
-            return Readiness.Report(new SourceLocator(quiet?Arg("--data"):null),Arg("--report")).GetAwaiter().GetResult();
+            return Readiness.Report(new SourceLocator(quiet?Arg("--data"):null),Arg("--report"),args.Contains("--allow-installed-legacy")).GetAwaiter().GetResult();
         }
         string folder=Path.GetFullPath(Arg("--data")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KeumkangDesk",demo?"practice":"office"));
         if((quiet && (endpoint==null || Arg("--data")==null)) || (demo && !quiet && Arg("--data")!=null))return 2;

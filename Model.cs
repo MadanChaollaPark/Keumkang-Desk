@@ -9,6 +9,7 @@ namespace KeumkangDesk;
 internal sealed class DeskError(string message, int status=400) : Exception(message)
 {
     public int Status { get; }=status;
+    internal bool NoTls {get;init;}
 }
 
 internal static class Util
