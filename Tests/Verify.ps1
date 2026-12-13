@@ -116,6 +116,7 @@ try {
         Register-DeskTest cluster @('30','75')
         if ($Database) {
             Register-DeskTest live-expiry
+            if ($OfficeSeats -eq 20) { Register-DeskTest live-shift @('21','30') }
             Register-DeskTest periodic
             Register-DeskTest opening
         }
