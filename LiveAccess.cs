@@ -129,7 +129,15 @@ internal sealed partial class BridgeManager
             if(mode=="phone"&&(term.Length!=4||!term.All(char.IsAsciiDigit)))
                 throw new DeskError("전화번호의 마지막 네 자리만 입력하세요.");
         }
-        var result=await MySqlSource.Lookup(ResolveLive(lease),mode,term,ct);
+        LivePage result;
+        try{result=await MySqlSource.Lookup(ResolveLive(lease),mode,term,ct);}
+        catch(DeskError error) when(error.Status is 403 or 503 or 504){
+            // A paired lookup can be the first indication of an outage. Warn
+            // all desks without replacing the last reviewed transfer or its date.
+            if(live==lease&&store.SourceInfo is {Mode:"db"} previous&&previous.Site==lease.Input.ExpectedSite)
+                manualWarning=true;
+            throw;
+        }
         RequireLive(q.Id);
         if(selection!=null){
             if(result.Groups.Any(group=>group.Rows.Any(r=>r["mcode"]!=selection.Code))||
