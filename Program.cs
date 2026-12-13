@@ -351,7 +351,10 @@ internal sealed class DeskServer
                     if(HttpMethods.IsGet(r.Method))return Json(books.Recover(store,null));
                     if(HttpMethods.IsPost(r.Method)){
                         if(r.Headers["X-Desk-Instance"].ToString()!=store.Instance)throw new DeskError("복구할 장부를 다시 확인하세요.",409);
-                        return Json(books.Recover(store,await Body<RescueChoice>(ctx,1024)));
+                        var choice=await Body<RescueChoice>(ctx,1024);
+                        var result=books.Recover(store,choice);
+                        if(choice.Confirm)transfer.RestoredBook();
+                        return Json(result);
                     }
                     return Results.NotFound();
                 }finally{manage.Release();}
@@ -441,7 +444,9 @@ internal sealed class DeskServer
                         if(confirm&&form["fingerprint"].ToString() is {Length:>0} digest&&
                             !Util.Eq(digest,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))))
                             throw new DeskError("미리 보기한 백업과 다릅니다. 다시 확인하세요.",409);
-                        return Json(store.Restore(bytes,form["password"].ToString(),confirm));
+                        var result=store.Restore(bytes,form["password"].ToString(),confirm);
+                        if(confirm)transfer.RestoredBook();
+                        return Json(result);
                     }finally{manage.Release();}
                 }
                 var plan=Import.Parse(bytes,Path.GetExtension(file.FileName).TrimStart('.').ToLowerInvariant());

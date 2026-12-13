@@ -22,6 +22,13 @@ internal sealed partial class BridgeManager
         DateTime.UtcNow<until&&book==store.Instance&&generation==screen.Generation;
     LiveStatus? LiveOptions()=>live is { } current&&Valid(current.Until,current.Book,current.Generation)?
         current.Status with {Desks=grants.Where(kv=>kv.Value.Session==current).Select(kv=>kv.Key).ToArray()}:null;
+    // Restore can replace an empty book without changing the Windows folder
+    // or its instance ID. An earlier offer or preview must not follow it.
+    internal void RestoredBook()
+    {
+        EndLive();pending=null;
+        manualWarning=false;issue=null;Schedule(0);
+    }
     internal void EndLive()
     {
         proposal=null;

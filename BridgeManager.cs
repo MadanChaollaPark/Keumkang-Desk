@@ -252,7 +252,8 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                     throw new DeskError("미리 보기가 만료되었습니다. 새로 읽은 뒤 다시 확인하세요.",409);
                 var item=pending;
                 if(item.Input?.SessionId is { } sessionId){
-                    RequireLive(sessionId);
+                    try{ResolveLive(RequireLive(sessionId));}
+                    catch(DeskError){EndLive();throw;}
                     if(action.Remember||action.Minutes!=0)throw LiveCannotSave();
                     if(File.Exists(SavedPath))throw SavedConnection();
                 }

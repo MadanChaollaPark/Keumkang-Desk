@@ -125,7 +125,9 @@ function transfer(op){
    formLayer('반영 전 확인',html,restoring?'복원 실행':'가져오기 실행',async(checked,confirmation)=>{
     if(checked.has('holdOthers'))data.set('holdOthers','yes');else data.delete('holdOthers');
     data.set('confirm','yes');data.set('fingerprint',preview.fingerprint||'');data.set('version',preview.version??0);
-    const result=await api(op,data);if(confirmation.isConnected)closeLayer(true);await sync(true);draw();
+    const result=await api(op,data);if(confirmation.isConnected)closeLayer(true);
+    if(restoring)S.status=await api('status');
+    await sync(true);draw();
     toast(fmt(result.total)+'건을 반영했습니다.'+(result.held?' '+fmt(result.held)+'행은 보류했습니다.':''))
    },'');
    bindOmitted(preview)

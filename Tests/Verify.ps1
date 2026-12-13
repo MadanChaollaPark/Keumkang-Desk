@@ -64,6 +64,7 @@ try {
         Register-DeskTest mysql
         Register-DeskTest installed-legacy
         Register-DeskTest live-session
+        Register-DeskTest live-recovery
         Register-DeskTest live-find
         Register-DeskTest live-repeat
         if ($OfficeSeats -ge 3 -and $AlternateDeskExecutable) { Register-DeskTest live-office @("$OfficeSeats",$AlternateDeskExecutable) }
