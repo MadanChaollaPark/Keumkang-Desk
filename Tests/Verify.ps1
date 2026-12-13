@@ -70,6 +70,7 @@ try {
         Register-DeskTest mysql
         if ($Haeju211Executable) { Register-DeskTest live-upgrade @($Haeju211Executable) }
         Register-DeskTest installed-legacy
+        Register-DeskTest source-headers
         Register-DeskTest live-session
         Register-DeskTest live-recovery
         Register-DeskTest live-outage

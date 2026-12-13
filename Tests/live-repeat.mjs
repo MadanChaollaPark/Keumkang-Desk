@@ -65,6 +65,8 @@ await withMaria(async({query,seed})=>{
     await api('bridge/live-close',{id});
    }
    assert.deepEqual(await state(),before);
+   assert.equal(count("argument LIKE '%information_schema.COLUMNS%' OR argument LIKE '%SHOW COLUMNS%'"),0);
+   assert.equal(count("argument LIKE '%SELECT * FROM%' AND argument NOT LIKE '%LIMIT 0'"),0);
    assert.equal(count("argument REGEXP '(^|;)[[:space:]]*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|LOAD|REPLACE|GRANT|LOCK|CALL|COMMIT)[[:space:];]?'"),0);
    const starts=count("argument LIKE '%START TRANSACTION READ ONLY%'"),ends=count("argument LIKE '%ROLLBACK%'");
    assert.equal(starts,rounds+actions);assert.equal(ends,starts);

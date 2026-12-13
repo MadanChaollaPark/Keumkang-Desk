@@ -50,7 +50,9 @@ export async function withMaria(fn,{tls=false,disableTls=false}={}){
   tlsArgs.push('--ssl-cert='+path.join(run,'db.pem'),'--ssl-key='+path.join(run,'db.key'));
  }
  const log=fs.openSync(path.join(run,'server.log'),'w');
- const srv=spawn(bin('mariadbd'),['--no-defaults','--datadir='+data,'--bind-address=127.0.0.1','--port='+port,'--skip-name-resolve','--local-infile=0','--innodb-buffer-pool-size=32M','--innodb-log-file-size=16M','--max-connections=32',...tlsArgs,'--console'],{windowsHide:true,stdio:['ignore',log,log]});
+ // Concurrent test servers get independent working space for temporary tables.
+ const scratch=path.join(data,'tmp');fs.mkdirSync(scratch);
+ const srv=spawn(bin('mariadbd'),['--no-defaults','--datadir='+data,'--tmpdir='+scratch,'--bind-address=127.0.0.1','--port='+port,'--skip-name-resolve','--local-infile=0','--innodb-buffer-pool-size=32M','--innodb-log-file-size=16M','--max-connections=32',...tlsArgs,'--console'],{windowsHide:true,stdio:['ignore',log,log]});
  fs.closeSync(log);
  const sql=(stmt,reader=false)=>{
   if(srv.exitCode!==null)throw Error('Local database exited');

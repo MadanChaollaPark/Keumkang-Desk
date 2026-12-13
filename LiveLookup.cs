@@ -116,8 +116,10 @@ internal static partial class MySqlSource
     {
         if(!input.EligibleInstalled)throw new DeskError("설치된 금강 장부를 다시 확인하세요.",409);
         return WithSource(input,cancel,28,async (view,ct)=>{
+            var requested=LookupTables(mode);
+            await Describe(view,mode=="family"?[..requested,"hmaster"]:requested,ct);
             var groups=new List<LiveGroup>();
-            foreach(var table in LookupTables(mode)){
+            foreach(var table in requested){
                 if(PlanLookup(view,table,mode,false) is not { } plan)continue;
                 groups.Add(await ReadGroup(view,plan,term,ct));
             }

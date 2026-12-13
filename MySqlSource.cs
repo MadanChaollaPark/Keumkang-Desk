@@ -183,31 +183,23 @@ internal static partial class MySqlSource
         bool consistent=true;
         long estimate=0;
         var date=Util.Stamp();
-        // Read base tables and columns separately. A joined information_schema
-        // scan on older servers can repeat engine statistics for every field.
-        // The intersection below rejects views and case-ambiguous table names.
+        // Identify supported base tables. Never open an unlisted name or a view.
         var filter=" WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ("+
             string.Join(",",wanted.Select((_,i)=>"@t"+i))+")";
-        foreach(bool columns in new[]{false,true}){
+        {
             await using var meta=db.CreateCommand();
             meta.Transaction=tx;
-            meta.CommandText=columns?"SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS"+filter:
-                "SELECT TABLE_NAME,ENGINE,TABLE_ROWS FROM information_schema.TABLES"+filter+" AND TABLE_TYPE='BASE TABLE'";
+            meta.CommandText="SELECT TABLE_NAME,ENGINE,TABLE_ROWS FROM information_schema.TABLES"+filter+" AND TABLE_TYPE='BASE TABLE'";
             for(int i=0;i<wanted.Length;i++)meta.Parameters.AddWithValue("@t"+i,wanted[i]);
             await using var read=await meta.ExecuteReaderAsync(ct);
             while(await read.ReadAsync(ct)){
                 var table=read.GetString(0);var name=table.ToLowerInvariant();
                 if(!wanted.Contains(name)||!table.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_'))continue;
-                if(!columns){
-                    if(!schema.TryAdd(name,(table,new HashSet<string>(StringComparer.Ordinal))))
-                        throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
-                    if(!read.IsDBNull(2)&&!(name=="suib"&&SourceScope.Year(input.Scope)!=null))
-                        estimate+=Math.Min(RowLimit,Math.Max(0,read.GetInt64(2)));
-                    if(read.IsDBNull(1)||!read.GetString(1).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
-                }else if(schema.TryGetValue(name,out var entry)){
-                    if(entry.Name!=table)throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
-                    entry.Fields.Add(read.GetString(1).ToLowerInvariant());
-                }
+                if(!schema.TryAdd(name,(table,new HashSet<string>(StringComparer.Ordinal))))
+                    throw new DeskError("이름이 유사한 표가 여러 개입니다. SQL 백업을 확인하세요.");
+                if(!read.IsDBNull(2)&&!(name=="suib"&&SourceScope.Year(input.Scope)!=null))
+                    estimate+=Math.Min(RowLimit,Math.Max(0,read.GetInt64(2)));
+                if(read.IsDBNull(1)||!read.GetString(1).Equals("InnoDB",StringComparison.OrdinalIgnoreCase))consistent=false;
             }
         }
         if(!schema.ContainsKey("sindo1")&&!schema.ContainsKey("sindo2"))
@@ -218,9 +210,48 @@ internal static partial class MySqlSource
         ct.ThrowIfCancellationRequested();
         return response;
     }
+    // Ask only for headers of the tables used by this operation. A database-wide
+    // column catalogue scan can require on-disk temporary tables on older servers.
+    // Every wildcard is permanently limited to zero rows. Each actual record read
+    // below is a fixed projection. Recheck on each transaction to catch changes.
+    static async Task Describe(ReadView view,string[] required,CancellationToken ct)
+    {
+        var entries=required.Where(view.Schema.ContainsKey).Select(k=>view.Schema[k]).ToArray();
+        if(entries.Length==0)return;
+        static DeskError Changed()=>new("금강 표 구성이 바뀌었습니다. 연결과 자료 범위를 다시 확인하세요.",409);
+        async Task Headers(bool restricted)
+        {
+            await using var meta=view.Db.CreateCommand();
+            meta.Transaction=view.Transaction;
+            meta.CommandText=string.Join(";",entries.Select(t=>restricted?
+                "SHOW COLUMNS FROM "+SqlId(t.Name):"SELECT * FROM "+SqlId(t.Name)+" LIMIT 0"));
+            await using var read=await meta.ExecuteReaderAsync(CommandBehavior.SequentialAccess,ct);
+            for(int i=0;i<entries.Length;i++){
+                if(i!=0&&!await read.NextResultAsync(ct))throw Changed();
+                var fields=entries[i].Fields;
+                fields.Clear();
+                if(restricted){
+                    if(!read.GetName(0).Equals("Field",StringComparison.OrdinalIgnoreCase))throw Changed();
+                    while(await read.ReadAsync(ct))fields.Add(read.GetString(0).ToLowerInvariant());
+                }else{
+                    if(await read.ReadAsync(ct))throw Changed();
+                    for(int j=0;j<read.FieldCount;j++)fields.Add(read.GetName(j).ToLowerInvariant());
+                }
+                if(fields.Count==0)throw Changed();
+            }
+            if(await read.NextResultAsync(ct))throw Changed();
+        }
+        try{await Headers(false);}
+        catch(MySqlException e) when(e.Number is 1142 or 1143){
+            // Column-specific grants can forbid a wildcard even with LIMIT 0.
+            // Request only the names visible to this very same restricted user.
+            await Headers(true);
+        }
+    }
     static async Task<LegacySnapshot> Snapshot(ReadView view,CancellationToken ct,bool schemaOnly)
     {
         var (input,db,tx,wanted,schema,consistent,legacy,estimate,date)=view;
+        await Describe(view,wanted,ct);
         var tables=Import.NewTables();
         var notes=new List<string>();
         if(legacy)notes.Add("기존 금강 방식 · 이 연결은 암호화되지 않아 전송 중 자료가 노출되거나 바뀔 수 있습니다. 금강 원본과 대조하세요.");

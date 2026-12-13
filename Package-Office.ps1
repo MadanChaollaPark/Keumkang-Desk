@@ -12,17 +12,15 @@ param(
     [Parameter(Mandatory)] [string] $ReleaseDirectory,
     [Parameter(Mandatory)] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $X64Sha256,
     [Parameter(Mandatory)] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $X86Sha256,
-    [Parameter(Mandatory)] [string] $Destination
+    [Parameter(Mandatory)] [string] $Destination,
+    [ValidatePattern('^[0-9a-f]{40}$')] [string] $ExpectedCommit = (git -C $PSScriptRoot rev-parse HEAD)
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $version = '2.2.0'
-$commit = 'f6466178b415a3da5eef76614dd3ff0369dd4dce'
+$commit = $ExpectedCommit
+if ($commit -cnotmatch '^[0-9a-f]{40}$') { throw 'Use the exact source commit of the release' }
 $hashes = @{x64=$X64Sha256; x86=$X86Sha256}
-$expected = @{
-    x64='800da9d6ff3f9a021514043a47653ba84a936c9b0b1713637c6746af3a84120d'
-    x86='d329f64013b2af86f2254f7113f1fd6d8426d2f52d493896eddf2e038c16c227'
-}
 $common = @('Haeju-Live.pdf','Haeju-Guide.pdf','Haeju-Setup.pdf','Haeju-Desk-Card.pdf','Haeju-Checklist.pdf',
     'Haeju-Emergency.pdf','Notices/README.md','Notices/Apache-2.0.txt','Notices/microsoft.aspnetcore.app-LICENSE.txt',
     'Notices/microsoft.aspnetcore.app-THIRD-PARTY-NOTICES.txt','Notices/microsoft.netcore.app-LICENSE.txt',
@@ -47,7 +45,18 @@ foreach ($arch in 'x64','x86') {
             $binary = $zip.GetEntry('Haeju.exe')
             $file = "$folder/$arch/Haeju.exe"
             [IO.Compression.ZipFileExtensions]::ExtractToFile($binary,$file,$false)
-            if ((Get-FileHash -LiteralPath $file).Hash -ne $expected[$arch] -or
+            $reader = [IO.StreamReader]::new($zip.GetEntry('SHA256SUMS.txt').Open())
+            try { $checksums = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($checksums -cnotmatch '(?m)^([0-9a-f]{64})  Haeju\.exe\r?$') { throw "Missing program digest in $name" }
+            $programHash = $Matches[1]
+            $pe = [IO.BinaryReader]::new([IO.File]::OpenRead($file))
+            try {
+                $pe.BaseStream.Position = 0x3c
+                $pe.BaseStream.Position = $pe.ReadInt32() + 4
+                $cpu = $pe.ReadUInt16()
+            } finally { $pe.Dispose() }
+            if (($arch -eq 'x64' -and $cpu -ne 0x8664) -or ($arch -eq 'x86' -and $cpu -ne 0x14c) -or
+                (Get-FileHash -LiteralPath $file).Hash -ne $programHash -or
                 (Get-Item -LiteralPath $file).VersionInfo.ProductVersion -cne "$version+$commit") {
                 throw "Unexpected application for $arch"
             }
