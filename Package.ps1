@@ -29,6 +29,7 @@ if (($Architecture -eq 'x64' -and $machine -ne 0x8664) -or ($Architecture -eq 'x
 
 $files = [ordered]@{
     'Haeju.exe' = $binary.FullName
+    'Haeju-Live.pdf' = "$Documents/Haeju-Live.pdf"
     'Haeju-Guide.pdf' = "$Documents/Haeju-Guide.pdf"
     'Haeju-Desk-Card.pdf' = "$Documents/Haeju-Desk-Card.pdf"
     'Haeju-Setup.pdf' = "$Documents/Haeju-Setup.pdf"
@@ -43,7 +44,7 @@ foreach ($item in $files.GetEnumerator()) {
     $path = Get-Item -LiteralPath $item.Value
     if ($path.Length -le 0 -or ($path.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Check $($item.Key)" }
 }
-$pages = @{'Haeju-Guide.pdf'=12; 'Haeju-Desk-Card.pdf'=1; 'Haeju-Setup.pdf'=2; 'Haeju-Emergency.pdf'=20; 'Haeju-Checklist.pdf'=1}
+$pages = @{'Haeju-Live.pdf'=2; 'Haeju-Guide.pdf'=12; 'Haeju-Desk-Card.pdf'=1; 'Haeju-Setup.pdf'=2; 'Haeju-Emergency.pdf'=20; 'Haeju-Checklist.pdf'=1}
 foreach ($item in $pages.GetEnumerator()) {
     $info = (& pdfinfo $files[$item.Key]) -join "`n"
     if ($LASTEXITCODE -or $info -notmatch '(?m)^Pages:\s+(\d+)\s*$' -or [int]$Matches[1] -ne $item.Value -or $info -notmatch '\(A4\)') {
@@ -63,13 +64,14 @@ function Write-DeskLauncher([string] $Name,[string] $Options) {
     $content = @('@echo off','setlocal DisableDelayedExpansion',('start "" "%~dp0Haeju.exe" ' + $Options),'')
     [IO.File]::WriteAllText("$folder/$Name",($content -join "`r`n"),[Text.Encoding]::ASCII)
 }
+Write-DeskLauncher 'Open-Kumgang.cmd' '--transition'
 Write-DeskLauncher 'Check-PC.cmd' '--survey'
 Write-DeskLauncher 'Practice.cmd' '--demo --counter'
 $start = Get-Content -LiteralPath "$PSScriptRoot/Guide/FirstRun.md" -Raw
 $banner = "HAEJU   $version   /   Windows $Architecture`r`nBuild $ExpectedCommit`r`n`r`n"
 [IO.File]::WriteAllText("$folder/00-Start.txt",$banner+($start -replace '\r?\n',"`r`n"),[Text.UTF8Encoding]::new($true))
 
-$members = @($files.Keys) + @('Check-PC.cmd','Practice.cmd','00-Start.txt')
+$members = @($files.Keys) + @('Open-Kumgang.cmd','Check-PC.cmd','Practice.cmd','00-Start.txt')
 $hashes = [ordered]@{}
 foreach ($entry in $members) {
     $hashes[$entry] = (Get-FileHash -Algorithm SHA256 -LiteralPath "$folder/$entry").Hash.ToLowerInvariant()

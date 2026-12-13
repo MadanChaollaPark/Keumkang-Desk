@@ -12,7 +12,7 @@
 <div class="eyebrow">HAEJU　 ·　 QUICK SETUP</div><h1>Start with the computer that will stay on</h1>
 <p class="lead">Keep Kumgang, its USB key and original backups intact. Use one x64 primary per shared book. Back up Haeju before upgrading. Close the old app from the system tray on every PC.</p>
 <ol class="steps">
- <li><h3>Extract the package and open <code>Haeju.exe</code></h3><p>Use 2.1 throughout. Use x86 on 32-bit Windows counters. Both builds are unsigned. Verify the release checksums. Use <b>창구 연습</b> with sample records.</p></li>
+ <li><h3>Extract the package and open <code>Haeju.exe</code></h3><p>Use 2.2 throughout. Use x86 on 32-bit Windows counters. Both builds are unsigned. Verify the release checksums. Use <b>창구 연습</b> with sample records.</p></li>
  <li><h3>Group desks before connecting them</h3><p>Run <code>Check-PC.cmd</code> at each desk. Take the numbered <code>.hcheck</code> files to <b>전환 모드 → 여러 PC 대조</b> on the primary. Check <b>외부백업 후보 PC</b> for likely export stations. Match households even if codes agree.</p></li>
  <li><h3>Bring existing records into the primary PC only</h3><p>Check table coverage, two households and a balance in <b>가구 대조</b>. Verify one dated payment with <b>거래 대조</b>. Review exceptions before <b>해주에 반영</b>.</p></li>
 </ol>
@@ -20,12 +20,12 @@
  <thead><tr><th class="rowhead">What you have</th><th>Where to click in 전환 모드 (transition mode)</th></tr></thead>
  <tbody>
  <tr><th>Database export</th><td>A PC image can omit remote data. In Kumgang use <b>자료백업 → 외부백업</b> to export to a new folder. Find copies via <b>외장 백업 찾기</b> and compare with <b>백업끼리 대조</b>. Use <b>SQL 백업 열기</b> for SQL, SQL.GZ or a ZIP with one SQL. Over 200,000 rows, try <b>창구 우선</b> and load accounting by year.</td></tr>
- <tr><th>Authorized live database</th><td>Use <b>금강 DB 연결 → 이 설정으로 연결만 점검</b>. Remote MySQL needs TLS and either a valid certificate for the host or an independently confirmed fingerprint. Use a verified export if TLS is unavailable. The check tests access and columns only.</td></tr>
+ <tr><th>Authorized live database</th><td>Open <b>금강 실시간 조회</b> on the primary with Kumgang installed. See <b>Haeju-Live.pdf</b> for access control. If the source lacks TLS, use a verified export unless the entire route is protected.</td></tr>
  <tr><th>No verified source yet</th><td>Use one shared book for <b>new work only</b>. Hold old balances. <b>엑셀 임시 조회</b> provides optional lookup from original lists for up to 12 hours. Match members before importing later.</td></tr>
  </tbody>
 </table>
 <div class="inset warn"><b>Decide when to switch.</b> Record new payments once, in Haeju only. Haeju reads from Kumgang. All new work stays in Haeju.</div>
-<footer><span>HAEJU　2.1　 · 　Windows　 · 　Office setup</span><b>01　/　2</b></footer>
+<footer><span>HAEJU　2.2　 · 　Windows　 · 　Office setup</span><b>01　/　2</b></footer>
 </section>
 <section class="page ">
 <header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>Connecting desks　 /　 Recovery</span></header>
@@ -45,7 +45,7 @@
  </tbody>
 </table>
 <div class="inset"><h3>Reconcile and back up before closing</h3><p>Check <b>창구별 현금 대조</b> and <b>두 장부 입금 대조</b>. Stop entry. Use <b>자료 관리 → 폴더에 저장 · 검증</b> to save an encrypted <code>.kdb</code> to another drive. Keep its password separate. Test recovery in an empty book with sharing off. Restart scheduled backups each shift.</p></div>
-<footer><span>HAEJU　2.1　 · 　Windows　 · 　Office setup</span><b>02　/　2</b></footer>
+<footer><span>HAEJU　2.2　 · 　Windows　 · 　Office setup</span><b>02　/　2</b></footer>
 </section>
 </body>
 </html>

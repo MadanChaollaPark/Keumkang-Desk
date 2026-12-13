@@ -1,10 +1,10 @@
-# 해주 종무실 · Haeju 2.1
+# 해주 종무실 · Haeju 2.2
 
 해주보살, 해주새요! 해주는 64비트와 32비트 Windows에서 사찰의 신도, 접수, 수납, 일정과 회계를 관리합니다. USB 인증키나 금강 서버 없이 독립적으로 실행됩니다. 금강장사 설치 폴더와 기존 장부는 변경하지 않습니다.
 
 **주 PC와 금강 자료 불러오기에는 x64를 권장합니다.** 32비트 Windows 창구에는 x86 파일을 따로 제공합니다. x86은 64비트 Windows에서 32비트 프로그램으로 시험했습니다. 구형 Windows의 실행 여부는 각 PC에서 연습 장부로 먼저 확인하세요.
 
-[Windows 다운로드](../../releases) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office) · [주 PC용 안내](Guide/english.html) · [창구 안내문](Guide/card.html) · [일정 화면](Guide/calendar.png)
+[Windows 다운로드](../../releases) · [금강 실시간 조회 / Live lookup](Guide/live.html) · [한국어 사용 안내](Guide/start.html) · [클래식 화면](Guide/classic.png) · [Setup in English](#running-the-office) · [주 PC용 안내](Guide/english.html) · [창구 안내문](Guide/card.html) · [일정 화면](Guide/calendar.png)
 
 ![연습 자료를 표시한 해주의 모던 화면](Guide/modern.png)
 
@@ -71,11 +71,21 @@
 
 새 점검표에는 Windows 종류, 해주 버전과 종류, 금강의 외부백업 설정 여부도 포함됩니다. **외부백업 후보 PC**에서 해당 묶음의 금강을 열어 **자료백업 → 외부백업**을 확인하세요. 후보는 설정을 기준으로 한 안내입니다. 실제 권한과 서버 상태는 금강에서 확인해야 합니다. 새 빈 폴더를 사용하세요. 같은 날 받은 파일 이름이 같을 수 있습니다. 예전 점검표에서는 이 정보를 알 수 없습니다.
 
+### 금강 원본을 한 가구씩 확인할 때
+
+주 PC에서 `Open-Kumgang.cmd` 또는 **전환 모드 → 금강 실시간 조회**를 엽니다. 설치된 금강의 단일 DB 설정으로 먼저 보안 연결을 확인합니다. **연결하고 표 확인**은 조회에 사용할 표와 열을 검사하며 실제 기록을 가져오지 않습니다.
+
+- **금강에서 찾기 → 가구 보기**에서 이름·법명, 전화 끝 4자리, 가구번호, 영가명으로 조회합니다. 조회 시각을 보고 **원본 다시 조회**로 최신 상태를 확인하세요. 조회는 해주 장부나 백업에 들어가지 않습니다.
+- 한 표에서 검색 결과 25건, 가구별 가족·영가 각 60건, 기타 표는 각각 20건까지 표시합니다. 일부만 표시할 때는 검색을 좁히세요. 같은 거래가 여러 표에 나올 수 있어 합산하지 않습니다.
+- **창구 조회 허용**에서 같은 장부의 일반 창구만 선택하세요. 간편 접수, 연락처 가림, 조회 전용 및 다른 장부로 확인된 창구에는 허용하지 않습니다. 먼저 한 대로 대조하세요. 창구는 자체 금강 연결 정보를 사용하지 않습니다.
+- **조회 종료** 또는 주 PC의 화면 로그아웃·해주 종료 시 허용이 만료됩니다. 최대 8시간입니다. 조회 창을 닫아도 허용이 유지됩니다. 다음 실행 때 다시 허용해야 합니다.
+- **해주에 가져오기 전 대조**는 선택한 범위를 읽습니다. 반영 전 금강 원본과 대조하세요. 보관하려면 **해주에 반영**을 누르고 외부 장치에 백업합니다. 이후 **금강에서 다시 읽기**로 변경 사항을 검토합니다. 새 접수·수납을 금강으로 보내지 않습니다.
+
 ### 금강 DB를 계속 읽을 때
 
 주 PC 한 곳에서만 **전환 모드 → 금강 DB 연결**을 엽니다. 기존 설정은 **연결만 점검**, 관리자가 별도로 준 TLS 주소 및 읽기 전용 계정은 **직접 입력 → 이 설정으로 연결만 점검**으로 확인합니다. 점검은 표 구성만 읽습니다. 필수 열이 다른 표가 있으면 원본 버전과 읽을 범위를 확인하세요. 표가 보이지 않으면 권한이 없을 수도 있습니다. 인증서 지문은 별도 경로로 확인한 값만 사용하세요.
 
-외부 서버가 TLS를 제공하지 않으면 원본 담당자에게 보안 주소나 최신 SQL 백업을 요청합니다. 암호화 예외는 이 PC에서 관리하는 복사본의 127.0.0.1 또는 ::1에만 적용됩니다. 새 서버로 이전 예정이면 첫 SQL 백업에 옛 서버 코드를 연결하지 않고 장부 이름과 가구를 확인하세요. 이미 묶인 장부와 다른 서버는 자동으로 합치지 않습니다. 다른 주소를 새 장부에서 시험하세요.
+서버가 TLS를 지원하지 않으면 보안 주소 또는 최신 SQL 백업을 권장합니다. 보호된 경로에서만 주 PC의 **기존 금강 방식**을 검토하세요. 서버 신원을 확인하지 못하며 자료가 노출·변조될 수 있습니다. 표준 설치의 단일 IPv4 주소만 허용하며 인증서 오류, 다른 연결 설정 또는 직접 입력한 외부 주소에는 적용하지 않습니다. 이 허용은 저장하거나 자동 갱신할 수 없습니다. 이 PC에서 관리하는 복사본용 옵션은 127.0.0.1 또는 ::1 전용입니다. 새 서버로 이전 예정이면 첫 SQL 백업에 옛 서버 코드를 연결하지 않고 장부 이름과 가구를 확인하세요. 이미 묶인 장부와 다른 서버는 자동으로 합치지 않습니다. 다른 주소를 새 장부에서 시험하세요.
 
 **연결하고 미리 보기** 후 가구·거래·누락 건을 대조합니다. 갱신은 수동이 기본입니다. 처음에는 직접 갱신하고 표 변경, 미납과 삭제 표시를 살핍니다. 필요하면 연결을 저장하고 5·15·30·60분 간격을 지정합니다. 동시에 변경될 수 있는 표가 있으면 금강 입력을 잠시 멈추고 직접 대조하세요. 창구에는 마지막 반영분이 보입니다. 금강의 전체 기능을 대신하거나 양쪽 장부를 동시에 갱신하지 않습니다.
 
@@ -135,7 +145,7 @@
 
 ## Running the office
 
-Upgrade the primary and every connected counter together. A 2.1 primary declines linked payments submitted without the original request revision and displayed balance. If the balance changes, first compare what the other desk received. Reopen the transaction only for a genuinely separate payment.
+Upgrade the primary and every connected counter to the same 2.2 release. The primary declines linked payments submitted without the original request revision and displayed balance. If the balance changes, first compare what the other desk received. Reopen the transaction only for a genuinely separate payment.
 
 Version 2.1 includes completed operation identifiers and counter evidence in newly created encrypted backups. Opening an existing 2.0 working book in 2.1 preserves the evidence it contains. Archives produced by 2.0 or earlier omit those identifiers. Compare receipts and the ledger manually when a payment is uncertain. Use 2.1 or later to restore a new archive. Keep a pre-upgrade backup separately. The local pending marker, invitations, workstation identity and database credentials stay outside the portable book.
 
@@ -172,7 +182,8 @@ The transition reader extracts selected fields from these 15 source tables. It n
 | Calendar and prayer notes | `keumcld`, `chuck_memo` |
 
 - **Budgets.** Annual plans are kept apart from payments. Review them in **결산 · 계표 → 예산 대비 실적**. The previous totals reflect only the history actually read. An absent or ambiguous code, invalid amount or duplicate plan must be checked against the original. A prior plan never changes the Haeju chart or cash totals. Only the primary can set a budget on a local account or revise an existing plan with a reason.
-- **Live read.** The primary PC uses installed settings locally or an authorized account with SELECT access. Use **이 설정으로 연결만 점검** before a preview. It checks the selected schema, highlights missing access and incompatible columns, and reads no member records. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. A separate explicit option applies only to a loopback copy. If the host offers no TLS, ask for a TLS-enabled endpoint with a dedicated reader or use an export. If the host will change, leave the first file import independent of the old host. A book bound to one endpoint rejects a different endpoint. Test address changes in a separate empty book. A successful schema check alone says nothing about record accuracy.
+- **Live lookup.** Open `Open-Kumgang.cmd` and choose **금강 실시간 조회** on the primary. Search and re-read a household without importing the book. Results show the original read time and are deliberately bounded. The main operator can grant individual, full-access paired desks a fresh lookup through pinned TLS. The primary alone contacts Kumgang. Grants end at logout, app exit, explicit withdrawal or eight hours. New work stays in Haeju.
+- **Reviewed transfer.** The primary PC uses installed settings locally or an authorized account with SELECT access. Use **이 설정으로 연결만 점검** before a preview. It checks the selected schema, highlights missing access and incompatible columns, and reads no member records. Remote TLS requires OS certificate and hostname validation or a separately verified SHA-256 fingerprint. Prefer an authenticated TLS server with a dedicated reader or a verified export. If TLS is unavailable, an explicit temporary exception is available only for a single installed IPv4 target with no saved connection. In this mode the source hop lacks encryption and server authentication. A third party could read or alter records, so use it only on a protected path to the server. It cannot be scheduled or saved. Certificate failures never qualify. Manual unencrypted connections remain loopback only. If the host will change, leave the first file import independent of the old host. A book bound to one endpoint rejects a different endpoint. Test address changes in a separate empty book. A successful schema check alone says nothing about record accuracy.
 - **Review.** Before applying a SQL file or live preview, use **거래 대조** to check a known transaction date and optional exact amount. The summary and printed proof still show the full day even when a filter is active. **가구 대조** shows the household’s last confirmed day with its income and expense totals. Check source, household relationships, date range, payment direction, known amounts, missing rows and unresolved names. A file identifier is different from a verified database code. Only associate an export with the installed database when its origin has been independently confirmed.
 - **Provisional registrations.** If the office opened with an empty Haeju book, manually registered members can be linked in a separate preview before applying the original records. A unique matching name and mobile number are necessary. Check birth dates, family and identity in person. Never link on the name alone. The operator must confirm every selected group. Linking preserves the Haeju ID, payments, existing contacts and notes. Ambiguous, conflicting and already connected records cannot be joined this way. Existing numbers with dependents cannot be moved under a different head. Review up to 75 at a time.
 - **Refresh.** Saved settings are optional. Verified consistent live sources can be read every 5, 15, 30 or 60 minutes while the main process runs. Changed records are matched by their original identifiers. Simultaneous edits and mismatches require review. Missing rows are retained. An older or incomplete dated export requires extra confirmation. Haeju writes new work to its own ledger only. There is no reverse synchronization.
@@ -226,6 +237,8 @@ $env:MARIADB_BIN = 'D:\test-tools\mariadb-11.4.8-winx64\bin'
 dotnet publish -c Release -r win-x86 --self-contained true --no-restore -o dist-x86
 ./Tests/Verify.ps1 -Executable dist/Haeju.exe -Browser -OfficeSeats 20 -AlternateDeskExecutable dist-x86/Haeju.exe
 ```
+
+With `-Database` the installed-source, lookup and office suites use disposable MariaDB instances. The tests cover transport consent, changed targets, Korean encodings, per-desk withdrawal, partial lists, untouched source data and read-only transaction logs. Use `-OfficeSeats 20` with `-Database` for one primary and 19 paired clients. The default connection check uses TLS. The optional `--check-source --allow-installed-legacy` runs only the installed schema and zero-row projections with the described transport risk, and does not grant interactive consent.
 
 With `-Database` the transition test uses two private, disposable local servers. It checks rejection of a server without TLS, a real SQL export of all 15 supported tables, a matching encrypted replica, mixed EUC-KR and UTF-8, nontransactional tables, source refresh, receipt preservation and a clean restore. These synthetic tests cannot confirm any office's actual schema or connectivity.
 

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>해주 | 금강 실시간 조회 / Live access</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<section class="page">
+<header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>주 PC와 창구용　 /　 금강 원본 조회</span></header>
+<div class="eyebrow">전환 모드　 /　 읽기 전용</div>
+<h1>금강 원본에서 한 가구 찾기</h1>
+<p class="lead">금강에서 방금 바꾼 내역은 <b>원본 다시 조회</b>로 확인하세요. 해주에서 등록한 신도, 접수와 수납은 해주 장부에만 남습니다. 같은 돈은 한 곳에 한 번만 입력하세요.</p>
+<figure class="center" style="width:144mm"><img class="screen" src="transition.png" alt="전환 모드 상단에 있는 금강 실시간 조회 버튼"></figure>
+<div class="inset warn"><b>암호화 안 됨</b>은 서버 신원을 확인할 수 없고 자료가 노출되거나 바뀔 수 있다는 뜻입니다. 서버까지 보호된 경로가 확인되지 않으면 <b>SQL 백업 열기</b>를 사용하세요.</div>
+<h2>먼저 주 PC에서 확인합니다</h2>
+<ol class="steps tight">
+ <li><h3>압축을 풀고 Open-Kumgang.cmd를 엽니다.</h3><p>해주를 이미 열었다면 <b>전환 모드 → 금강 실시간 조회</b>를 누릅니다. 금강 설정이 있는 주 PC에서 장부 코드를 확인하고 <b>연결하고 표 확인</b>을 누릅니다.</p></li>
+ <li><h3>이름·법명, 전화 끝 4자리, 가구번호 또는 영가명으로 찾습니다.</h3><p><b>금강에서 찾기 → 가구 보기</b>에서 가족과 최근 기록을 확인하세요. 조회 시각과 ‘일부만 조회’ 표시를 봅니다. 같은 건이 행사·수납·입출금에 반복될 수 있어 합산하지 않습니다.</p></li>
+ <li><h3>같은 장부를 사용하는 일반 창구만 허용합니다.</h3><p>주 PC의 <b>창구 조회 허용</b>에서 한 대를 선택하고 <b>선택 적용</b>을 누릅니다. 그 창구의 <b>전환 모드 → 금강 실시간 조회</b>에서 같은 가구와 금액을 확인한 뒤 필요한 창구만 추가합니다.</p></li>
+</ol>
+<div class="inset"><b>조회 종료</b>를 누르면 모든 창구의 조회가 끝납니다. 닫기 버튼은 창만 닫습니다. 조회는 최대 8시간, 주 PC에서 로그아웃하거나 해주를 종료할 때까지 유효합니다.</div>
+<footer><span>HAEJU　2.2　 · 　화면의 장부 코드는 연습용입니다</span><b>한국어　 /　 1</b></footer>
+</section>
+<section class="page" lang="en">
+<header><span class="brand"><img src="../Ui/lotus.svg" alt="">해주 종무실</span><span>Administrator　 /　 Live source checklist</span></header>
+<div class="eyebrow">HAEJU　 /　 KUMGANG</div>
+<h1>One source, one place to take payments</h1>
+<p class="lead">Live lookup reads the original Kumgang database on demand. Haeju saves new work in its own book. It never posts changes back to Kumgang.</p>
+<div class="inset warn"><b>Before reading personal information</b><br>If you see <b>암호화 안 됨</b>, the source offers no TLS. Someone on the path could read or change data or impersonate the server. Only allow this on a protected route to the server. If unsure, use a verified SQL export or a TLS endpoint with a dedicated reader.</div>
+<h2>Set up the primary PC first</h2>
+<ol class="steps tight">
+ <li><h3>Keep the original program, key and backups intact.</h3><p>Verify a Haeju backup. Exit Haeju from the tray on all PCs. Use the same release everywhere, x64 on the primary and x86 on 32-bit Windows.</p></li>
+ <li><h3>Extract the ZIP and open Open-Kumgang.cmd.</h3><p>On the original PC, select <b>금강 실시간 조회</b>. Check the book code and risk notice.<br><b>연결하고 표 확인</b> tests access without importing records.</p></li>
+ <li><h3>Compare a familiar household and a recent payment.</h3><p>Use <b>금강에서 찾기 → 가구 보기</b>. Click <b>원본 다시 조회</b> to refresh. Lists can be partial. Events, payments and ledger rows may describe the same transaction.</p></li>
+ <li><h3>Try one paired desk before adding others.</h3><p>On the primary, choose <b>창구 조회 허용</b>, select a trusted full-access desk and click <b>선택 적용</b>. On the desk, open <b>전환 모드 → 금강 실시간 조회</b>. Restricted or mismatched desks cannot use live lookup. The database login stays on the primary.</p></li>
+</ol>
+<h2>Keep a way to work offline</h2>
+<p>Lookup alone creates no local copy. While Kumgang is available, save a fresh SQL export. To bring records into Haeju, choose <b>해주에 가져오기 전 대조</b>, review counts and exceptions, then <b>해주에 반영</b>. Make an encrypted Haeju backup on another device. Use <b>금강에서 다시 읽기</b> to review later changes.</p>
+<div class="inset"><b>End access with 조회 종료.</b> Closing the window keeps permission active until logout, app exit or eight hours. If offline, use the last reviewed copy and hold unverified balances.</div>
+<footer><span>HAEJU　2.2　 · 　Read-only source access</span><b>English　 /　 2</b></footer>
+</section>
+</body>
+</html>
