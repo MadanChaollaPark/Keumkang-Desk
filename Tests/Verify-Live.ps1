@@ -43,7 +43,7 @@ Register-LiveTrial Launch x64 office-launchers
 Register-LiveTrial Launch x64 survey-office
 foreach ($arch in 'x64','x86') {
     foreach ($test in 'installed-legacy','source-headers','live-session','live-recovery','live-inflight','live-outage',
-        'live-find','live-repeat','live-ui','live-find-ui','live-share-ui') {
+        'live-find','live-repeat','live-roundtrip','live-ui','live-find-ui','live-share-ui') {
         Register-LiveTrial Live $arch $test
     }
     Register-LiveTrial Live $arch live-office @('20')
