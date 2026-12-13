@@ -6,7 +6,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 const settings={lan:true},EXE=process.env.EXE,ALT=process.env.HAEJU_ALT_DESK;
-const start=Date.now(),size=14000,speeds=[0,6,18,35,80,150,400,'complete'];
+const start=Date.now(),size=14000,speeds=['blocked',0,6,18,35,80,150,400,'complete'];
 const log=(event,extra={})=>console.log(JSON.stringify({event,seconds:(Date.now()-start)/1000,...extra}));
 let complete=0,stopped=0,copies=0,unsettled=0,restored=0;
 for(let i=0;i<speeds.length;i++){
@@ -15,7 +15,7 @@ for(let i=0;i<speeds.length;i++){
  await deskTest(async d=>await deskTest(async customer=>{
   const begin=(await d.state()).today;
   let initial,backup,pending,who,observed,done=false;
-  await withMaria(async({client,query,pin,dump})=>{
+  await withMaria(async({client,query,pin,dump,blockRead})=>{
     assert.equal(client.server,'127.0.0.1');
     query('ALTER TABLE suib ADD COLUMN suji INT NOT NULL DEFAULT 1, ADD COLUMN del_gb TINYINT NOT NULL DEFAULT 1');
     const p=await d.api('bridge/preview',{...client,pin});
@@ -31,17 +31,21 @@ for(let i=0;i<speeds.length;i++){
     query("START TRANSACTION; UPDATE suib SET keum=7250; UPDATE haengsa SET misu=2750;"+
           "INSERT INTO sindo2(mcode,rcode,irum,birum) SELECT CONCAT('S',LPAD(seq,5,'0')),'01',CONCAT('가상',seq),'연습' FROM seq_1_to_"+size+"; COMMIT;");
     backup=gzipSync(dump(Boolean(i%2)));
+    const hold=ms==='blocked'?await blockRead():null;
     pending=d.api('bridge/refresh',{}).then(data=>{done=true;return{data}},err=>{
      done=true;
      assert(![client.user,client.password,pin,client.database].some(s=>err.message.includes(s)));
      assert.match(err.message,/expected 200 got 50[34]/);return {interrupted:true};
     });
     // Include one fully completed preview as a reference even on slow machines.
-    if(ms==='complete')await pending;else await pause(ms);
+    if(hold)await hold.interrupt();
+    else if(ms==='complete')await pending;
+    else await pause(ms);
     observed=!done;
-    // The disposable fixture performs its own normal shutdown here.
+    // Every timing case other than 'blocked' uses a normal fixture shutdown.
   },{tls:true});
   const result=await pending;
+  if(ms==='blocked')assert(result.interrupted,'The interrupted read returned a preview');
   if(observed)unsettled++;
   if(result.interrupted){stopped++;assert((await customer.state()).sourceAttention)}
   else{

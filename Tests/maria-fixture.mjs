@@ -80,11 +80,37 @@ export async function withMaria(fn,{tls=false,disableTls=false}={}){
    if(result.status!==0)throw Error('Synthetic MariaDB dump failed '+String(result.stderr).replaceAll(readPass,'<test>').slice(0,180));
    return result.stdout;
   };
-  await fn({query,client,seed,pin,dump});
+  // Hold a read on a synthetic table for a timed delay or interruption.
+  // No PID, database name, address or SQL is accepted from the caller.
+  const blockRead=async(brief=false)=>{
+   const lock=spawn(bin('mariadb'),['--no-defaults','--protocol=tcp','--host=127.0.0.1','--port='+port,'--user=root','--connect-timeout=3','--batch'],{
+    windowsHide:true,env:{...process.env,MYSQL_PWD:password},stdio:['pipe','ignore','ignore'],timeout:30000
+   });
+   lock.stdin.on('error',()=>{});
+   lock.stdin.end("LOCK TABLES kg_test.sindo2 WRITE; DO GET_LOCK('fixture_held',0); DO SLEEP("+(brief?6:25)+");");
+   for(let i=0;;i++){
+    await wait(40);
+    assert(i<60&&lock.exitCode===null&&lock.signalCode===null,'Synthetic lock was unavailable');
+    if(sql("SELECT IS_FREE_LOCK('fixture_held')")==='0')break;
+   }
+   const waiting=async()=>{
+    for(let i=0;;i++){
+     assert(i<60&&lock.exitCode===null&&lock.signalCode===null,'Reader never reached the locked fixture table');
+     if(sql("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER='kg_reader' AND COMMAND='Query' AND STATE LIKE '%lock%'")==='1')break;
+     await wait(40);
+    }
+   };
+   return {waiting,interrupt:async()=>{
+    await waiting();
+    assert(srv.pid&&srv.exitCode===null&&srv.signalCode===null);
+    assert(srv.kill(),'Temporary test database did not stop');
+   }}
+  };
+  await fn({query,client,seed,pin,dump,blockRead});
  }finally{
-  try{sql('SHUTDOWN;')}catch{}
-  for(let n=0;n<60&&srv.exitCode==null;n++)await wait(100);
-  if(srv.exitCode===null)srv.kill();
+  if(!srv.killed)try{sql('SHUTDOWN;')}catch{}
+  for(let n=0;n<60&&srv.exitCode==null&&srv.signalCode==null;n++)await wait(100);
+  if(srv.exitCode===null&&srv.signalCode===null)srv.kill();
   if(tls&&path.basename(run).startsWith('maria-'))for(const f of ['db.key','db.pem'])fs.rmSync(path.join(run,f),{force:true});
   const p=path.resolve(data);
   if(p===path.resolve(run,'data') && path.dirname(p)===run && path.basename(run).startsWith('maria-')&&fs.existsSync(p)&&!fs.lstatSync(p).isSymbolicLink())
