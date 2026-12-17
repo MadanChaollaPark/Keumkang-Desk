@@ -14,6 +14,12 @@ internal sealed record BridgeInfo(string Site,string Mode,string Scope,string At
     public string? FileId {get;init;}
     public SourceCoverage? Coverage {get;init;}
 }
+// Only counts and a timestamp leave a scheduled read. A fresh manual preview
+// is required to obtain an application ticket, even for an uncontested change.
+internal sealed record SourceCheck(string At,int Added,int Updated,int Held,int Skipped,int Absent,int CollectionsPaused,bool Conflict)
+{
+    public bool Changed=>Conflict||Added!=0||Updated!=0||CollectionsPaused!=0;
+}
 internal sealed record Difference(string Key,string Kind,string Reason,string? Before,string? Incoming,bool Selectable,string? Code)
 {
     internal string? LocalId {get;init;}
@@ -288,18 +294,23 @@ internal sealed partial class Store
                 };
         }
     }
-    // An unrelated cashier transaction cannot stale a scheduled read between
-    // comparison and application. Network I/O completes before taking this lock.
-    internal void ApplyScheduled(LegacySnapshot source)
+    internal SourceCheck CheckScheduled(LegacySnapshot source)
     {
-        lock(gate)Apply(Prepare(source),[],true);
+        // Keep the comparison and any collection interlock atomic with payments.
+        // Never import a source row, clear a hold or advance BridgeInfo here.
+        lock(gate){
+            var batch=Prepare(source);
+            bool conflict=source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||
+                batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복"));
+            int paused=PauseUnverifiedCollections(batch);
+            return new(source.At,batch.Add.Count,batch.Update.Count,batch.Problems.Count,batch.Skipped,batch.Absent,paused,conflict);
+        }
     }
-    void PauseUnverifiedCollections(BridgeBatch batch)
+    int PauseUnverifiedCollections(BridgeBatch batch)
     {
-        // No source edits are accepted when the scheduled pass is refused.
-        // Record only the collection holds, including for rows that would have
-        // changed if another conflict had not stopped the entire refresh.
-        if(batch.Source.Scope=="people")return;
+        // Keep the existing amount, including when a changed balance is the
+        // only difference. A cashier must not collect it before review.
+        if(batch.Source.Scope=="people")return 0;
         var carried=LinkedHistory();
         var holds=batch.BalanceHolds.ToList();
         foreach(var row in batch.Update){
@@ -307,11 +318,12 @@ internal sealed partial class Store
             if(CheckCollection(old,carried)&&old!.SourceHash!=row.SourceHash)
                 holds.Add(HoldBalance(old));
         }
-        if(holds.Count==0)return;
-        Checkpoint("auto",true);
+        if(holds.Count==0)return 0;
+        Checkpoint("auto");
         Commit(holds,"주 PC","금강 수납 보류");
+        return holds.Count;
     }
-    public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool automatic=false,bool recheck=false)
+    public object Apply(BridgeBatch preview,HashSet<string> takeSource,bool recheck=false)
     {
         lock(gate){
             if(bridge!=null&&bridge.Site!=preview.Source.Site&&!bridge.Site.StartsWith("FILE",StringComparison.Ordinal))
@@ -329,13 +341,9 @@ internal sealed partial class Store
                 throw new DeskError("대조할 항목을 다시 선택하세요.");
             var batch=takeSource.Count==0?preview:Prepare(preview.Source,takeSource,preview.Matches);
             var source=batch.Source;
-            if(automatic&&(source.Plan.HeadReview.Count>0||batch.Matches.Count>0||!source.Consistent||batch.Problems.Count>0||batch.Skipped>0||batch.Absent>0||source.Plan.Warnings.Any(x=>x.Contains("중복")))){
-                PauseUnverifiedCollections(batch);
-                throw new DeskError("대조할 변경 사항이 있습니다. 전환 모드에서 직접 확인하세요.",409);
-            }
             var list=batch.Add.Concat(batch.Update).Concat(batch.BalanceHolds).Select(x=>x with {}).ToList();
             string? checkpoint=null;
-            if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint(automatic?"auto":"bridge",automatic);
+            if(list.Count>0&&rows.Count!=0)checkpoint=Checkpoint("bridge");
             // File write times and read times can postdate a stale copy. Only the SQL
             // dump footer or an actual DB read advances the latest dated source.
             string? date=source.Live?source.At:source.Plan.DumpedAt;
@@ -346,7 +354,7 @@ internal sealed partial class Store
                     DatabaseTag=source.Plan.DatabaseTag??bridge?.DatabaseTag,
                     FileId=source.Live?null:source.Plan.Fingerprint[..12]
                 };
-            Commit(list,"주 PC",automatic?"금강 자동 갱신":"금강 전환",transfer:info);
+            Commit(list,"주 PC","금강 전환",transfer:info);
             return new {version,total=list.Count,info,checkpoint,rechecked};
         }
     }

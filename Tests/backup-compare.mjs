@@ -86,9 +86,13 @@ await launch(async page=>{
 await launch(async page=>{
  await page.click('.bridgeFlow [data-fn=externalFolder]');await page.click('#compareList');
  await page.check('[name=candidate][value="0"]');await page.check('[name=candidate][value="1"]');
+ await page.locator('#backupPaths').filter({hasText:'backup_second'}).filter({hasText:'backup_first'}).waitFor();
+ await page.check('[name=allow]');await page.uncheck('[name=candidate][value="0"]');
+ assert(!await page.isChecked('[name=allow]'));await page.check('[name=candidate][value="0"]');
  await page.check('[name=allow]');await page.click('#utility [type=submit]');
  await page.locator('#compareResults').waitFor();
- assert.match(await page.locator('.copyCard').first().innerText(),/backup_second/);
+ assert.match(await page.locator('.copyCard').first().innerText(),/직접 선택한 폴더.*selected.*backup_second/);
+ assert.match(await page.locator('.copyCard').last().innerText(),/직접 선택한 폴더.*selected.*backup_first/);
  await page.check('[name=chosen][value="2"]');await page.check('[name=verified]');await page.click('#utility [type=submit]');
  await page.locator('#utility').filter({hasText:'대조연습'}).waitFor();
  assert.equal(await page.evaluate(async()=>(await api('state')).rows.length),0);

@@ -22,7 +22,7 @@ await withMaria(async({client,seed,query})=>{
   await page.locator('[name=remember]').check();await page.locator('#field-minutes').selectOption('5');
   await page.locator('[name=verified]').check();
   await page.screenshot({path:'artifacts/bridge-preview.png'});
-  await submit();await seen('자동 갱신 · 5분');
+  await submit();await seen('자동 확인 · 5분');
   const current=await state();assert.equal(current.rows.length,6);
   await page.screenshot({path:'artifacts/bridge-active.png',fullPage:true});
   await action('bridgePause');await seen('직접 갱신');

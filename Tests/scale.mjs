@@ -34,7 +34,7 @@ measures.bytes=fs.statSync(file).size;
 console.log('Starting',measures.bytes,'byte backup,',families*10+1,'projected rows');
 const pick=async api=>{
  const [{id}]=await api('bridge/backups');
- return api('bridge/pick',{id,scope:'all'})
+ return api('bridge/pick',{confirm:true,id,scope:'all'})
 };
 const password='synthetic-test-copy';
 await deskTest(async({api,state,save})=>{

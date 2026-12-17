@@ -112,11 +112,11 @@ actions.bridgeRefresh=async()=>{
  catch(e){if(progress.isConnected){progress.textContent='불러오지 못했습니다. 새 접수는 해주에서 계속할 수 있습니다. 이전 미납은 원본을 대조하세요.';problem(e);await refreshBridge()}}
 };
 actions.bridgeForget=async()=>{
- if(!confirm('저장한 금강 연결 정보를 이 PC에서 지울까요? 자동 갱신은 멈추고 이미 불러온 장부와 새 접수는 남습니다.'))return;
+ if(!confirm('저장한 금강 연결 정보를 이 PC에서 지울까요? 자동 확인은 멈추고 이미 불러온 장부와 새 접수는 남습니다.'))return;
  await api('bridge/forget',{});await refreshBridge();toast('연결 설정을 지웠습니다. 장부는 그대로입니다.')
 };
 actions.bridgePause=async()=>{
- await api('bridge/pause',{});await refreshBridge();toast('자동 갱신을 중지했습니다.')
+ await api('bridge/pause',{});await refreshBridge();toast('자동 확인을 중지했습니다.')
 };
 function plannedMembers(p){
  if(!p.matches?.length)return '';
@@ -235,11 +235,11 @@ function reviewBridge(p,refresh,changed=false){
  ${p.example.length?`<div class="scroll compareTable"><table><thead><tr><th>처리</th><th>분류</th><th>이름 / 항목</th><th>날짜</th></tr></thead>
  <tbody>${p.example.map(r=>`<tr>${cell(r.op)}${cell(labels[r.kind])}${cell(r.name)}${cell(r.day)}</tr>`).join('')}</tbody></table></div>`:''}
  ${p.warnings.map(x=>`<p class="hint">${esc(humanWarning(x))}</p>`).join('')}
- ${p.sessionRead?`<p class="note ${p.legacyTransport?'warn':''}"><b>${p.legacyTransport?'기존 금강 방식 · 암호화 안 됨':'이번 실행에서만 연결'}</b>　지금 확인한 시점의 자료입니다. 변경을 다시 읽을 때는 ‘금강에서 다시 읽기’를 누르세요. 연결 저장과 자동 갱신은 꺼져 있습니다.</p>`:''}
+ ${p.sessionRead?`<p class="note ${p.legacyTransport?'warn':''}"><b>${p.legacyTransport?'기존 금강 방식 · 암호화 안 됨':'이번 실행에서만 연결'}</b>　지금 확인한 시점의 자료입니다. 변경을 다시 읽을 때는 ‘금강에서 다시 읽기’를 누르세요. 연결 저장과 자동 확인은 꺼져 있습니다.</p>`:''}
  ${p.live&&!p.sessionRead?`<div class="refreshOptions">
   <label class="agree"><input name="remember" type="checkbox" ${refresh?'checked':''}>이 Windows 계정에 연결 설정 저장 · 다음에는 ‘지금 갱신’으로 열기</label>
-  ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 갱신'],['15','15분마다 자동 갱신'],['30','30분마다 자동 갱신'],['60','1시간마다 자동 갱신']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
-  <p class="hint">자동 갱신은 금강의 새 자료와 변경만 반영합니다. 양쪽에서 수정한 내역이 있으면 대조할 때까지 멈춥니다.</p></div>`:''}
+  ${p.consistent?select('해주가 실행 중일 때','minutes',String(refresh?refreshChoice.minutes||0:0),[['0','직접 갱신'],['5','5분마다 자동 확인'],['15','15분마다 자동 확인'],['30','30분마다 자동 확인'],['60','1시간마다 자동 확인']]):'<p class="hint">원본을 대조한 다음 직접 갱신해 주세요.</p>'}
+  <p class="hint">자동 확인은 변경 건수만 알려 줍니다. 자료는 ‘지금 갱신’에서 대조한 뒤 ‘해주에 반영’을 눌러야 바뀝니다. 달라지거나 확인되지 않은 이전 행사의 수납은 그때까지 보류합니다.</p></div>`:''}
  ${p.reviewDate?'<label class="agree"><input name="checkedDate" type="checkbox" required>이 백업의 시각과 완전성을 원본과 대조했습니다. 이 사본의 변경 내용을 사용합니다.</label>':''}
  ${p.matches.length?'<label class="agree"><input name="confirmMatches" type="checkbox" required>연결 예정인 신도번호와 금강의 가구를 각각 확인했습니다. 같은 분의 내역을 연결합니다.</label>':''}
  <label class="agree"><input name="verified" type="checkbox" required>같은 장부인지 확인했습니다. 금강 원본을 그대로 두고 해주에 반영합니다.</label>`;
@@ -272,7 +272,7 @@ actions.copies=async()=>{
  const all=await api('copies');
  if(!all.length)return showLayer('복구 사본',empty('저장된 사본이 없습니다.','book','기존 자료가 있을 때 금강 변경을 반영하기 전에 사본을 만듭니다.'));
  const choices=all.map(x=>{
-  const f=x.name,tag=({auto:'자동 갱신 전',day:'하루 백업',bridge:'금강 전환 전',manual:'직접 저장',import:'가져오기 전',upgrade:'업데이트 전'})[f.split('-')[2]];
+  const f=x.name,tag=({auto:'자동 확인 전',day:'하루 백업',bridge:'금강 전환 전',manual:'직접 저장',import:'가져오기 전',upgrade:'업데이트 전'})[f.split('-')[2]];
   return [f,`${f.slice(0,4)}-${f.slice(4,6)}-${f.slice(6,8)} ${f.slice(9,11)}:${f.slice(11,13)}:${f.slice(13,15)} · ${tag} · ${fmt(Math.ceil(x.bytes/1024))} KB`]
  });
  formLayer('복구 사본',`<p class="note">사본을 새 비밀번호로 암호화해 내려받습니다. 현재 장부는 그대로입니다. 비어 있는 해주 장부에서만 복원할 수 있습니다.</p>
@@ -326,15 +326,19 @@ document.addEventListener('change',e=>{
  if(e.target.id!=='field-scope'||!$('#scopeYear'))return;
  const annual=e.target.value==='year';$('#scopeYear').hidden=!annual;$('#field-scopeYear').disabled=!annual
 });
-actions.knownBackup=async()=>{
- const files=await api('bridge/backups');
- if(!files.length)return showLayer('금강 백업 찾기',`<p class="note warn">이 PC의 금강 기본 폴더와 지정 폴더에서 backup_*.sql 백업을 찾지 못했습니다.</p>
+actions.knownBackup=()=>findBackups(false);
+actions.configuredBackup=()=>findBackups(true);
+async function findBackups(configured){
+ const files=await api('bridge/backups'+(configured?'?configured=1':''));
+ const detail=configured?'이번 검색에만 금강 path.ini에 지정된 폴더를 사용했습니다.':'금강 기본 폴더만 확인했습니다. path.ini에 지정된 폴더는 따로 찾을 수 있습니다.';
+ const other=configured?btn('기본 폴더만 찾기','knownBackup','search'):btn('path.ini 지정 폴더 찾기','configuredBackup','search');
+ if(!files.length)return showLayer('금강 백업 찾기',`<p class="note warn">${esc(detail)} backup_ 파일을 찾지 못했습니다.</p>
  <ol class="how"><li>외장 드라이브에 저장한 사본이나 기존 주 PC에서 만든 금강 SQL 백업을 확인하세요.</li>
  <li>아직 금강이 열리면 자료백업 메뉴에서 외부백업을 선택하세요. 일부 PC에서만 이 기능이 열립니다.</li>
  <li>새 폴더에 복사한 백업을 선택하세요. ‘복구’는 기존 장부에 영향을 줄 수 있습니다.</li></ol>
- <p class="hint">다른 폴더는 자동으로 열지 않습니다. 파일을 직접 선택할 수 있습니다.</p>`,btn('닫기','close')+btn('외장 백업 찾기','externalFolder','search')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
- backupList(files,false,'이 PC의 금강 설정에 지정된 폴더와 기본 백업 폴더만 확인했습니다.')
-};
+ <p class="hint">다른 폴더는 자동으로 열지 않습니다. 파일을 직접 선택할 수 있습니다.</p>`,other+btn('외장 백업 찾기','externalFolder','search')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
+ backupList(files,false,detail,configured,other)
+}
 actions.externalFolder=async()=>{
  showLayer('외장 백업 찾기',`<p class="note" id="selectFolder">Windows 창에서 금강 백업을 복사한 폴더를 선택하세요. 하위 폴더에서 backup_ 으로 시작하는 SQL, SQL.GZ, ZIP 파일을 찾습니다.</p>
  <p class="hint">PC 바깥으로 자료를 보내지 않습니다. 파일을 고르고 ‘미리 보기’를 눌러야 내용을 읽습니다.</p>`);
@@ -349,16 +353,42 @@ actions.externalFolder=async()=>{
  <p>다른 이름으로 저장한 SQL 사본은 ‘SQL 백업 열기’로 직접 선택할 수 있습니다. 금강 프로그램만 복사한 경우에는 별도의 SQL 백업이 필요합니다.</p>`,btn('다른 폴더 찾기','externalFolder','search')+btn('SQL 백업 열기','bridgeFile','upload','primary'));
  backupList(result.files,true,`선택한 폴더에서 백업 후보 ${fmt(result.count)}개를 찾았습니다. ${limited}`)
 };
-function backupList(files,fromFolder,detail){
+// Reveal only the selected candidates. A slower reply for an older selection
+// cannot enable confirmation for the new one.
+function bindBackupPaths(selected,fromFolder,configured){
+ const form=$('#utility'),paths=$('#backupPaths'),allow=form.elements.allow;
+ let revision=0;
+ async function update(){
+  const current=++revision,files=selected();
+  allow.checked=false;allow.disabled=true;paths.textContent='';
+  if(!files.length||files.length>6)return;
+  paths.textContent='백업 위치 확인 중…';
+  try{
+   const locations=await Promise.all(files.map(f=>api('bridge/location',{id:f.id,fromFolder,configured})));
+   if(!form.isConnected||current!==revision)return;
+   files.forEach((file,i)=>{file.reviewedLocation=locations[i]});
+   paths.textContent=locations.map(l=>l.source+'\n'+l.path).join('\n\n');
+   allow.disabled=false
+  }catch(err){if(form.isConnected&&current===revision)paths.textContent=err.message}
+ }
+ form.addEventListener('change',e=>{if(e.target.name==='candidate')update()});
+ update()
+}
+function backupList(files,fromFolder,detail,configured=false,other=''){
  const choices=files.map(f=>[f.id,f.at+'　·　'+f.location+'　·　'+fmt(Math.ceil(f.bytes/1024))+' KB']);
  formLayer('금강 백업 찾기',`<p class="note">${esc(detail)} 수정 시각이 최근인 30개까지 표시합니다. 실제 백업 날짜와 내용은 미리 보기에서 확인해 주세요.</p>
-  ${select('수정 시각 · 위치 · 크기','candidate',choices[0][0],choices)}${backupScope()}
+  ${select('수정 시각 · 위치 · 크기','candidate',choices[0][0],choices)}
+  <p id="backupPaths" class="note" role="status"></p>${backupScope()}
   ${S.status.installed&&!S.bridge?'<label class="agree"><input type="checkbox" name="installed" value="yes">이 PC의 금강 설정과 같은 장부임을 확인했습니다. 장부 코드를 연결합니다.</label>':''}
-  <label class="agree"><input type="checkbox" required>${S.bridge?'앞서 연결한 장부와 같은 곳에서 받은 백업입니다.':'이 사찰의 금강 백업을 선택했습니다.'} 내용을 먼저 확인합니다.</label>
-  <div class="actions">${files.length>1?'<button type="button" class="btn soft" id="compareList">백업끼리 대조</button>':''}${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
-  (d,form)=>readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,installed:d.has('installed')},form),'');
+  <label class="agree"><input type="checkbox" name="allow" required>위치와 출처를 확인했습니다. ${S.bridge?'앞서 연결한 장부와 같은 곳에서 받은 백업입니다.':'이 사찰의 금강 백업을 선택했습니다.'} 내용을 먼저 확인합니다.</label>
+  <div class="actions">${other}${files.length>1?'<button type="button" class="btn soft" id="compareList">백업끼리 대조</button>':''}${btn('다른 폴더 찾기','externalFolder','search','subtle')}${btn('SQL 백업 열기','bridgeFile','upload','subtle')}</div>`,'미리 보기',
+  (d,form)=>{
+   if(!d.has('allow'))throw Error('선택한 백업의 위치와 출처를 확인하세요.');
+   return readBridge('pick',{id:d.get('candidate'),scope:chosenScope(d),fromFolder,configured,confirm:true,installed:d.has('installed')},form)
+  },'');
+ bindBackupPaths(()=>[files[$('#field-candidate').selectedIndex]],fromFolder,configured);
  $('#field-candidate').onchange=()=>{for(const box of $$('#utility [type=checkbox]'))box.checked=false};
- if($('#compareList'))$('#compareList').onclick=()=>chooseCopies(files,fromFolder)
+ if($('#compareList'))$('#compareList').onclick=()=>chooseCopies(files,fromFolder,configured)
 };
 
 // This inventory describes only the supported tables. Column counts are

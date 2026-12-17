@@ -118,6 +118,7 @@ try {
             Register-DeskTest live-expiry
             if ($OfficeSeats -eq 20) { Register-DeskTest live-shift @('21','30') }
             Register-DeskTest periodic
+            if ($Browser) { Register-DeskTest periodic-ui }
             Register-DeskTest opening
         }
         $soak = Join-Path $root ('artifacts\endurance-' + [guid]::NewGuid().ToString('N'))

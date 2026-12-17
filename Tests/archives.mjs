@@ -31,12 +31,17 @@ const file=path.join(dir,'backup_2026년12월12일.sql');fs.writeFileSync(file,d
 fs.writeFileSync(path.join(dir,'unrelated.sql'),'not to be listed');
 await deskTest(async({api,state})=>{
  const choices=await api('bridge/backups');assert.equal(choices.length,1);
- assert(!JSON.stringify(choices).includes(dir));
- await api('bridge/pick',{id:'..\\something.sql'},409);
- const local=await api('bridge/pick',{id:choices[0].id,scope:'all'});
+ assert(!choices[0].path&&!JSON.stringify(choices).includes('archives-'));
+ const pick={id:choices[0].id};
+ const location=await api('bridge/location',pick);
+ assert.equal(location.path,file);assert.match(location.source,/기본 폴더/);
+ await api('bridge/pick',pick,400);
+ await api('bridge/compare-pick',pick,400);
+ await api('bridge/pick',{confirm:true,id:'..\\something.sql'},409);
+ const local=await api('bridge/pick',{confirm:true,id:choices[0].id,scope:'all'});
  assert.equal(local.total,3);assert.equal(local.counts.sindo1,1);
  assert(local.warnings.some(s=>s.includes('2026-12-12 10:00:00')));
- fs.appendFileSync(file,'\n');await api('bridge/pick',{id:choices[0].id},409);
+ fs.appendFileSync(file,'\n');await api('bridge/pick',{confirm:true,id:choices[0].id},409);
  const single=zip([['folder/backup.sql',data],['ignore.txt','unused']]);
  for(const [buffer,name] of [[single,'a.zip'],[gzipSync(data),'a.sql.gz'],[Buffer.from(data),'a.sql']]){
   const preview=await api('bridge/file',upload(buffer,name));

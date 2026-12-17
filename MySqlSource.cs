@@ -12,6 +12,7 @@ internal sealed class SourceInput
 {
     public bool Installed {get;set;}
     public int Minutes {get;set;}
+    public SourceCheck? PendingCheck {get;set;}
     public string Server {get;set;}="";
     public uint Port {get;set;}=3306;
     public string Database {get;set;}="";

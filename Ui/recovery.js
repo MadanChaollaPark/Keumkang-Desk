@@ -46,7 +46,7 @@ actions.rescueList=async()=>{
   showLayer('저장된 사본이 없습니다','<p class="note">다른 드라이브에 저장한 해주 백업 파일(.kdb)을 확인하세요. 연결 창구라면 주 PC에서 복구하세요.</p>',btn('백업 파일 선택','restore','refresh','primary'));
   return
  }
- const types={manual:'직접 저장',day:'하루 사본',auto:'자동 갱신 전',bridge:'전환 전',import:'가져오기 전',upgrade:'버전 갱신 전'};
+ const types={manual:'직접 저장',day:'하루 사본',auto:'자동 확인 전',bridge:'전환 전',import:'가져오기 전',upgrade:'버전 갱신 전'};
  const choices=files.map(({name,bytes})=>{
   const [d,t,type]=name.split('-');
   return [name,`${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6)}　${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4)}　${types[type]} · ${fmt(Math.ceil(bytes/1024))} KB`]
