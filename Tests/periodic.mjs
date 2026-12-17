@@ -26,15 +26,40 @@ await withMaria(async({seed,query})=>{
  await deskTest(async({api,state,save})=>{
   const options=async()=>(await api('status')).bridgeOptions;
   assert.equal((await options()).minutes,5);
-  query("UPDATE sindo2 SET birum='첫 자동 반영' WHERE rcode='01';");
+  const before=await state();
+  query("UPDATE sindo2 SET birum='확인할 법명' WHERE rcode='01';");
+  query("INSERT INTO sindo2(mcode,rcode,irum,famiry) VALUES ('001','03','연습가족','자녀');");
+  console.log(new Date().toISOString(),'Waiting on opted-in 5 minute check after restart');
+  await until(async()=> (await options()).lastCheck?.changed);
+  const checked=await options(),after=await state();
+  assert.equal(checked.minutes,5);assert(checked.attention&&after.sourceAttention);
+  assert.equal(checked.lastCheck.added,1);assert.equal(checked.lastCheck.updated,1);
+  assert(!checked.lastCheck.conflict);assert(!JSON.stringify(checked).includes('확인할 법명'));
+  assert.equal(before.version,after.version);assert.deepEqual(before.rows,after.rows);assert.deepEqual(before.bridge,after.bridge);
+  assert(!(await api('copies')).some(x=>x.name.includes('-auto-')));
+  console.log(new Date().toISOString(),'PASS clean diff only notifies, checking restart and manual approval');
+ },{folder});
+ await deskTest(async({api,state,save})=>{
+  const options=async()=>(await api('status')).bridgeOptions;
+  assert((await options()).lastCheck.changed);assert((await state()).sourceAttention);
   const member=async()=> (await state()).rows.find(r=>r.external==='sindo:001/01');
-  console.log(new Date().toISOString(),'Waiting on opted-in 5 minute refresh after restart');
-  await until(async()=> (await member()).dharma==='첫 자동 반영');
+  const preview=await api('bridge/refresh',{});
+  await api('bridge/cancel',{ticket:preview.ticket});
+  await api('bridge/apply',{ticket:preview.ticket},409);
+  assert.equal((await member()).dharma,'정진');assert((await state()).sourceAttention);
+  query("UPDATE sindo2 SET birum='확인 후 반영' WHERE rcode='01';");
+  const fresh=await api('bridge/refresh',{});
+  const {result}=await api('bridge/apply',{ticket:fresh.ticket,remember:true,minutes:5});
+  assert.match(result.checkpoint,/-bridge-/);
+  assert.equal((await member()).dharma,'확인 후 반영');assert(!(await state()).sourceAttention);
+  assert(!(await options()).lastCheck);
   assert.equal((await options()).minutes,5);
-  console.log(new Date().toISOString(),'PASS first scheduled change, checking simultaneous edits');
+  console.log(new Date().toISOString(),'PASS cancel, fresh preview and approved change, checking simultaneous edits');
   await save({...await member(),note:'로컬 변경'});
   query("UPDATE sindo2 SET bigo='서버 변경' WHERE rcode='01'; UPDATE haengsa SET misu=2000 WHERE hcode='16'; DELETE FROM haengsa WHERE hcode='17';");
-  await until(async()=>!!(await options()).issue);
+  await until(async()=> (await options()).lastCheck?.conflict);
+  assert.equal((await options()).lastCheck.collectionsPaused,2);
+  assert((await api('copies')).some(x=>x.name.includes('-auto-')));
   assert.equal((await options()).minutes,0);
   assert.equal((await member()).note,'로컬 변경');
   assert.equal(query("SELECT bigo FROM sindo2 WHERE rcode='01';"),'서버 변경');
@@ -47,11 +72,12 @@ await withMaria(async({seed,query})=>{
     {expectedDue:4000,requestRev:r.rev},r.place==='18'?200:409)
   }
   assert.equal((await state()).rows.filter(r=>r.kind==='ledger').length,1);
-  // No manual pause. The conflict itself must turn off automatic refresh across restarts.
+  // No manual pause. The conflict itself must turn off automatic checks across restarts.
   console.log(new Date().toISOString(),'PASS automatic pause when local and source records diverge');
  },{folder});
  await deskTest(async({api,state})=>{
   assert.equal((await api('status')).bridgeOptions.minutes,0);
+  assert((await api('status')).bridgeOptions.lastCheck.conflict);assert((await state()).sourceAttention);
   assert.equal((await state()).rows.filter(x=>x.sourceHeld).length,2);
   assert.equal((await api('office-check',{})).source.reviewed,2);
   assert.equal((await api('bridge/refresh',{})).held,1);

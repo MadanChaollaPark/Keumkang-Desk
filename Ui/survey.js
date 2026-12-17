@@ -67,7 +67,7 @@ actions.survey=async()=>{
  showLayer('여러 PC 대조',`<p class="note">주 PC에 연결하기 <b>전</b>에 사용합니다. 금강 서버에 접속하지 않으며 장부에 기록하지 않습니다.</p>
  <section class="surveyBlock">
  <h3>1　각 PC에서 점검표를 저장하세요</h3>
- <p>이 PC　<b>${esc(surveyLabel(info))}</b>　·　${info.latest?'최근 백업 후보 '+esc(info.latest):'지정 폴더에서 백업 후보를 찾지 못했습니다.'}</p>${review}
+ <p>이 PC　<b>${esc(surveyLabel(info))}</b>　·　${info.latest?'최근 백업 후보 '+esc(info.latest):'기본 폴더에서 백업 후보를 찾지 못했습니다.'}</p>${review}
  <p class="hint">${info.externalBackup===true?'<b>외부백업 후보 PC</b>　':''}Windows ${esc(info.windows)} · 해주 ${esc(info.release)} ${esc(info.app)}</p>
  <div class="surveySave">${select('점검할 PC 번호','surveyDesk','',[['','번호 선택'],...numbers])}
  <button type="button" id="surveySave" class="btn soft">${ico('download')}이 PC 점검표 저장</button></div>

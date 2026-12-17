@@ -157,5 +157,7 @@
 .livePeers .agree:has(:checked){background:var(--light);border-color:var(--primary)}
 .livePeers .agree small{display:block;color:var(--muted);margin-top:3px}
 #liveTotal{font-size:14px;color:var(--primary)}
+#backupPaths{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#backupPaths:empty{display:none}
 #ackShare[hidden]{display:none}
 @media(max-width:550px){.livePeers{grid-template-columns:1fr}}

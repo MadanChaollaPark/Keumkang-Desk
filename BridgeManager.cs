@@ -18,8 +18,9 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
     volatile string? next;
     volatile bool checking;
     volatile bool manualWarning;
+    volatile SourceCheck? lastCheck;
     // The shared view gets only a warning bit, with no connection error or account data.
-    public bool Attention=>manualWarning||issue!=null;
+    public bool Attention=>manualWarning||issue!=null||lastCheck?.Changed==true;
     DateTime due;
     static bool Interval(int n)=>n is 0 or 5 or 15 or 30 or 60;
     void Schedule(int n){
@@ -27,11 +28,15 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
         due=DateTime.UtcNow.AddMinutes(minutes);
         next=minutes==0?null:due.AddHours(9).ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
     }
-    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking,attention=Attention,live=LiveOptions()};
+    public object Options()=>new {saved=File.Exists(SavedPath),minutes,issue,next,checking,lastCheck,attention=Attention,live=LiveOptions()};
     public async Task Run(SemaphoreSlim manage,Func<bool> primary,CancellationToken ct)
     {
         if(File.Exists(SavedPath)&&store.SourceInfo?.Mode=="db"){
-            try{Schedule(Load().Minutes);}
+            try{
+                var saved=Load();
+                if(saved.ExpectedSite==store.SourceInfo.Site)lastCheck=saved.PendingCheck;
+                Schedule(saved.Minutes);
+            }
             catch(DeskError ex){issue=ex.Message;}
         }
         using var timer=new PeriodicTimer(TimeSpan.FromSeconds(10));
@@ -48,14 +53,21 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                         throw new DeskError("저장한 설정과 장부가 다릅니다. 전환 모드에서 연결을 확인하세요.",409);
                     var source=await MySqlSource.Read(input.Resolve(locator),ct);
                     ct.ThrowIfCancellationRequested();
-                    store.ApplyScheduled(source);
-                    issue=null;manualWarning=false;Schedule(minutes);
+                    var result=store.CheckScheduled(source);
+                    lastCheck=result;
+                    manualWarning=false;
+                    issue=null;
+                    Schedule(result.Conflict?0:minutes);
+                    // Retain a pending review across restarts, without persisting
+                    // a snapshot, ticket, member names or any source values.
+                    if(result.Changed||input.PendingCheck!=null)
+                        Save(input,source.Site,minutes);
                 }catch(DeskError ex){
                     issue=ex.Message;
                     Schedule(ex.Status is 503 or 504?minutes:0);
                     if(minutes==0)PersistPause();
                 }catch(OperationCanceledException) when(ct.IsCancellationRequested){break;}
-                catch{issue="자동 갱신을 중지했습니다. 전환 모드에서 직접 확인하세요.";Schedule(0);PersistPause();}
+                catch{issue="자동 확인을 중지했습니다. 전환 모드에서 직접 확인하세요.";Schedule(0);PersistPause();}
                 finally{checking=false;manage.Release();}
             }
         }catch(OperationCanceledException) when(ct.IsCancellationRequested){}
@@ -83,6 +95,7 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
         // For an installed source store only the choice and expected site, never a copy of db.ini.
         if(input.Installed)input=new SourceInput{Installed=true,Scope=input.Scope,LocalPlain=input.LocalPlain,Pin=input.Pin};
         input.ExpectedSite=site;input.Minutes=interval;
+        input.PendingCheck=lastCheck is {Changed:true} review?review:null;
         var plain=JsonSerializer.SerializeToUtf8Bytes(input,Util.Json);
         try{
             var encrypted=ProtectedData.Protect(plain,Entropy,DataProtectionScope.CurrentUser);
@@ -152,7 +165,7 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
     {
         Expire();
         if(path=="/api/bridge/status"&&HttpMethods.IsGet(ctx.Request.Method))return Status();
-        if(path=="/api/bridge/backups"&&HttpMethods.IsGet(ctx.Request.Method))return picker.List();
+        if(path=="/api/bridge/backups"&&HttpMethods.IsGet(ctx.Request.Method))return picker.List(ctx.Request.Query["configured"]=="1");
         if(!HttpMethods.IsPost(ctx.Request.Method))throw new DeskError("올바른 요청이 아닙니다.");
         if(ctx.Request.Headers["X-Desk-Instance"].ToString()!=store.Instance)
             throw new DeskError("해주 장부가 변경되었습니다. 새로 고침해 주세요.",409);
@@ -201,12 +214,12 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                     throw;
                 }
             }
+            case "/api/bridge/location":return picker.Location(await DeskServer.Body<PickBackup>(ctx,2048));
             case "/api/bridge/compare-pick":
             case "/api/bridge/pick":{
                 bool comparing=path=="/api/bridge/compare-pick";
                 if(!comparing)pending=null;
                 var choice=await DeskServer.Body<PickBackup>(ctx,2048);
-                if(comparing&&!choice.Confirm)throw new DeskError("선택한 백업 대조를 확인하세요.");
                 var plan=picker.Open(choice);
                 return comparing?CompareCopy(plan,choice.Scope):PreviewCopy(plan,choice.Scope,choice.Installed,choice.Compared);
             }
@@ -266,7 +279,7 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                 var result=store.Apply(item.Preview,new HashSet<string>(action.Accept??[],StringComparer.Ordinal),recheck:action.Recheck);
                 pending=null;
                 string? warning=null;
-                issue=null;manualWarning=false;Schedule(0);
+                issue=null;manualWarning=false;lastCheck=null;Schedule(0);
                 if(item.Input?.SessionId==null)EndLive();
                 try{
                     if(item.Input!=null&&action.Remember){
@@ -285,7 +298,7 @@ internal sealed partial class BridgeManager(Store store,SourceLocator locator,Ba
                 return new{ok=true};
             }
             case "/api/bridge/forget":
-                EndLive();Schedule(0);issue=null;
+                EndLive();Schedule(0);issue=null;lastCheck=null;
                 if(File.Exists(SavedPath))File.Delete(SavedPath);
                 pending=null;return new{ok=true};
             case "/api/bridge/cancel":{

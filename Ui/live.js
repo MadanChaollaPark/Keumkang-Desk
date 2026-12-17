@@ -34,7 +34,7 @@ function showLiveOffer(check){
   `<p class="note">이 PC의 금강 설정 · 장부 <b>${esc(o.code)}</b><br>${esc(scopeLabel(o.scope))}</p>
   ${o.legacy?`<p class="note warn"><b>이 서버는 연결을 암호화하지 않습니다.</b><br>전송 중 신도·수납 정보가 노출되거나 변조될 수 있고, 서버 신원도 확인할 수 없습니다. 보호된 네트워크에서만 사용하세요. 안전한 경로가 없다면 SQL 백업을 사용하세요.</p>`:''}
   <p>먼저 표 구성과 읽기 권한만 확인합니다. 금강에 쓰지 않으며, 해주에서 입력한 접수와 수납은 해주에만 남습니다.</p>
-  <p class="hint">최대 8시간 동안 이 주 PC에서만 조회합니다. 다른 창구는 따로 허용해야 합니다. 자동 갱신하지 않으며, 연결 허용은 저장하지 않습니다.</p>
+  <p class="hint">최대 8시간 동안 이 주 PC에서만 조회합니다. 다른 창구는 따로 허용해야 합니다. 자동 확인하지 않으며, 연결 허용은 저장하지 않습니다.</p>
   ${o.legacy?'<label class="agree"><input name="risk" type="checkbox" required>암호화되지 않은 연결의 위험을 이해하고 이 장부의 읽기 전용 조회를 허용합니다.</label>':''}
   <div class="actions">${btn('범위 변경','bridgeConnect','db')}${btn('SQL 백업 열기','bridgeFile','upload')}</div>`,
   '연결하고 표 확인',async(d,form)=>{

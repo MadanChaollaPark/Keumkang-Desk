@@ -85,14 +85,23 @@ try{
   started=(await main.state()).bridge;
   assert((await main.api('status')).network.peers.every(x=>x.bookCheck==='unknown'));
   await openRound();log('TLS preview applied once; 20 desks, codes, concurrent numbers and replays verified');
-  query("UPDATE sindo2 SET birum='자동 갱신 연습' WHERE mcode='T001';");
+  query("UPDATE sindo2 SET birum='자동 확인 연습' WHERE mcode='T001';");
   const expect=query('SELECT COUNT(*) FROM sindo2;');
-  await until(async()=>(await main.state()).rows.find(x=>x.external===ext(0)).dharma==='자동 갱신 연습','source available');
+  await until(async()=>(await main.api('status')).bridgeOptions.lastCheck?.changed,'source available');
+  for(const d of desks){
+   const s=await d.state();assert(s.sourceAttention);
+   assert.notEqual(s.rows.find(x=>x.external===ext(0)).dharma,'자동 확인 연습');
+   if(d!==main)assert.equal((await d.api('status')).bridgeOptions,undefined);
+  }
+  const fresh=await main.api('bridge/refresh',{});
+  assert.equal(fresh.updated,1);
+  await openRound();
+  await main.api('bridge/apply',{ticket:fresh.ticket,remember:true,minutes:5,recheck:true});
   assert.equal(query('SELECT COUNT(*) FROM sindo2;'),expect);assert.equal(expect,'22');
   assert.equal(query('SELECT COUNT(*) FROM haengsa;'),'1');assert.equal(query('SELECT COUNT(*) FROM suib;'),'1');
-  assert.equal((await desks[19].state()).rows.find(x=>x.external===ext(0)).dharma,'자동 갱신 연습');
+  assert.equal((await desks[19].state()).rows.find(x=>x.external===ext(0)).dharma,'자동 확인 연습');
   copy=dump();assert(!copy.includes(client.password));
-  log('scheduled change reached final desk; no write-back to source');
+  log('all desks warned, only the reviewed change reached the final desk; no write-back to source');
  },{tls:true});
  await main.api('bridge/refresh',{},503);
  for(const d of desks)assert.equal((await d.state()).sourceAttention,true);

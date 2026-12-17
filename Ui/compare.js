@@ -2,19 +2,21 @@
 // File references live only as long as the dialog. Read one at a time and
 // discard the full projection on the primary between comparisons.
 actions.compareBackups=()=>chooseCopies();
-function chooseCopies(found=null,fromFolder=false){
+function chooseCopies(found=null,fromFolder=false,configured=false){
  const picker=found?`<div class="compareNames">${found.map((f,i)=>`<label class="agree"><input type="checkbox" name="candidate" value="${i}"><span>${esc(f.location)} <small>${esc(f.at)} · ${fmt(Math.ceil(f.bytes/1024))} KB</small></span></label>`).join('')}</div>`:
   '<label class="field"><span>금강 백업 사본 2 ~ 6개 · 파일마다 최대 512 MB</span><input type="file" required multiple accept=".sql,.gz,.zip" name="copies"></label>';
  formLayer('백업끼리 대조',`<p class="note">수정 시각은 파일을 복사한 시각일 수 있습니다. SQL에 적힌 완료 시각과 마지막 거래일을 살펴보세요. 파일을 하나씩 읽고 대조하며 장부에는 넣지 않습니다.</p>
-  ${picker}
+  ${picker}${found?'<p id="backupPaths" class="note" role="status"></p>':''}
   <p class="hint">${found?'같은 폴더 목록에서 2 ~ 6개를 고르세요.':'같은 폴더에서 Ctrl을 누른 채로 파일을 여러 개 선택하세요. SQL, SQL.GZ 또는 SQL 한 개가 든 ZIP을 사용합니다.'}</p>
   ${backupScope()}
-  <label class="agree"><input type="checkbox" required name="allow">대조할 권한이 있는 금강 백업만 골랐습니다.</label>
+  <label class="agree"><input type="checkbox" required name="allow">출처를 확인하고 대조할 권한이 있는 금강 백업만 골랐습니다.</label>
   <p class="hint" role="status" id="comparingCopies"></p>`,'내용 대조',async (data,form)=>{
    const chosen=found?data.getAll('candidate').map(i=>found[Number(i)]):data.getAll('copies');
    if(chosen.length<2||chosen.length>6)throw Error('같이 확인할 백업을 2 ~ 6개 선택하세요.');
+   if(!data.has('allow'))throw Error('대조할 백업의 위치와 출처를 확인하세요.');
    const scope=chosenScope(data),label=$('#field-scope').selectedOptions[0].textContent;
-   const choices=chosen.map((file,i)=>({file,fromFolder,index:i+1,scope,name:found?file.location:file.name,
+   const choices=chosen.map((file,i)=>({file,fromFolder,configured,index:i+1,scope,
+    name:found?file.reviewedLocation.source+' · '+file.reviewedLocation.path:file.name,
     when:found?file.at:new Date(file.lastModified+9*3600000).toISOString().slice(0,19).replace('T',' ')}));
    const progress=$('#comparingCopies');
    for(const box of form.querySelectorAll('input,select'))box.disabled=true;
@@ -26,11 +28,12 @@ function chooseCopies(found=null,fromFolder=false){
    }
    if(form.isConnected)comparedCopies(choices,scope.startsWith('year-')?label+' · '+scope.slice(-4)+'년':label)
   },'');
+ if(found)bindBackupPaths(()=>$$('#utility [name=candidate]:checked').map(box=>found[Number(box.value)]),fromFolder,configured);
  $('#utility').addEventListener('change',e=>{if(e.target.name!=='allow')$('#utility [name=allow]').checked=false})
 }
 function comparisonBody(a,use=false,installed=false){
  const compared=use?a.result.proof:undefined;
- if(a.file.id)return {id:a.file.id,fromFolder:a.fromFolder,scope:a.scope,confirm:!use,compared,installed};
+ if(a.file.id)return {id:a.file.id,fromFolder:a.fromFolder,configured:a.configured,scope:a.scope,confirm:true,compared,installed};
  const form=new FormData();
  form.set('file',a.file);form.set('scope',a.scope);
  if(installed)form.set('installed','yes');

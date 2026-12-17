@@ -82,7 +82,7 @@ internal static class OfficeSurvey
         Line("해주   /   연결 전 점검",22,40,title,green);
         Line($"Windows {info.Windows}   ·   해주 {info.Release} {info.App}\n금강 서버에 접속하지 않고 설정과 백업 날짜를 확인합니다.",76,58);
         Line(state,146,34,strong);
-        Line(info.Latest==null?"지정 폴더에서 백업 후보를 찾지 못했습니다.":
+        Line(info.Latest==null?"기본 폴더에서 백업 후보를 찾지 못했습니다.":
             "최근 백업 후보    "+info.Latest+"    ·    내용 미확인",179,34);
         Line(info.ExternalBackup==true?"외부백업 후보입니다. 금강의 자료백업 메뉴를 확인하세요.":"외부백업은 금강의 기존 주 PC에서 먼저 확인하세요.",215,34,strong,green);
         Line("이 PC에 붙인 번호를 고르세요.",270,34,strong);
